@@ -2,7 +2,7 @@
 
 ## Versión 3.0, parte 6 (9 de diciembre de 2026)
 
-- Tres direcciones de estilo para elegir (`css/estilos.css`): Nítido, Directo y Papel. Se prueban por dispositivo en Configuración › General › Estilo (`uiPref.estilo`, `<html data-estilo>`).
+- Estilo nuevo «Papel», elegido entre tres direcciones: crema y terracota, títulos en Fraunces, sin sombras en las tarjetas. Icono y colores del sistema a juego.
 
 ## Versión 3.0, parte 5 (9 de diciembre de 2026)
 

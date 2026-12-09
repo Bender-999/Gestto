@@ -2,7 +2,7 @@
 
 Plan acordado con el usuario el 9 de diciembre de 2026. Primero se concretan todos los puntos; después se construye por partes, cada una en su rama y con su solicitud de cambios. Cuando una parte se construya, sus decisiones pasan a `decisiones.md`.
 
-Estado: puntos 1 a 6 concretados (quedan detalles abajo); punto 7 (estilo) se hará al final. Construido: partes 1 a 5 (puntos 1 a 6). Falta el estilo.
+Estado: remodelación construida entera (puntos 1 a 7), en las solicitudes de cambios #15 a #20.
 
 ## 1. Revisión: incoherencias encontradas
 
@@ -126,7 +126,7 @@ Prompts de los tres textos de la IA (calendario, ficha de asignatura y tareas): 
 
 ## 7. Estilo
 
-En prueba: tres direcciones en `css/estilos.css` (Nítido, Directo y Papel), elegibles por dispositivo en Configuración › General › Estilo. Cuando elijas una, pasa a ser el estilo de la app. Propuesta de proceso original: cuando lo demás esté construido o encarrilado, preparar tres direcciones visuales distintas de las mismas pantallas (día, sesión y Mis datos) para elegir. Referencias que ya gustaron: Tiempo de uso del iPhone (gráficas) y la Actividad en directo de Symmetry (sesión).
+Decidido: «Papel», elegido entre tres direcciones (Nítido, Directo y Papel). Proceso que se siguió: cuando lo demás esté construido o encarrilado, preparar tres direcciones visuales distintas de las mismas pantallas (día, sesión y Mis datos) para elegir. Referencias que ya gustaron: Tiempo de uso del iPhone (gráficas) y la Actividad en directo de Symmetry (sesión).
 
 ## Orden de construcción propuesto
 
@@ -135,4 +135,4 @@ En prueba: tres direcciones en `css/estilos.css` (Nítido, Directo y Papel), ele
 3. Modelo nuevo: cuatrimestres, asignaturas con pruebas, proyectos, migración de datos (punto 5). Sube `app.v`. **Hecho** (`app.v` 5).
 4. Clases y asistencia (punto 5) y créditos (punto 6). **Hecho.**
 5. Peso de las tareas (punto 6). **Hecho.**
-6. Estilo nuevo (punto 7). **En prueba:** falta elegir una de las tres direcciones.
+6. Estilo nuevo (punto 7). **Hecho:** «Papel».

@@ -111,3 +111,9 @@ Estas respuestas las dio el usuario. No se cambian sin preguntarle.
 | Puntos de una prueba | Importancia (créditos × % de la nota) × carga (lo que queda ÷ horas hasta su límite) × cercanía (1 + 7 ÷ días)². Rescate: la que no llegaría recibe su parte proporcional al tiempo que queda, más un 20 % |
 | Repaso | Una tarea por día para cada examen que es objetivo ahora (la final de recuperación no sale mientras puedas aprobar por parciales). En la sesión va con cronómetro, sin cuenta atrás |
 
+## Remodelación, parte 6 (9 de diciembre de 2026)
+
+| Tema | Decisión |
+|---|---|
+| Estilo | «Papel», elegido entre tres direcciones (Nítido, Directo y Papel): fondo crema, terracota, títulos y cifras grandes en Fraunces, texto en IBM Plex Sans y datos en IBM Plex Mono. Modo oscuro en marrón cálido. Icono en terracota |
+

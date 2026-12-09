@@ -88,8 +88,8 @@ Horario (versión 2 de `app`):
 ## Estilo
 
 - Las variables de color, tipografía y radio están en `:root` de `css/styles.css` y hay modo oscuro automático. Usa siempre las variables.
-- Estilos en prueba: `css/estilos.css` sobrescribe esas variables con `<html data-estilo="nitido|directo|papel">` (por dispositivo, `uiPref.estilo`). Cuando el usuario elija uno, sus valores pasan a `:root` y el archivo se quita.
-- Radios: `--r-s` 8 px, `--r` 12 px, `--r-l` 18 px y `--r-xl` 26 px. Píldoras con 999 px. Nada cuadrado.
-- Tipografías: Barlow Condensed para títulos y cifras grandes, IBM Plex Sans para el texto e IBM Plex Mono para los datos.
+- Estilo «Papel»: fondo crema, terracota de acento, bordes finos y sin sombras en las tarjetas.
+- Radios: `--r-s` 6 px, `--r` 10 px, `--r-l` 14 px y `--r-xl` 20 px. Píldoras con 999 px. Nada cuadrado.
+- Tipografías: Fraunces (con serifa) para títulos y cifras grandes, IBM Plex Sans para el texto e IBM Plex Mono para los datos.
 - Zonas táctiles de 40 a 44 px como mínimo. Comprueba la pantalla a 390 px de ancho.
 - Textos: frases cortas, sin jerga, en español de España.
