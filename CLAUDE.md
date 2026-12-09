@@ -8,6 +8,7 @@ La Hoja (antes «Hoja de carga de estudio») es un planificador personal de un �
 
 ## Cómo trabajar
 
+- **Remodelación en curso (versión 3):** el plan y lo ya decidido están en `docs/remodelacion.md`. Léelo antes de tocar tiempos de tareas, asignaturas, pruebas o pesos.
 - **Pregunta antes de construir** si algo no está claro o toca una decisión de `docs/decisiones.md`. El usuario prefiere responder preguntas antes que rehacer trabajo.
 - Prueba los cambios: `npm test` para la lógica y `npm start` para verla en `http://localhost:5173`.
 - **Subir a `main` publica la app** en https://la-hoja-15712.web.app (GitHub Actions + Firebase Hosting). La versión de `sw.js` se pone sola en cada publicación. Trabaja en una rama y abre una solicitud de cambios: tendrá su propia dirección de pruebas. Detalles en `docs/despliegue.md`.
