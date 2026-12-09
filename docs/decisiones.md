@@ -8,7 +8,7 @@ Estas respuestas las dio el usuario. No se cambian sin preguntarle.
 | Tiempo agotado | La cuenta atrás sigue en negativo, sin sonido |
 | Exámenes | Problema a problema, salvo los marcados como simulacro, que van enteros con un solo temporizador |
 | Entrada de la IA | Copiar y pegar un JSON con formato fijo (`hoja-carga/1`) |
-| Reparto | Dos modos: prioridad y fecha, o porcentajes por día (lo libre se reparte entre las demás). Las tareas siempre se ordenan por prioridad |
+| Reparto | Desde la versión 3, uno solo: por peso (ver la parte 5 abajo y `peso-v2.md`). Se quitaron «Prioridad y fecha» y «Porcentajes». Las tareas se ordenan dentro de cada prueba por frecuencia × prioridad |
 | Mínimos diarios | Se cubren primero y el resto va según el modo. Si no caben en un día, solo se avisa y ese día no se aplican |
 | Bloques | Una asignatura por bloque al día, las más importantes antes, sin intercalar salvo cambio manual |
 | Fin de bloque | Si una tarea queda a medias y queda día, el bloque se alarga hasta acabarla |
@@ -79,4 +79,41 @@ Estas respuestas las dio el usuario. No se cambian sin preguntarle.
 | Pasada de tiempo | Si la dejas a medias cuando ya te pasaste del tiempo corregido, le quedan 15 min y no cuenta para el ritmo. La sesión cuenta atrás esos 15 min, como el plan |
 | Deshacer en la sesión | «Tarea hecha», «Acabada», «Dar por hecha», «Dejar a medias» y «Saltar» llevan aviso con «Deshacer», que vuelve a la misma tarea con el cronómetro como estaba |
 | Móvil en horizontal | Solo la sesión de la versión simplificada: a la izquierda la tarea y el cronómetro; a la derecha los botones uno encima de otro. Todo sin bajar, también a pantalla completa |
+
+## Remodelación, parte 3 (9 de diciembre de 2026)
+
+| Tema | Decisión |
+|---|---|
+| Formato de los textos nuevos | `hoja-carga/2`, con `tipo`: calendario, asignatura, tareas o proyecto. La app sigue leyendo `hoja-carga/1` |
+| A qué prueba va una tarea | A la siguiente prueba de tu camino que evalúe su tema. Una prueba aprobada (o compensada) libera el bloque y sus tareas salen del plan. Pasada sin nota, la app la pide y mientras las tareas van a la siguiente |
+| Margen | El temario de un examen (parcial, final, test, oral) debe estar hecho 3 días antes. Los simulacros van en esos 3 días. Las entregas y los hitos no llevan margen |
+| Sin créditos | El plan cuenta la asignatura como de 6 ECTS y lo avisa en su ficha |
+| Fechas aproximadas | Si la guía solo da la semana, el viernes de esa semana. Un final sin fecha, el primer día de su periodo de exámenes. Se cambian a mano en la ficha |
+| Sin nota | «No lleva nota» cierra una prueba (entregas o fechas límite antiguas) como superada |
+| Datos antiguos | Las fechas límite pasan a pruebas. «Unir asignaturas» propone las que parecen la misma por el nombre; al unir, descarga antes una copia de todos los datos |
+| Terminada | Pasado su cuatrimestre (hasta la extraordinaria si no está aprobada) o a mano. Sale del plan y conserva sus datos |
+| Proyectos | Horas por semana repartidas entre los días de estudio de cada semana, como una tarea de cada día. Hitos con fecha |
+
+## Remodelación, parte 4 (9 de diciembre de 2026)
+
+| Tema | Decisión |
+|---|---|
+| Clases | Salen del texto de calendario: cada día sigue el horario de su semana, salvo festivos y días sin clase, días con horario de otro día y cambios puntuales. Se ven en la ventana del día y en el día del móvil |
+| Clases y estudio | Son aparte: no se descuentan de las franjas de estudio |
+| Asistencia | Al acabar el día, la app pregunta a qué clases fuiste, con todas marcadas como que fuiste. Sin contestar, cuentan como asistidas. Se puede cambiar en la ventana de cualquier día pasado |
+| Créditos y horas | En Mis datos: clases a las que fuiste + estudio, frente a créditos × 27 h (ajustable), desde el inicio del cuatrimestre |
+
+## Remodelación, parte 5 (9 de diciembre de 2026)
+
+| Tema | Decisión |
+|---|---|
+| Orden de cada día | Proyectos (sus tareas dentro de sus horas), tareas diarias y de cada día, mínimos al día, días de margen (un simulacro entero o 1 h de repaso), el reparto por peso y, si sobra, repaso de la prueba más cercana |
+| Puntos de una prueba | Importancia (créditos × % de la nota) × carga (lo que queda ÷ horas hasta su límite) × cercanía (1 + 7 ÷ días)². Rescate: la que no llegaría recibe su parte proporcional al tiempo que queda, más un 20 % |
+| Repaso | Una tarea por día para cada examen que es objetivo ahora (la final de recuperación no sale mientras puedas aprobar por parciales). En la sesión va con cronómetro, sin cuenta atrás |
+
+## Remodelación, parte 6 (9 de diciembre de 2026)
+
+| Tema | Decisión |
+|---|---|
+| Estilo | «Papel», elegido entre tres direcciones (Nítido, Directo y Papel): fondo crema, terracota, títulos y cifras grandes en Fraunces, texto en IBM Plex Sans y datos en IBM Plex Mono. Modo oscuro en marrón cálido. Icono en terracota |
 

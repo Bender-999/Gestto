@@ -1,5 +1,35 @@
 # Historial
 
+## Versión 3.0, parte 6 (9 de diciembre de 2026)
+
+- Estilo nuevo «Papel», elegido entre tres direcciones: crema y terracota, títulos en Fraunces, sin sombras en las tarjetas. Icono y colores del sistema a juego.
+
+## Versión 3.0, parte 5 (9 de diciembre de 2026)
+
+Peso de las tareas (`remodelacion.md`, punto 6, y `peso-v2.md`).
+
+- `allocate` reparte cada día por el peso de cada prueba: proyectos y diarias primero, mínimos, días de margen con simulacros o repaso, reparto por puntos con rescate y repaso en el tiempo que sobra.
+- Tareas de repaso por examen (`repaso`, `crono`): en la sesión cuentan hacia arriba.
+- Fuera los modos «Prioridad y fecha» y «Porcentajes».
+
+## Versión 3.0, parte 4 (9 de diciembre de 2026)
+
+Clases, asistencia y créditos (`remodelacion.md`, puntos 5 y 6).
+
+- Clases de cada día desde el calendario (`classesOn`), con festivos, días con horario de otro día y cambios puntuales.
+- Asistencia: se pregunta al acabar el día, marcadas por defecto (`app.asis`).
+- Mis datos: créditos frente a horas dedicadas (`creditHours`).
+
+## Versión 3.0, parte 3 (9 de diciembre de 2026)
+
+Modelo nuevo de asignaturas (`remodelacion.md`, punto 5). `app.v` pasa a 5.
+
+- Textos nuevos de la IA (`hoja-carga/2`): calendario, ficha de asignatura, tareas por tema y proyecto. Los prompts están en «+ Añadir».
+- Asignatura con créditos, cuatrimestre, temario (bloques y temas con sus semanas), pruebas y caminos. Cada tarea va a la siguiente prueba de tu camino que evalúa su tema (`resolver`, `walk`).
+- Notas: al pasar una prueba, la app la pide. Liberar, compensar y «No lleva nota».
+- Cuatrimestres y asignaturas terminadas. Proyectos con horas por semana e hitos.
+- Conversión de los datos antiguos (`migrateSub`) y «Unir asignaturas» con copia descargada.
+
 ## Versión 3.0, parte 2 (9 de diciembre de 2026)
 
 Segunda parte de la remodelación (`remodelacion.md`, puntos 3 y 4).

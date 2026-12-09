@@ -1,6 +1,6 @@
 # Peso de las tareas y reparto del tiempo, versión 2
 
-Propuesta para el punto 6 de `remodelacion.md`. Todavía no está construida.
+Construido en la versión 3, parte 5 (`allocate` en `logic.js`). El ejemplo de abajo es la simulación previa; la prueba `peso:` de `tests/logic.test.js` lo comprueba con datos parecidos.
 
 ## Decidido
 

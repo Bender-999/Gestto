@@ -18,7 +18,7 @@ La Hoja (antes «Hoja de carga de estudio») es un planificador personal de un �
 
 ## Arquitectura
 
-- `js/logic.js` es lógica pura, sin DOM ni `window`: parseo del JSON de la IA (`parseText`), reparto (`allocate`), objetivos (`objectives`, `ladder`), propuestas (`proposeStretch`, `proposeNew`), sesión (`startDay`, `nextStep`, `goBreak`…) y estadísticas (`stats`). Todo lo nuevo de este tipo va aquí y con prueba en `tests/`.
+- `js/logic.js` es lógica pura, sin DOM ni `window`: parseo del JSON de la IA (`parseText`), reparto por peso (`allocate`, ver `docs/peso-v2.md`), objetivos (`objectives`, `ladder`), propuestas (`proposeStretch`, `proposeNew`), sesión (`startDay`, `nextStep`, `goBreak`…) y estadísticas (`stats`). Todo lo nuevo de este tipo va aquí y con prueba en `tests/`.
   - **Tiempo de las tareas:** hay uno solo. `buildItems` da a cada tarea `est` (estimado), `m` (corregido con el ritmo), `spent` (lo estudiado) y `left` (lo que queda), todo con `times()`. El ritmo por tipo sale de `rhythm()`. Cualquier pantalla que enseñe un tiempo de tarea usa esos campos; no hagas cuentas propias.
   - Para contar tareas, `taskList()`.
 - `js/ui.js` pinta con `render()` desde el estado `S` usando plantillas de texto y gestiona los eventos por delegación en `document`.
@@ -30,7 +30,7 @@ La Hoja (antes «Hoja de carga de estudio») es un planificador personal de un �
 
 ## Datos
 
-Estado en memoria: `S = {app, subs, log}` (`app.v` = 4). Se guarda en documentos:
+Estado en memoria: `S = {app, subs, log}` (`app.v` = 5). Se guarda en documentos:
 
 | Ruta | Contenido |
 |---|---|
@@ -58,6 +58,15 @@ Tareas flexibles (sesión):
 - Deshacer en la sesión: `sesSnap()` en `ui.js` guarda la sesión, el progreso de la asignatura y cuántos tramos había.
 - Campos opcionales: sin conversión ni cambio de `app.v`. `applySub` los conserva al reimportar.
 
+Modelo de asignaturas (versión 5 de `app`):
+- `app.cuats` (cuatrimestres), `app.cal` (días especiales y horarios de clase), `app.asis`, `app.hCred`. Vienen del texto de calendario (`applyCal`).
+- Asignatura: `creditos`, `cuat`, `bloques[{id, nombre, temas[{id, nombre, semanas}]}]`, `pruebas[{id, nombre, tipo, semana, fecha, bloques, partes, peso, libera, compensa, voluntario, puntos}]`, `caminos[{id, pruebas, siNo}]`. Progreso nuevo: `camino`, `notasP` (`'x'` = no lleva nota), `fechas` (fecha real), `hago`, `terminada`. `minH` es el mínimo de horas al día.
+- Grupos y tareas enlazan con `tema`, `bloque` o `prueba`. `resolver(S, s, hoy)` da su límite (fecha de la prueba menos `MARGEN` si es examen), prueba e importancia; `out` si está liberada. `pendingGrades`, `finished`, `subEnd`.
+- `migrateSub` pasa los datos antiguos (fechas límite → pruebas) y se aplica al cargar. `mergeProposal` y `mergeSubs` unen asignaturas.
+- Proyecto: `tipo: 'proyecto'`, `horasSem` y pruebas de tipo `hito`. `buildItems` saca un bloque «Horas de proyecto» por día de estudio.
+- Reparto: cada tarea lleva `tgt` (asignatura|prueba), `imp` (créditos × %), `w` (frecuencia × prioridad) y `pid`. `buildItems` saca también tareas de repaso por día (`repaso`, `crono`: la sesión cuenta hacia arriba), que no van en `pend`: `allocate` las usa en los días de margen y en el tiempo que sobra.
+- Clases: `classesOn(S, día)` (clave `<sid>@HH:MM`). Asistencia en `app.asis[día][clave] = 0` si no fuiste y `_ok` cuando contestaste (`askAsis`). Horas: `classMins`, `creditHours`.
+
 Versión simplificada (móvil):
 - Se activa por dispositivo con `uiPref.simple` (también en `la-hoja-ui`). `render()` llama a `renderSimple` y oculta la versión completa.
 - Pantallas según `sp`: `'dia'` (`renderSimpleDay`, usa `dayView` y la lista de `dayViewModal(al, true)`), `'sesion'` (`renderSimpleSession`, mismos `data-act` que la sesión completa) y `'resumen'` (`renderSimpleSummary`, con `dayStats` de `logic.js` y las gráficas de `stChart`).
@@ -74,12 +83,13 @@ Horario (versión 2 de `app`):
 - Un día del calendario es `{d, h, slots?, auto?}`. Si tiene franjas, `h` se calcula de ellas.
 - Las horas de estudio descuentan `app.brkH` minutos de descanso por hora: `studyHours`.
 
-**Si cambias la forma de los datos guardados**, sube `app.v`, añade la conversión en `migrateApp` (que debe poder ejecutarse dos veces sin cambiar nada) y una prueba. La v1 tenía una sola franja por día (`sched[i] = {on, ini, fin}` y `day.ini/fin`). La v4 quitó la fase de revisión (`review`) y `useRitmo`; los tramos `t: 'r'` del registro siguen contando como estudio de su tarea.
+**Si cambias la forma de los datos guardados**, sube `app.v`, añade la conversión en `migrateApp` (que debe poder ejecutarse dos veces sin cambiar nada) y una prueba. La v1 tenía una sola franja por día (`sched[i] = {on, ini, fin}` y `day.ini/fin`). La v4 quitó la fase de revisión (`review`) y `useRitmo`; los tramos `t: 'r'` del registro siguen contando como estudio de su tarea. La v5 trae cuatrimestres, calendario y asistencia, y quita `standby`; las asignaturas se convierten con `migrateSub`.
 
 ## Estilo
 
 - Las variables de color, tipografía y radio están en `:root` de `css/styles.css` y hay modo oscuro automático. Usa siempre las variables.
-- Radios: `--r-s` 8 px, `--r` 12 px, `--r-l` 18 px y `--r-xl` 26 px. Píldoras con 999 px. Nada cuadrado.
-- Tipografías: Barlow Condensed para títulos y cifras grandes, IBM Plex Sans para el texto e IBM Plex Mono para los datos.
+- Estilo «Papel»: fondo crema, terracota de acento, bordes finos y sin sombras en las tarjetas.
+- Radios: `--r-s` 6 px, `--r` 10 px, `--r-l` 14 px y `--r-xl` 20 px. Píldoras con 999 px. Nada cuadrado.
+- Tipografías: Fraunces (con serifa) para títulos y cifras grandes, IBM Plex Sans para el texto e IBM Plex Mono para los datos.
 - Zonas táctiles de 40 a 44 px como mínimo. Comprueba la pantalla a 390 px de ancho.
 - Textos: frases cortas, sin jerga, en español de España.

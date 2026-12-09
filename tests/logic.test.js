@@ -17,7 +17,7 @@ test('migrateApp pasa el horario de una franja a varias', () => {
     sched: {0: {on: true, ini: '15:00', fin: '20:30'}, 5: {on: false, ini: '10:00', fin: '14:00'}},
     days: [{d: '2026-11-13', h: 4.25, ini: '16:00', fin: '21:00', auto: true}, {d: '2026-11-14', h: 8}]
   }));
-  assert.equal(a.v, 4);
+  assert.equal(a.v, 5);
   assert.deepEqual(a.dord, {});
   assert.deepEqual(a.sched[0], {slots: [{ini: '15:00', fin: '20:30'}]});
   assert.deepEqual(a.sched[5], {slots: []});
@@ -325,7 +325,7 @@ test('un solo tiempo: asignatura, plan, sesión y aviso dicen lo mismo', () => {
 
 test('migrateApp v4: sin fase de revisión ni interruptor de ritmo, y repetible', () => {
   const a = L.migrateApp({v: 3, sched: {}, days: [], useRitmo: true, run: {day: '2026-12-09', phase: 'review', key: 'x/y', sid: 'x', since: 1, back: null}});
-  assert.equal(a.v, 4); assert.equal(a.run.phase, 'do'); assert.ok(!('useRitmo' in a));
+  assert.equal(a.v, 5); assert.equal(a.run.phase, 'do'); assert.ok(!('useRitmo' in a));
   const b = L.migrateApp({v: 3, sched: {}, days: [], run: {day: 'd', phase: 'pause', pb: {phase: 'review', back: null}, back: null}});
   assert.equal(b.run.pb.phase, 'do');
   const c = L.migrateApp({v: 3, sched: {}, days: [], run: {day: 'd', phase: 'break', back: 'review'}});
@@ -378,4 +378,157 @@ test('dar por hecha: se cierra con lo estudiado y no cuenta para el ritmo', () =
   assert.ok(!L.rhythm(S).samples.some(x => x.k === k), 'fuera del ritmo');
   L.unmarkDone(S, L.findItem(S, k, d));
   assert.ok(!S.subs[a].norit[k], 'al desmarcarla vuelve a contar');
+});
+
+/* Modelo nuevo (remodelación, parte 3). */
+const CAL = {formato: 'hoja-carga/2', tipo: 'calendario', curso: '2026-27',
+  cuatrimestres: [{id: '2026-27-1', nombre: 'Primer cuatrimestre', semana_1: '2026-09-07', fin_clases: '2026-12-22', examenes: {desde: '2027-01-08', hasta: '2027-01-26'}, extraordinarios: {desde: '2027-06-24', hasta: '2027-07-14'}}],
+  dias: [{fecha: '2026-10-12', tipo: 'festivo', nombre: 'Hispanidad'}, {fecha: '2026-10-13', tipo: 'horario_de', dia: 'lunes'}],
+  horarios: [{cuatrimestre: '2026-27-1', desde: '2026-09-07', hasta: '2026-12-22', clases: [{asignatura: 'estructuras', dia: 'lunes', inicio: '10:45', fin: '11:40', aula: 'A-013'}]}]};
+const FICHA = {formato: 'hoja-carga/2', tipo: 'asignatura', asignatura: {id: 'estructuras', nombre: 'Estructuras', creditos: 6, cuatrimestre: 1,
+  bloques: [{id: 'b1', nombre: 'Análisis', temas: [{id: '1.2', nombre: 'Monocasco', semanas: [1, 2, 3]}]}, {id: 'b2', nombre: 'Resistencia', temas: [{id: '2.4', nombre: 'Pandeo', semanas: [12]}]}],
+  pruebas: [
+    {id: 'pei1', nombre: 'PEI1', tipo: 'parcial', semana: 10, bloques: ['b1'], peso_pct: 67, nota_minima: 5, libera: {nota: 5}, compensa: {nota: 4, solo: 'progresiva'}},
+    {id: 'pei2', nombre: 'PEI2', tipo: 'parcial', semana: 15, bloques: ['b2'], peso_pct: 33, nota_minima: 5, libera: {nota: 5}, compensa: {nota: 4, solo: 'progresiva'}},
+    {id: 'final', nombre: 'Final', tipo: 'final', convocatoria: 'ordinaria', partes: [{bloques: ['b1'], peso_pct: 67}, {bloques: ['b2'], peso_pct: 33}], nota_minima: 5},
+    {id: 'tiv1', nombre: 'Trabajo voluntario', tipo: 'trabajo', voluntario: true, puntos_extra: 0.5, entrega: '2026-11-30'}],
+  caminos: [{id: 'progresiva', nombre: 'Progresiva', pruebas: ['pei1', 'pei2'], si_no_apruebas: 'final'}, {id: 'global', nombre: 'Solo final', pruebas: ['final']}]}};
+const TAREAS = {formato: 'hoja-carga/2', tipo: 'tareas', asignatura: 'estructuras', grupos: [
+  {id: 'mono', nombre: 'Monocasco', tema: '1.2', tipo: 'ejercicios', frecuencia: '8/10', tareas: [{id: 'm1', nombre: 'Ej 1', minutos: 40}]},
+  {id: 'pandeo', nombre: 'Pandeo', tema: '2.4', tipo: 'ejercicios', tareas: [{id: 'p1', nombre: 'Ej 1', minutos: 30}]},
+  {id: 'vol', nombre: 'Trabajo', prueba: 'tiv1', tipo: 'bloque', tareas: [{id: 'v1', nombre: 'Hacerlo', minutos: 120}]}]};
+const model = () => {
+  const S = L.newState();
+  for (const t of [CAL, FICHA]) {const r = L.parseText(JSON.stringify(t)); assert.ok(r.ok, JSON.stringify(r.errors)); if (r.kind === 'cal') L.applyCal(S, r.cal); else L.applyFicha(S, r.subs[0])}
+  const r = L.parseText(JSON.stringify(TAREAS)); assert.ok(r.ok); L.applyTareas(S, L.matchSub(S, r.sid), r.grupos);
+  return S;
+};
+
+test('ficha, calendario y tareas por tema: cada tarea va a su prueba con 3 días de margen', () => {
+  const S = model(), s = S.subs.estructuras, today = '2026-10-01';
+  assert.equal(s.cuat, '2026-27-1'); assert.equal(s.camino, 'progresiva');
+  const pei1 = s.pruebas.find(p => p.id === 'pei1'), d = L.pDate(S, s, pei1);
+  assert.deepEqual(d, {d: '2026-11-13', aprox: true}, 'semana 10: viernes 13 de noviembre');
+  assert.equal(L.pDate(S, s, s.pruebas.find(p => p.id === 'final')).d, '2027-01-08', 'final: primer día de exámenes');
+  const it = k => L.buildItems(S, today).find(i => i.key === 'estructuras/' + k);
+  assert.equal(it('m1').limit, '2026-11-10'); assert.equal(it('m1').pid, 'pei1');
+  assert.ok(Math.abs(it('m1').imp - 4.02) < 1e-9); assert.ok(Math.abs(it('m1').w - 0.8) < 1e-9);
+  assert.equal(it('p1').pid, 'pei2');
+  assert.ok(it('v1').lib, 'voluntario sin marcar: fuera del plan');
+  s.hago.tiv1 = true; assert.ok(!it('v1').lib); assert.equal(it('v1').limit, '2026-11-30', 'una entrega no lleva margen');
+});
+
+test('notas: liberar, suspender, compensar y pedir la nota', () => {
+  const S = model(), s = S.subs.estructuras, it = (k, d) => L.buildItems(S, d).find(i => i.key === 'estructuras/' + k);
+  assert.deepEqual(L.pendingGrades(S, '2026-11-14').map(x => x.p.id), ['pei1'], 'pasada la PEI1 sin nota, la pide');
+  assert.equal(it('m1', '2026-11-14').pid, 'final', 'mientras, sus tareas van al final');
+  s.notasP.pei1 = 6; assert.ok(it('m1', '2026-11-14').lib, 'con 6 se libera');
+  s.notasP.pei1 = 3; assert.equal(it('m1', '2026-11-14').pid, 'final', 'con 3 va al final');
+  s.notasP.pei1 = 4.5; assert.equal(it('m1', '2026-11-14').pid, 'final', 'con 4,5 aún no se sabe si compensa');
+  s.notasP.pei2 = 6.5; assert.ok(it('m1', '2027-01-01').lib, '4,5 × 67 % + 6,5 × 33 % ≥ 5: compensa');
+  assert.ok(L.passed(S, s, '2027-01-01'));
+  assert.ok(!L.finished(S, s, '2027-01-20')); assert.ok(L.finished(S, s, '2027-01-27'), 'aprobada: termina tras los exámenes');
+  s.notasP.pei2 = 2; assert.ok(!L.finished(S, s, '2027-02-01'), 'suspensa: sigue hasta la extraordinaria');
+});
+
+test('migrateSub: las fechas límite pasan a pruebas y se puede repetir', () => {
+  const S = L.newState(), r = L.parseText(JSON.stringify({formato: 'hoja-carga/1', asignatura: {nombre: 'Aero', fechas_limite: [{id: 'p1', nombre: 'Parcial 1', fecha: '2026-11-20'}, {id: 'fin', nombre: 'Final', fecha: '2027-01-15'}], minimo_horas_dia: 1,
+    grupos: [{id: 'a', nombre: 'A', limite_id: 'p1', tareas: [{id: 'a1', nombre: 'Ej', minutos: 30}]}, {id: 'b', nombre: 'B', tareas: [{id: 'b1', nombre: 'Ej', minutos: 30, limite_id: 'fin'}]}]}}));
+  L.applySub(S, r.subs[0]); const s = S.subs.aero;
+  assert.deepEqual(s.pruebas.map(p => p.id), ['p1', 'fin']); assert.equal(s.grupos[0].prueba, 'p1'); assert.equal(s.grupos[1].tareas[0].prueba, 'fin');
+  assert.equal(s.minH, 1); assert.ok(!('limites' in s) && !('minDia' in s));
+  const it = L.buildItems(S, '2026-10-01');
+  assert.equal(it.find(i => i.key === 'aero/a1').limit, '2026-11-17', 'parcial: margen de 3 días');
+  assert.deepEqual(L.migrateSub(JSON.parse(JSON.stringify(s))), s);
+});
+
+test('unir asignaturas: una con dos pruebas, con su progreso y sus tramos', () => {
+  const S = L.newState(), add = (n, f) => L.applySub(S, L.parseText(JSON.stringify({formato: 'hoja-carga/1', asignatura: {nombre: n, fecha_limite: f, grupos: [{id: 'ej', nombre: 'Ejercicios', tareas: [{id: 'e1', nombre: 'Ej 1', minutos: 30}]}]}})).subs[0]);
+  add('Diseño Gráfico Parcial 1', '2026-11-20'); add('Diseño Gráfico Final', '2027-01-20');
+  const [a, b] = S.app.order;
+  S.subs[b].done[b + '/e1'] = '2026-12-01'; S.log['2026-12'] = [{a: b, k: b + '/e1', d: '2026-12-01', s: 0, e: 60000, t: 'd'}];
+  const pr = L.mergeProposal(S); assert.equal(pr.length, 1); assert.equal(pr[0].nombre, 'Diseño Gráfico');
+  L.mergeSubs(S, pr[0].keep, pr[0].ids, pr[0].nombre);
+  assert.deepEqual(S.app.order, [a]); const s = S.subs[a];
+  assert.equal(s.nombre, 'Diseño Gráfico'); assert.equal(s.pruebas.length, 2);
+  assert.deepEqual(s.pruebas.map(p => p.nombre), ['Parcial 1', 'Final']); assert.equal(s.grupos[1].nombre, 'Ejercicios · Final');
+  const moved = s.grupos[1].tareas[0].id, k = a + '/' + moved;
+  assert.equal(s.done[k], '2026-12-01'); assert.equal(S.log['2026-12'][0].a, a); assert.equal(S.log['2026-12'][0].k, k);
+  assert.equal(L.buildItems(S, '2026-10-01').find(i => i.key === a + '/e1').limit, '2026-11-17');
+});
+
+test('proyecto: sus horas de la semana se reparten entre los días de estudio', () => {
+  const S = L.newState(), r = L.parseText(JSON.stringify({formato: 'hoja-carga/2', tipo: 'proyecto', proyecto: {nombre: 'TFG', horas_semana: 6, hitos: [{nombre: 'Entrega', fecha: '2027-06-15'}]}}));
+  assert.ok(r.ok); L.applyFicha(S, r.subs[0]);
+  S.app.days = ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10'].map(d => ({d, h: 4}));
+  const its = L.buildItems(S, '2026-12-07').filter(i => i.proyecto);
+  assert.equal(its.length, 4); assert.equal(its[0].m, 90, '6 h entre 4 días');
+});
+
+/* Clases, asistencia y créditos (remodelación, parte 4). */
+test('clases del día: horario de la semana, festivos y días con horario de otro', () => {
+  const S = model();
+  assert.deepEqual(L.classesOn(S, '2026-10-05').map(c => c.key), ['estructuras@10:45'], 'lunes normal');
+  assert.deepEqual(L.classesOn(S, '2026-10-12'), [], 'festivo');
+  assert.deepEqual(L.classesOn(S, '2026-10-13').map(c => c.sid), ['estructuras'], 'martes con horario de lunes');
+  assert.deepEqual(L.classesOn(S, '2026-10-06'), [], 'martes normal: sin clase de Estructuras');
+  assert.deepEqual(L.classesOn(S, '2027-01-11'), [], 'tras el fin de clases');
+});
+
+test('asistencia: por defecto fuiste; las que desmarcas no cuentan; créditos frente a horas', () => {
+  const S = model(), d = '2026-10-05';
+  assert.ok(L.askAsis(S, d));
+  S.app.asis[d] = {'estructuras@10:45': 0, _ok: 1};
+  assert.ok(!L.askAsis(S, d));
+  const m = L.classMins(S, '2026-10-13');
+  // Lunes 7/9 a 13/10: 6 lunes + el martes 13 (horario de lunes) − el festivo 12 − el que no fuiste = 5 clases de 55 min.
+  assert.equal(m.estructuras, 5 * 55);
+  S.log['2026-10'] = [{a: 'estructuras', k: 'estructuras/m1', d: '2026-10-02', s: 0, e: 120 * 60000, t: 'd'}];
+  const r = L.creditHours(S, '2026-10-13').find(x => x.sid === 'estructuras');
+  assert.equal(r.teo, 6 * 27 * 60); assert.equal(r.total, 5 * 55 + 120);
+});
+
+/* Peso de las tareas (remodelación, parte 5). */
+const pesoState = () => {
+  const S = model(), F = {formato: 'hoja-carga/2', tipo: 'asignatura', asignatura: {id: 'fluidos', nombre: 'Fluidos II', creditos: 6, cuatrimestre: 1,
+    pruebas: [{id: 'final', nombre: 'Examen', tipo: 'final', convocatoria: 'ordinaria', fecha: '2027-01-14', peso_pct: 100}], caminos: [{id: 'unico', nombre: 'Examen', pruebas: ['final']}]}};
+  L.applyFicha(S, L.parseText(JSON.stringify(F)).subs[0]);
+  L.applyTareas(S, 'fluidos', L.parseText(JSON.stringify({formato: 'hoja-carga/2', tipo: 'tareas', asignatura: 'fluidos', grupos: [
+    {id: 'pr', nombre: 'Problemas', tipo: 'ejercicios', tareas: Array.from({length: 20}, (_, i) => ({id: 'f' + i, nombre: 'P' + i, minutos: 60}))},
+    {id: 'x25', nombre: 'Enero 2025', tipo: 'examen', simulacro: true, tareas: [{id: 'x1', nombre: 'P1', minutos: 90}, {id: 'x2', nombre: 'P2', minutos: 90}]}]})).grupos);
+  // Estructuras: PEI1 aprobada; queda el bloque 2 para la PEI2 (viernes 18 de diciembre).
+  const s = S.subs.estructuras; s.notasP.pei1 = 7;
+  L.applyTareas(S, 'estructuras', L.parseText(JSON.stringify({formato: 'hoja-carga/2', tipo: 'tareas', asignatura: 'estructuras', grupos: [
+    {id: 'pandeo', nombre: 'Pandeo', tema: '2.4', tipo: 'ejercicios', tareas: Array.from({length: 8}, (_, i) => ({id: 'p' + i, nombre: 'Ej ' + i, minutos: 60}))}]})).grupos);
+  for (let d = '2026-12-09'; d <= '2027-01-20'; d = L.addDays(d, 1)) S.app.days.push({d, h: 5});
+  return S;
+};
+
+test('peso: reparte entre pruebas, acaba el temario 3 días antes y luego simulacros y repaso', () => {
+  const S = pesoState(), al = L.allocate(S, '2026-12-09'), day = d => al.plan[d] || [];
+  const by = (d, sid) => day(d).filter(r => r.it.sid === sid && !r.rep).reduce((a, r) => a + r.m, 0);
+  assert.ok(by('2026-12-09', 'estructuras') > 0 && by('2026-12-09', 'fluidos') > 0, 'el primer día avanza las dos');
+  const lastE = Object.keys(al.plan).filter(d => day(d).some(r => r.it.sid === 'estructuras' && !r.rep && !r.done)).sort().pop();
+  assert.ok(lastE < '2026-12-15', 'el temario de la PEI2 acaba antes de los 3 días de margen: ' + lastE);
+  assert.ok(day('2026-12-16').some(r => r.rep && r.it.pid === 'pei2'), 'en el margen, repaso de la PEI2');
+  assert.equal(al.lost.length, 0, 'todo cabe');
+  const sim = Object.keys(al.plan).find(d => day(d).some(r => r.it.sim && r.it.sid === 'fluidos'));
+  assert.ok(sim >= '2027-01-11' && sim < '2027-01-14', 'el simulacro de Fluidos va en sus días de margen: ' + sim);
+  assert.ok(day('2026-12-30').some(r => r.rep), 'con todo hecho, el hueco es repaso');
+  const full = ['2026-12-10', '2026-12-30'].map(d => day(d).reduce((a, r) => a + r.m, 0));
+  assert.ok(full.every(m => m >= 299), 'llena el día: ' + full);
+});
+
+test('peso: rescate y proyecto primero', () => {
+  const S = pesoState();
+  // Poco tiempo para la PEI2: 3 días de 2 h antes del margen.
+  S.app.days = S.app.days.map(x => ({...x, h: x.d < '2026-12-15' ? 2 : 5}));
+  const al = L.allocate(S, '2026-12-09');
+  const e = d => (al.plan[d] || []).filter(r => r.it.sid === 'estructuras' && !r.rep).reduce((a, r) => a + r.m, 0);
+  assert.ok(e('2026-12-09') >= 100, 'la PEI2, que no llegaría, se lleva casi todo el día: ' + e('2026-12-09'));
+  // Proyecto de 7 h por semana: 1 h cada día antes que nada.
+  const T = pesoState();
+  L.applyFicha(T, L.parseText(JSON.stringify({formato: 'hoja-carga/2', tipo: 'proyecto', proyecto: {nombre: 'TFG', horas_semana: 7}})).subs[0]);
+  const a2 = L.allocate(T, '2026-12-09'), tfg = (a2.plan['2026-12-14'] || []).filter(r => r.it.sid === 'tfg');
+  assert.equal(tfg.reduce((a, r) => a + r.m, 0), 60);
 });

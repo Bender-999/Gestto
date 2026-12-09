@@ -5,26 +5,26 @@
    Forma: esquinas redondeadas (--r-s 8, --r 12, --r-l 18, --r-xl 26) y controles propios en vez de
    los nativos del navegador (ver la sección «Controles» al final). */
 :root{
-  --bg:#ecefe6; --panel:#f8f9f3; --ink:#1c2317; --muted:#596252; --line:#cdd3c2;
-  --accent:#586a1b; --accent-soft:#dbe2ae; --exam:#2c5a70; --exam-soft:#cfe0e6;
-  --over:#a43c26; --over-soft:#f1d8ce; --track:#dfe3d5; --low:#7b6a2e; --low-soft:#ece3bf;
-  --s1:#586a1b; --s2:#2c5a70; --s3:#a0552b; --s4:#6b4f86; --s5:#2f7a66; --s6:#8a6d1f;
-  --f-display:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  --bg:#f5efe3; --panel:#fffcf5; --ink:#2b2520; --muted:#7a6e62; --line:#e4d9c6;
+  --accent:#b4442c; --accent-soft:#f4d9cf; --exam:#3d6b7a; --exam-soft:#d8e6ea;
+  --over:#9e2a1b; --over-soft:#f3d6cf; --track:#ece3d2; --low:#8c6d1f; --low-soft:#efe2bd;
+  --s1:#b4442c; --s2:#3d6b7a; --s3:#7d8a3a; --s4:#8a5a83; --s5:#c08a2d; --s6:#4f6b4a;
+  --f-display:"Fraunces",Georgia,"Times New Roman",serif;
   --f-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
   --f-data:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
-  --r-s:8px; --r:12px; --r-l:18px; --r-xl:26px; --shadow:0 10px 28px rgba(28,35,23,.16);
+  --r-s:6px; --r:10px; --r-l:14px; --r-xl:20px; --shadow:0 6px 18px rgba(60,40,20,.10);
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#151912; --panel:#1e231a; --ink:#e8ecdf; --muted:#a3ac98; --line:#373e30;
-  --accent:#bfce62; --accent-soft:#3a4320; --exam:#84bbd2; --exam-soft:#21404e;
-  --over:#ee8e72; --over-soft:#4b2a20; --track:#2b3126; --low:#d9c47a; --low-soft:#433a1b;
-  --s1:#bfce62; --s2:#84bbd2; --s3:#e6a173; --s4:#bda3d8; --s5:#7ccdb4; --s6:#d9c47a; color-scheme:dark
+  --bg:#1d1915; --panel:#26211c; --ink:#efe6d8; --muted:#aa9d8c; --line:#3a332b;
+  --accent:#e2795f; --accent-soft:#4a2a20; --exam:#8bb4c2; --exam-soft:#22363d;
+  --over:#f08a70; --over-soft:#47241b; --track:#322b24; --low:#d9b25a; --low-soft:#3e3216;
+  --s1:#e2795f; --s2:#8bb4c2; --s3:#b5c26a; --s4:#c79bc0; --s5:#e0b25f; --s6:#93b48c; color-scheme:dark
 }}
 :root[data-theme="dark"]{
-  --bg:#151912; --panel:#1e231a; --ink:#e8ecdf; --muted:#a3ac98; --line:#373e30;
-  --accent:#bfce62; --accent-soft:#3a4320; --exam:#84bbd2; --exam-soft:#21404e;
-  --over:#ee8e72; --over-soft:#4b2a20; --track:#2b3126; --low:#d9c47a; --low-soft:#433a1b;
-  --s1:#bfce62; --s2:#84bbd2; --s3:#e6a173; --s4:#bda3d8; --s5:#7ccdb4; --s6:#d9c47a; color-scheme:dark
+  --bg:#1d1915; --panel:#26211c; --ink:#efe6d8; --muted:#aa9d8c; --line:#3a332b;
+  --accent:#e2795f; --accent-soft:#4a2a20; --exam:#8bb4c2; --exam-soft:#22363d;
+  --over:#f08a70; --over-soft:#47241b; --track:#322b24; --low:#d9b25a; --low-soft:#3e3216;
+  --s1:#e2795f; --s2:#8bb4c2; --s3:#b5c26a; --s4:#c79bc0; --s5:#e0b25f; --s6:#93b48c; color-scheme:dark
 }
 body{background:var(--bg);color:var(--ink);font:400 15px/1.5 var(--f-body)}
 .wrap{max-width:1160px;margin:0 auto;padding-block:26px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;grid-template-columns:minmax(0,1fr);gap:22px}
@@ -841,3 +841,39 @@ body.fs-on .toast-wrap{z-index:130}
 .stc-help{margin:0}
 @media (max-width:640px){.stw-cols{gap:5px}.sth-cols{gap:2px}.stc-h b{font-size:38px}}
 .sp-tiles.three>div:last-child{grid-column:1/-1}
+
+/* Modelo nuevo: ficha, pruebas, notas y temario */
+.h3{font:700 18px/1.2 var(--f-display);margin:18px 0 6px;letter-spacing:.01em}
+.pr.prueba.off{opacity:.55}
+.nota-in{width:76px;min-height:40px;padding:6px 10px;border-radius:var(--r);border:1.5px solid var(--line);background:var(--panel);color:var(--ink);font:500 15px/1 var(--f-data);text-align:center}
+.nota-in:focus{outline:2px solid var(--accent);outline-offset:1px}
+.nota-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.nota-row:first-of-type{border-top:0}
+.nota-row .w{display:grid;gap:2px;min-width:0}
+.nota-row .w small{color:var(--muted)}
+.grades{border-color:var(--accent)}
+.addp{display:flex;gap:8px;margin-top:10px}
+.addp input{flex:1;min-width:0;min-height:40px;padding:6px 12px;border-radius:var(--r);border:1.5px solid var(--line);background:var(--panel);color:var(--ink);font:400 15px/1.2 var(--f-body)}
+.tm{display:grid;gap:12px}
+.tm-b>b{display:block;font-weight:600;margin-bottom:4px}
+.tm-t{display:flex;justify-content:space-between;gap:12px;padding:6px 10px;border-radius:var(--r-s);font-size:14px}
+.tm-t small{color:var(--muted);white-space:nowrap}
+.tm-t.now{background:var(--track);font-weight:600}
+@media (max-width:560px){.nota-row{flex-wrap:wrap}.pr.prueba .pr-ctl{flex-wrap:wrap}}
+
+/* Clases del día y asistencia */
+.classes{display:grid;gap:4px;margin:6px 0 12px;padding:10px 12px;border-radius:var(--r);background:var(--panel);border:1px solid var(--line)}
+.classes.ask{border-color:var(--accent)}
+.cl-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.cl-h small{color:var(--muted);font-size:12px}
+.cl-r{display:flex;align-items:center;gap:10px;min-height:40px;font-size:14px}
+.cl-r .num{font:500 13px/1 var(--f-data);color:var(--muted);flex:none;width:92px}
+.cl-r .w{flex:1;min-width:0}
+.cl-r .w small{color:var(--muted);margin-left:4px}
+
+/* Estilo «Papel» (elegido en la remodelación): títulos y cifras grandes con serifa, sin sombras
+   en tarjetas y bordes finos. */
+h1,h2,h3{font-weight:600;letter-spacing:-.01em}
+.card,.focus{box-shadow:none;border-width:1px}
+.big{font-family:var(--f-display);font-weight:600}
+.tab{font-family:var(--f-display);font-weight:600}

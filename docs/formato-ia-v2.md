@@ -1,6 +1,6 @@
-# Formato de los textos de la IA, versión 2 (propuesta)
+# Formato de los textos de la IA, versión 2
 
-Propuesta para la remodelación (ver `remodelacion.md`). Todavía no está construida. La app seguirá leyendo `hoja-carga/1`.
+Construido en la versión 3 (`parseV2` en `logic.js`). La app sigue leyendo `hoja-carga/1`. En los textos de tareas, un grupo o una tarea puede llevar `tema`, `bloque` o `prueba` (para un trabajo voluntario o una entrega concreta).
 
 Hay tres textos, todos con `"formato": "hoja-carga/2"` y un `"tipo"`:
 
