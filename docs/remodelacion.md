@@ -2,7 +2,7 @@
 
 Plan acordado con el usuario el 9 de diciembre de 2026. Primero se concretan todos los puntos; después se construye por partes, cada una en su rama y con su solicitud de cambios. Cuando una parte se construya, sus decisiones pasan a `decisiones.md`.
 
-Estado: puntos 1 a 6 concretados; punto 7 (estilo) pendiente.
+Estado: puntos 1 a 6 concretados (quedan detalles abajo); punto 7 (estilo) se hará al final.
 
 ## 1. Revisión: incoherencias encontradas
 
@@ -57,7 +57,7 @@ Decidido. En la sesión, además de «Hecha»:
 
 Las tareas a medias o dadas por hechas sin acabar no cuentan para el ritmo.
 
-Por concretar: qué queda si ya te pasaste del tiempo corregido y la dejas a medias (propuesta: 15 min y el ritmo no la usa).
+Si ya te pasaste del tiempo corregido y la dejas a medias, le quedan 15 min y no cuenta para el ritmo.
 
 ## 4. Móvil en horizontal
 
@@ -67,16 +67,40 @@ Decidido: solo la pantalla de sesión de la versión simplificada. En horizontal
 
 Decidido:
 
-- **Asignatura con sus pruebas.** La asignatura dura todo su cuatrimestre. Dentro tiene sus pruebas (parciales, final, entregas, prácticas), cada una con fecha, % de la nota y «empezar antes». Las tareas cuelgan de cada prueba.
-- **Al pasar una prueba**, la app pregunta qué hacer con sus tareas sin hacer: pasarlas a la siguiente prueba o archivarlas.
+- **Asignatura → bloques y temas → tareas.** La asignatura dura todo su cuatrimestre. Su temario va en bloques y temas (como en la guía de aprendizaje) y las tareas cuelgan de un tema.
+- **Pruebas.** Cada prueba (parcial, final, extraordinaria, entrega, trabajo, prácticas, laboratorio) tiene fecha o semana, duración, % de la nota, nota mínima y los bloques que evalúa. Una tarea va a la siguiente prueba de tu camino que evalúe su tema.
+- **Formas de aprobar.** En cada asignatura eliges tu camino (p. ej. progresiva o solo final). Al pasar la fecha de una prueba, la app te pide la nota. Si con ella liberas el bloque (según las reglas de la guía), sus tareas salen del plan del final; si no, siguen para la siguiente prueba que lo evalúe.
+- **Semanas de los temas:** se guardan y se ven (qué tema toca cada semana), pero el plan no las usa.
 - **Cuatrimestres con fechas** (p. ej. septiembre–enero y febrero–junio). Cada asignatura pertenece a uno o es anual. Al acabar el cuatrimestre, sus asignaturas pasan a terminadas con todos sus datos y salen del plan.
 - **Proyectos** (Control y Estabilidad, TFG, EuRoC…): sin fin obligatorio, con objetivo de horas por semana y entregas o hitos opcionales con fecha.
-- **Horario de clases** en cada asignatura: sus clases semanales (día y horas) durante el cuatrimestre. Se ven en el día y el estudio no se coloca encima.
 - **Asistencia**: al acabar el día la app pregunta a qué clases fuiste. Las asistidas cuentan en las horas de la asignatura.
-- **Texto de la IA**: se puede pegar una prueba (añade o actualiza solo sus tareas) o la asignatura entera.
 - **Datos actuales**: se pasan al modelo nuevo uniendo las que son la misma asignatura («Diseño Gráfico Parcial 1» pasa a Diseño Gráfico con su prueba Parcial 1). Se enseña antes de aplicarlo y se guarda copia.
 
-Por concretar: excepciones del horario de clases (festivos, recuperaciones); asignaturas con evaluación continua o solo final.
+### Los textos de la IA
+
+Todo entra en la app con textos generados por una IA, como ahora. Habrá tres:
+
+1. **Calendario** (a partir del calendario y el horario de la escuela):
+   - Cuatrimestres: inicio y fin de clases, semana 1, periodo de exámenes.
+   - Festivos y días sin clase.
+   - Días que siguen el horario de otro día (p. ej. «el martes 9 se da horario de lunes»).
+   - Clases semanales de cada asignatura: día, horas, tipo (teoría, problemas, laboratorio), aula y grupo.
+   - Cambios puntuales: clases movidas o recuperadas.
+2. **Ficha de la asignatura** (a partir de la guía de aprendizaje):
+   - Código, créditos, curso, semestre, carácter, profesores y recursos.
+   - Temario en bloques y temas, con la semana en que se da cada tema.
+   - Pruebas: nombre, tipo, semana o fecha, duración, ponderación, nota mínima, bloques que evalúa y en qué evaluación entra (progresiva, global, extraordinaria).
+   - Formas de aprobar: caminos posibles y sus reglas (liberar un bloque con 5, compensar con 4, fórmula de la nota, qué se guarda para la extraordinaria).
+3. **Tareas** (a partir de hojas de problemas, exámenes de otros años, etc.): por tema. Se puede pegar un bloque o la asignatura entera; lo pegado añade o actualiza solo lo suyo.
+
+A la IA hay que darle el PDF de la guía, no el texto copiado: la tabla de semanas va dibujada con puntos y al copiar el texto se pierde en qué semana cae cada cosa.
+
+Guías de ejemplo ya revisadas: Estructuras 2026-27 (progresiva con PEI1 67 % y PEI2 33 %, bloques liberables con 5 y compensables con 4, final y extraordinaria por partes) y Mecánica de Fluidos II 2026-27 (un único examen del 100 %).
+
+Por concretar:
+- Más guías de ejemplo con trabajos, entregas, prácticas o laboratorio, para cubrir esos casos en la ficha.
+- Un ejemplo del calendario y el horario que le darás a la IA, para diseñar el texto del calendario.
+- El identificador del formato nuevo (propuesta: `hoja-carga/2`, y la app sigue leyendo `hoja-carga/1`).
 
 ## 6. Créditos y pesos
 
@@ -87,11 +111,14 @@ Decidido:
 - **Peso automático** en orden y reparto: cada prueba pesa créditos × % de la nota. A, M y B quedan como ajuste fino.
 - **Peso de cada tarea**: importancia en la nota (créditos × % de la prueba), cercanía de la fecha y margen, frecuencia en exámenes (p. ej. «8/10») y la prioridad A, M, B.
 
-Por concretar: la fórmula exacta del peso, con ejemplos con tus asignaturas, para validarla antes de construirla. Qué pasa con el modo «Porcentajes» (lo sustituye el peso automático).
+- El peso de la prueba sale del camino elegido: en Estructuras por progresiva, el Tema 1 pesa 6 × 67 % (PEI1); si vas al final, pesa la parte del final que lo evalúa.
+- El modo «Porcentajes» desaparece: lo sustituye el peso automático.
+
+Por concretar: la fórmula exacta, que se validará con ejemplos con tus asignaturas y fechas reales en cuanto estén los textos del calendario y de las fichas.
 
 ## 7. Estilo
 
-Pendiente. Propuesta de proceso: cuando lo demás esté construido o encarrilado, preparar tres direcciones visuales distintas de las mismas pantallas (día, sesión y Mis datos) para elegir. Referencias que ya gustaron: Tiempo de uso del iPhone (gráficas) y la Actividad en directo de Symmetry (sesión).
+Se hará al terminar lo demás. Propuesta de proceso: cuando lo demás esté construido o encarrilado, preparar tres direcciones visuales distintas de las mismas pantallas (día, sesión y Mis datos) para elegir. Referencias que ya gustaron: Tiempo de uso del iPhone (gráficas) y la Actividad en directo de Symmetry (sesión).
 
 ## Orden de construcción propuesto
 
