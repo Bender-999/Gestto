@@ -146,6 +146,12 @@ function markWithUndo(list) {
 }
 function undoDone() {
   if (!undoSnap) return;
+  if (undoSnap.ses) {
+    const u = undoSnap, s = S.subs[u.sid];
+    S.app.run = u.run; if (s && u.prog) Object.assign(s, u.prog);
+    if (S.log[u.mk] && S.log[u.mk].length > u.n) S.log[u.mk].length = u.n;
+    undoSnap = null; clearTimeout(toastT); $('toast').hidden = true; $('toast').innerHTML = ''; commit(); return;
+  }
   for (const x of undoSnap) {const s = S.subs[x.sid]; if (!s) continue; if (x.done === undefined) delete s.done[x.k]; else s.done[x.k] = x.done; if (x.real === undefined) delete s.real[x.k]; else s.real[x.k] = x.real}
   undoSnap = null; clearTimeout(toastT); $('toast').hidden = true; $('toast').innerHTML = ''; commit();
 }
@@ -425,7 +431,7 @@ function renderSimpleSession(al) {
     ${more}
     <div class="sp-ses-main"><div class="sp-ses-sub">${it ? sw(it.sid) + esc(it.subName) : ''}</div><h2>${it ? esc(it.name) : 'Has acabado lo previsto'}</h2>
     <button type="button" class="big" id="bigT" data-fs="1" aria-label="Pantalla completa: activar o quitar"></button><div class="bigsub" id="bigS"></div></div>
-    <div class="sp-acts">${acts}</div>
+    <div class="sp-acts">${acts}${pa || parar ? '' : flexActs(it, ph, 'sp-flex')}</div>
     <div class="sp-today"><span>Hoy <b id="miStudy"></b></span><span>Descanso <b id="miBreak"></b></span></div>
     ${nxt ? `<p class="sub sp-next">Después: ${esc(nxt.subName)} · ${esc(nxt.name)}</p>` : ''}
     ${showExtra || !it ? extraForm() : ''}</div>`;
@@ -681,6 +687,21 @@ function runItem() {
   if (!runItC || runItC.k !== k) runItC = {k, it: L.findItem(S, r.key, r.day)};
   return runItC.it;
 }
+/* Botones de acabar o dejar la tarea y el título de su aviso. */
+const SES_DONE = {next: 'Tarea hecha', finopen: 'Tarea acabada', medias: 'A medias: vuelve mañana', dada: 'Dada por hecha', saltar: 'Saltada: vuelve mañana'};
+/* Fila pequeña bajo los botones grandes: solo con una tarea normal (no de cada día ni de fuera del plan). */
+function flexActs(it, ph, cls) {
+  if (!it || it.open || it.libre || (ph !== 'do' && ph !== 'break')) return '';
+  const B = (a, l) => `<button type="button" class="${cls}" data-act="${a}">${l}</button>`;
+  return `<div class="flex-acts">${B('medias', 'Dejar a medias')}${B('dada', 'Dar por hecha')}${B('saltar', 'Saltar por ahora')}</div>`;
+}
+/* Deshacer en la sesión: la sesión, el progreso de la asignatura y cuántos tramos había, para
+   volver a la misma tarea con el cronómetro como si no se hubiera pulsado. */
+function sesSnap() {
+  const r = S.app.run; if (!r) return null;
+  const s = S.subs[r.sid], mk = r.day.slice(0, 7), cp = o => JSON.parse(JSON.stringify(o || {}));
+  return {ses: true, run: cp(r), sid: r.sid, prog: s ? {done: cp(s.done), real: cp(s.real), norit: cp(s.norit), later: cp(s.later), pin: cp(s.pin)} : null, mk, n: (S.log[mk] || []).length};
+}
 function extraForm() {
   if (!S.subs[ex.sid]) ex.sid = S.app.run && S.subs[S.app.run.sid] ? S.app.run.sid : (S.app.order[0] || '');
   const dia = ex.tipo === 'dia';
@@ -718,7 +739,7 @@ function renderSession(al) {
   const changes = nxt && nxt.sid !== r.sid;
   v.innerHTML = stale + `<div class="focus" data-phase="${ph === 'free' ? '' : ph}"><div class="state"><i></i>${STATE[ph]}</div><div class="phase">${it ? esc(it.subName) : ''}${brk ? ' · parado en ' + PHASE[from].toLowerCase() : ''}${pa ? ' · parado en ' + PHASE[base === 'break' ? 'break' : base].toLowerCase() : ''}${it && it.extra ? ' · fuera del plan' : ''}${op ? ' · ' + fmt(it.m) + ' al día hasta que la acabes' : ''}</div>
     <h2>${it ? esc(it.name) : 'Has acabado lo previsto'}</h2>${it && it.det ? `<p>${esc(it.det)}</p>` : ''}${it ? '' : '<p>Si sigues estudiando, añade abajo lo que vas a hacer. Si no, pulsa Parar.</p>'}
-    <button type="button" class="big" id="bigT" data-fs="1" aria-label="Pantalla completa: activar o quitar"></button><div class="bigsub" id="bigS"></div><div class="actions">${b}</div></div>
+    <button type="button" class="big" id="bigT" data-fs="1" aria-label="Pantalla completa: activar o quitar"></button><div class="bigsub" id="bigS"></div><div class="actions">${b}</div>${pa || parar ? '' : flexActs(it, ph, 'btn ghost sm')}</div>
    <div class="minis"><div><small>Estudio hoy</small><b id="miStudy"></b></div><div><small>Descanso hoy</small><b id="miBreak"></b></div><div><small>Esta tarea</small><b id="miTask"></b></div><div><small>${changes ? 'Después cambias a' : 'Después'}</small><span class="nx">${nxt ? esc(nxt.subName) + ' · ' + esc(nxt.name) : 'Nada más pendiente'}</span></div></div>
    <div class="row-btns">${it ? `<button class="btn ghost" data-showextra="1">Tarea fuera del plan</button><button class="btn ghost" data-act="minus5">Quitar 5 min a este tramo</button>` : ''}</div>
    ${showExtra || !it ? extraForm() : ''}
@@ -738,7 +759,7 @@ function tick() {
   const c = L.clock(S, now, TODAY, runItem()); let big = 0, sub = '', over = false;
   const lib = c.it && c.it.libre, base = r.phase === 'pause' ? r.pb.phase : r.phase;
   if (r.phase === 'pause') {big = base === 'break' ? c.cur : lib ? c.doM : c.left; sub = 'En pausa desde hace ' + L.fmtClock(c.cur) + '. No cuenta como estudio ni como descanso'}
-  else if (r.phase === 'do') {if (lib) {big = c.doM; sub = 'Cronómetro. Cuenta como estudio de ' + c.it.subName} else {big = c.left; over = c.left < 0; sub = over ? '<span class="pill">Tiempo superado</span>' : 'Queda de ' + fmt(c.it ? c.it.m : 0)}}
+  else if (r.phase === 'do') {if (lib) {big = c.doM; sub = 'Cronómetro. Cuenta como estudio de ' + c.it.subName} else {big = c.left; over = c.left < 0; sub = over ? '<span class="pill">Tiempo superado</span>' : (c.it && c.it.spent >= c.it.m ? 'Ya pasaste de ' + fmt(c.it.m) + ': ' + L.OVER_LEFT + ' min más' : 'Queda de ' + fmt(c.it ? c.it.m : 0))}}
   else if (r.phase === 'break') {big = c.cur; sub = 'Estudio y tarea parados'}
   $('bigT').textContent = L.fmtClock(big);
   $('bigS').innerHTML = sub.startsWith('<') ? sub : esc(sub);
@@ -1073,8 +1094,13 @@ document.addEventListener('click', e => {
   else if (d.act) {
     const now = Date.now();
     if (d.act === 'go') {if (!S.app.run) {L.startDay(S, TODAY, now); wake()} view = 'sesion'; sp = 'sesion'; spMore = false}
-    else if (d.act === 'next') {L.nextStep(S, now); wake()}
-    else if (d.act === 'finopen') {L.finishOpen(S, now); wake()}
+    else if (SES_DONE[d.act]) {
+      /* Acabar, dejar o saltar la tarea, con aviso para deshacer. */
+      const it = runItem(), snap = sesSnap(), base = S.app.run && (S.app.run.phase === 'break' ? S.app.run.back : S.app.run.phase);
+      if (d.act === 'next') L.nextStep(S, now); else if (d.act === 'finopen') L.finishOpen(S, now); else L.leaveTask(S, now, d.act);
+      if (it && base === 'do') {undoSnap = snap; showToast({title: d.act === 'next' && it.open ? 'Hecha por hoy' : SES_DONE[d.act], body: it.subName + ' · ' + it.name, undo: true})}
+      wake();
+    }
     else if (d.act === 'break') L.goBreak(S, now);
     else if (d.act === 'resume') {L.resumeWork(S, now); wake()}
     else if (d.act === 'end') {const day = S.app.run && S.app.run.day; L.endDay(S, now); parar = false; sp = 'resumen'; spSum = day || TODAY}

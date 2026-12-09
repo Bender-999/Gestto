@@ -51,6 +51,13 @@ Tareas de cada día (abiertas):
 - `buildItems` saca una tarea por día de estudio con clave `<sid>/<id>@AAAA-MM-DD`, `open: true` y `taskKey: '<sid>/<id>'`. «Por hoy» marca `done` de la del día; «Acabada» (`closeOpen`, `finishOpen`) marca también `done[taskKey]` y deja de salir. `unmarkDone` la reabre. `startOpen` la crea desde la sesión.
 - Campo nuevo y opcional: no hace falta conversión ni subir `app.v`.
 
+Tareas flexibles (sesión):
+- `leaveTask(S, now, modo)` con `'medias'`, `'dada'` o `'saltar'`. Pasa a la siguiente tarea.
+- `asig/<id>.later[clave] = 'AAAA-MM-DD'`: aplazada ese día; `buildItems` le pone `notBefore` al día siguiente. `pinTask` lo borra.
+- `asig/<id>.norit[clave] = 'dada' | 'pasada'`: no cuenta para el ritmo. `unmarkDone` borra `'dada'`.
+- Deshacer en la sesión: `sesSnap()` en `ui.js` guarda la sesión, el progreso de la asignatura y cuántos tramos había.
+- Campos opcionales: sin conversión ni cambio de `app.v`. `applySub` los conserva al reimportar.
+
 Versión simplificada (móvil):
 - Se activa por dispositivo con `uiPref.simple` (también en `la-hoja-ui`). `render()` llama a `renderSimple` y oculta la versión completa.
 - Pantallas según `sp`: `'dia'` (`renderSimpleDay`, usa `dayView` y la lista de `dayViewModal(al, true)`), `'sesion'` (`renderSimpleSession`, mismos `data-act` que la sesión completa) y `'resumen'` (`renderSimpleSummary`, con `dayStats` de `logic.js` y las gráficas de `stChart`).
