@@ -84,7 +84,7 @@ La hoja lee un JSON con `"formato": "hoja-carga/1"`. El prompt completo está en
 
 ## Tareas añadidas a mano
 
-No vienen del texto de la IA, pero se guardan igual en el grupo «Añadidas a mano» (`manual: true`). Se crean desde Plan › Añadir tarea, desde la ventana del día (quedan fijas en ese día, o empiezan ese día si son de cada día) y desde la sesión («Tarea fuera del plan»: solo ahora o varios días).
+No vienen del texto de la IA, pero se guardan igual en el grupo «Añadidas a mano» (`manual: true`). Se crean desde la asignatura, desde la ventana del día (quedan fijas en ese día, o empiezan ese día si son de cada día) y desde la sesión («Tarea fuera del plan»: solo ahora o varios días).
 
 ## Referencia de estimación (Estructuras, noviembre de 2026)
 

@@ -1,5 +1,17 @@
 # Historial
 
+## Versión 3.1 (9 de diciembre de 2026)
+
+Nueva distribución, diseñada antes en un lienzo y revisada con el usuario.
+
+- Columna a la izquierda: General arriba, luego asignaturas y proyectos, y + Añadir. Se ordenan arrastrando (o con ↑ ↓ en los ajustes de cada una).
+- Fuera el texto grande de arriba y la pestaña Plan. Lo de cada día se ve tocando un día del gráfico. Las notas por poner salen arriba en General.
+- Fuera la tarjeta «Reparto»: prioridad, mínimo al día y «Activa» están en los ajustes de cada asignatura.
+- «Tus días» vuelve a ser el calendario del mes, ahora con festivos, días sin clases, cambios de clase y pruebas, más una lista «En <mes>».
+- «Cuántas horas añadir» en pequeño, debajo de Tus días: una línea si todo cabe, dos propuestas como mucho si falta y, si no llega ni con el máximo, quién y por qué.
+- Arreglo: cuando ya han empezado los 3 días de margen de un examen, sus tareas cuentan hasta el día de la prueba en vez de quedarse sin sitio (y las propuestas ya no piden horas de más por ellas).
+- Las tareas hechas se archivan: salen de la lista de la asignatura y se ven con «Archivadas», con «Reabrir».
+
 ## Versión 3.0, parte 6 (9 de diciembre de 2026)
 
 - Estilo nuevo «Papel», elegido entre tres direcciones: crema y terracota, títulos en Fraunces, sin sombras en las tarjetas. Icono y colores del sistema a juego.

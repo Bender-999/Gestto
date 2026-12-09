@@ -25,7 +25,7 @@ const hTxt = x => x ? fmt(x * 60) : '0 h';
 const hhT = x => hTxt(x);
 
 let S = L.newState(), view = 'config', scope = 'general', expanded = new Set(), undo = null, month = TODAY.slice(0, 7);
-let draft = {text: '', res: null, diffs: null}, confirmDel = false, props = null, parar = false, showExtra = false, planAdd = false, formErr = '';
+let draft = {text: '', res: null, diffs: null}, confirmDel = false, props = null, parar = false, showExtra = false, planAdd = false, formErr = '', showArch = false;
 let pick = null, pickMonth = null, menuOpen = null, slotEdit = null, dayPop = null;
 /* Gráfico de días: preferencias de este dispositivo (cuántos días se ven). */
 const UIK = 'la-hoja-ui';
@@ -64,22 +64,23 @@ function render() {
   document.body.classList.toggle('simple', !!uiPref.simple);
   $('modeSwitch').innerHTML = (uiPref.simple ? '<button type="button" class="btn ghost sm" data-simple="off">Versión completa</button>' : '<button type="button" class="btn ghost sm" data-simple="on">Usar la versión simplificada en este dispositivo</button>') + notifBlock();
   if (uiPref.simple) {
-    ['headblock', 'chart', 'scopes', 'tabs'].forEach(id => {$(id).hidden = true});
+    ['chart', 'scopes', 'tabs'].forEach(id => {$(id).hidden = true});
     $('overlay').innerHTML = '';
     renderSimple(al); renderAccount(); renderRunbar(); tick();
     if (a && $(a) && $(a) !== document.activeElement) $(a).focus();
     return;
   }
   const ob = objectives(S, al), none = !S.app.order.length;
+  if (view === 'plan') view = 'config';
   if (scope !== 'general' && scope !== 'nueva' && !S.subs[scope]) scope = 'general';
   const add = scope === 'nueva', foc = view === 'sesion' && !add;
   renderScopes();
-  $('headblock').hidden = foc; $('scopes').hidden = foc; $('chart').hidden = foc || none || add; $('tabs').hidden = add || none;
-  ['config', 'plan', 'sesion', 'datos'].forEach(v => $('v-' + v).setAttribute('aria-selected', v === view));
+  document.body.classList.toggle('foc', foc);
+  $('scopes').hidden = foc; $('chart').hidden = foc || none || add || scope !== 'general'; $('tabs').hidden = add || none;
+  ['config', 'sesion', 'datos'].forEach(v => $('v-' + v).setAttribute('aria-selected', v === view));
   if (!foc) renderHead(al, ob);
   if (none && !add && !(view === 'config' && scope === 'general')) renderWelcome();
   else if (add) renderAdd();
-  else if (view === 'plan') renderPlan(al);
   else if (view === 'sesion') renderSession(al);
   else if (view === 'datos') renderData();
   else if (scope === 'general') renderGeneral(al, ob);
@@ -90,12 +91,21 @@ function render() {
   if (a && $(a) && $(a) !== document.activeElement) $(a).focus();
   if (slotEdit && slotEdit.focus) {const i = $('slotEditTxt'); if (i) {i.focus(); i.select()} slotEdit.focus = false}
 }
+/* Columna de la izquierda: General, asignaturas, proyectos y + Añadir. Se ordenan arrastrando. */
 function renderScopes() {
-  const n = S.app.order.length;
-  $('scopes').innerHTML = `<button class="scope" data-scope="general" aria-pressed="${scope === 'general'}">General</button>` +
-    S.app.order.map(id => {const w = subState(S, S.subs[id], TODAY); return `<button class="scope ${w === 'terminada' || w === 'pausa' ? 'wait' : ''}" data-scope="${esc(id)}" aria-pressed="${scope === id}">${sw(id)}${esc(S.subs[id].nombre)}</button>`}).join('') +
-    `<button class="scope add" data-scope="nueva" aria-pressed="${scope === 'nueva'}">+ Añadir</button>`;
-  if (!n) $('scopes').querySelector('[data-scope=general]').hidden = false;
+  const today = new Date(TODAY + 'T00:00:00Z').toLocaleDateString('es-ES', {timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'short'});
+  const item = id => {
+    const s = S.subs[id], w = subState(S, s, TODAY), nx = s.tipo === 'proyecto' ? null : nextTest(s);
+    const det = w === 'terminada' ? 'Terminada' : w === 'pausa' ? 'En pausa' : s.tipo === 'proyecto' ? hTxt(+s.horasSem || 0) + ' a la semana' : nx ? nx.p.nombre + ' · ' + dayLabel(nx.d, {weekday: undefined}) : w === 'sin-tareas' ? 'Sin tareas' : '';
+    return `<button class="sn-i ${w === 'terminada' || w === 'pausa' ? 'wait' : ''} ${s.tipo === 'proyecto' ? 'proj' : ''}" data-scope="${esc(id)}" aria-pressed="${scope === id}" draggable="true" data-sdrag="${esc(id)}">${sw(id)}<span class="sn-t"><span>${esc(s.nombre)}</span>${det ? `<small>${esc(det)}</small>` : ''}</span><i class="sn-grip" aria-hidden="true"></i></button>`;
+  };
+  const subs = S.app.order.filter(id => S.subs[id].tipo !== 'proyecto'), prj = S.app.order.filter(id => S.subs[id].tipo === 'proyecto');
+  $('scopes').innerHTML = `<div class="sn-brand"><b>La Hoja</b><small class="num">${today}</small></div>
+   <button class="sn-i gen" data-scope="general" aria-pressed="${scope === 'general'}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="8" cy="8" r="2.4"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/></svg><span class="sn-t"><span>General</span></span></button>
+   ${subs.length ? `<div class="sn-g"><span class="sn-l">Asignaturas</span>${subs.map(item).join('')}</div>` : ''}
+   ${prj.length ? `<div class="sn-g"><span class="sn-l">Proyectos</span>${prj.map(item).join('')}</div>` : ''}
+   <button class="sn-add" data-scope="nueva" aria-pressed="${scope === 'nueva'}">+ Añadir asignatura o proyecto</button>
+   ${S.app.order.length > 1 ? '<p class="sn-tip">Arrastra para ordenarlas: el orden decide quién va antes si dos empatan.</p>' : ''}`;
 }
 /* Avisos de la sesión. Salen mientras La Hoja está abierta: dentro de la app si la estás
    mirando y, si has dado permiso, como notificación del sistema cuando está detrás o minimizada
@@ -191,21 +201,9 @@ function renderAccount() {
   el.hidden = !el.innerHTML;
 }
 function renderHead(al, ob) {
-  if (scope === 'nueva') {$('verdict').textContent = 'Añade una asignatura o proyecto'; $('lead').textContent = 'Copia el prompt, úsalo en tu IA y pega aquí el resultado.'; return}
-  if (!S.app.order.length) {$('verdict').textContent = 'Organiza tus asignaturas y proyectos'; $('lead').textContent = 'Una IA estima las tareas, tú ajustas y la hoja reparte tu tiempo. Empieza por tu horario y añade asignaturas con + Añadir.'; $('chart').innerHTML = ''; return}
-  const cap = al.cap, n = al.days.filter(d => !d.closed).length;
-  if (scope === 'general') {
-    if (!n) $('verdict').textContent = 'Añade tus días para ver hasta dónde llegas.';
-    else $('verdict').textContent = ob.miss > 0 ? 'Te faltan ' + fmt(ob.miss) + ' para tus objetivos.' : 'Llegas a tus objetivos, con ' + fmt(Math.max(0, cap - ob.need)) + ' de margen.';
-    $('lead').textContent = `Tienes ${fmt(cap)} en ${n} ${n === 1 ? 'día' : 'días'} y tus objetivos piden ${fmt(ob.need)}.`;
-  } else {
-    const o = ob.list.find(x => x.sid === scope), s = S.subs[scope];
-    if (!o || !o.t) {const w = subState(S, s, TODAY); $('verdict').textContent = w === 'pausa' ? s.nombre + ' está en pausa.' : w === 'terminada' ? s.nombre + ' está terminada.' : w === 'sin-tareas' ? s.nombre + ' necesita tareas.' : 'No queda nada pendiente en ' + s.nombre + '.'; $('lead').textContent = w === 'terminada' ? 'Su cuatrimestre acabó. Sus datos siguen aquí, fuera del plan.' : w === 'sin-tareas' ? 'Añade tareas abajo o con un texto de la IA.' : nextTestTxt(s)}
-    else {
-      $('verdict').textContent = o.miss > 0 ? `A ${s.nombre} le faltan ${fmt(o.miss)} para tu objetivo.` : `${s.nombre} llega a tu objetivo.`;
-      $('lead').textContent = `Tu objetivo llega hasta ${o.t.name} y pide ${fmt(o.need)}. ` + nextTestTxt(s);
-    }
-  }
+  const n = dayNums(al, TODAY), t = $('todayTxt');
+  if (t) t.textContent = S.app.order.length && n.cap ? 'Hoy ' + dayLine(n, false) : '';
+  if (!S.app.order.length || scope !== 'general') {$('chart').innerHTML = ''; return}
   renderChart(al, ob);
 }
 /* ---------- Gráfico de días ---------- */
@@ -449,7 +447,7 @@ function renderSimpleSummary() {
 }
 
 function renderWelcome() {
-  $('main').innerHTML = `<section><div class="empty"><p>Aún no tienes asignaturas. Pulsa <b>+ Añadir</b>, copia el prompt, pásalo a tu IA con tus materiales y pega el resultado. Luego lo ajustas en Configuración y aparece en Plan, Sesión y Mis datos.</p></div>
+  $('main').innerHTML = `<section><div class="empty"><p>Aún no tienes asignaturas. Pulsa <b>+ Añadir</b>, copia el prompt, pásalo a tu IA con tus materiales y pega el resultado. Luego lo ajustas en Configuración y aparece en Sesión y Mis datos.</p></div>
    <div class="row-btns"><button class="btn" data-goadd="1">Añadir la primera</button><button class="btn ghost" data-sample="1">Probar con Estructuras de ejemplo</button></div></section>`;
 }
 
@@ -627,23 +625,60 @@ function scheduleBlock() {
    <div class="tot"><span class="lbl">Total semanal</span><b>${fmt(tot * 60)}</b><small>de estudio, ya sin descansos</small></div></div>
    <div class="row-btns"><button class="btn ghost" data-applysched="1">Aplicar el horario a mis próximos días</button></div></section>`;
 }
+/* Lo que trae el calendario para un día: festivos, días sin clases y cambios de clase. */
+const CAL_OFF = ['festivo', 'sin_clases', 'escuela_abierta', 'solo_pei'];
+const subNm = id => {const k = L.matchSub(S, id); return k && S.subs[k] ? S.subs[k].nombre : id || ''};
+function calTxt(x) {
+  const t = x.tipo;
+  if (t === 'festivo') return {k: 'Festivo', c: 'off', tag: 'Festivo', n: x.nombre || 'Festivo'};
+  if (t === 'sin_clases') return {k: 'Sin clases', c: 'off', tag: 'Sin clases', n: x.nombre || 'Sin clases'};
+  if (t === 'escuela_abierta') return {k: 'Sin clases', c: 'off', tag: 'Esc. abierta', n: x.nombre || 'Escuela abierta'};
+  if (t === 'solo_pei') return {k: 'Sin clases', c: 'off', tag: 'Solo PEI', n: x.nombre || 'Solo hay pruebas intermedias'};
+  if (t === 'sin_pei') return {k: 'Clases', c: 'chg', tag: 'Sin PEI', n: x.nombre || 'Sin pruebas intermedias'};
+  if (t === 'horario_de' && x.dia >= 0) return {k: 'Clases', c: 'chg', tag: 'Hor. ' + DAYS[x.dia].toLowerCase(), n: 'Se da el horario del ' + DAYS[x.dia].toLowerCase()};
+  if (t === 'clase_extra') return {k: 'Clases', c: 'chg', tag: 'Clase extra', n: 'Clase extra de ' + subNm(x.sid) + (x.ini && x.fin ? ', ' + x.ini + '–' + x.fin : '')};
+  if (t === 'sin_clase') return {k: 'Clases', c: 'chg', tag: 'Sin clase', n: 'Sin clase de ' + subNm(x.sid) + (x.ini ? ' a las ' + x.ini : '')};
+  return {k: 'Calendario', c: 'chg', tag: x.nombre || t, n: x.nombre || t};
+}
+function calInfo(d) {
+  const sp = L.specialDays(S, d).map(x => ({...calTxt(x), first: x.desde === d}));
+  const ts = testDates().filter(x => x.d === d);
+  const off = sp.find(x => x.c === 'off'), chg = sp.find(x => x.c === 'chg');
+  const tag = ts.length > 1 ? ts.length + ' pruebas' : ts.length ? ts[0].p.nombre : (off && (off.first || off.k === 'Festivo') ? off.tag : '') || (chg ? chg.tag : '');
+  return {sp, ts, bar: off ? 'off' : chg ? 'chg' : '', tag, tagC: ts.length ? 'pr' : off ? 'off' : chg ? 'chg' : ''};
+}
+/* Lista «En <mes>»: días especiales, pruebas e hitos del cuatrimestre de ese mes. */
+function monthEvents(m) {
+  const end = m + '-31', ev = [], rng = (a, b) => a === b || !b ? dayLabel(a) : dayLabel(a, {weekday: undefined}) + ' – ' + dayLabel(b, {weekday: undefined});
+  for (const x of (S.app.cal && S.app.cal.dias) || []) {const h = x.hasta || x.desde; if (x.desde <= end && h >= m + '-01') {const t = calTxt(x); ev.push({d: x.desde, when: rng(x.desde, h), k: t.k, c: t.c, n: t.n})}}
+  for (const x of testDates()) if (x.d.slice(0, 7) === m) ev.push({d: x.d, when: dayLabel(x.d), k: 'Prueba', c: 'pr', n: x.p.nombre + ' de ' + S.subs[x.sid].nombre + (x.aprox ? ' (fecha aproximada)' : '')});
+  for (const c of S.app.cuats || []) {
+    if (c.semana1 && c.semana1.slice(0, 7) === m) ev.push({d: c.semana1, when: dayLabel(c.semana1), k: 'Cuatrimestre', c: 'cu', n: 'Empiezan las clases: ' + c.nombre});
+    if (c.finClases && c.finClases.slice(0, 7) === m) ev.push({d: c.finClases, when: dayLabel(c.finClases), k: 'Cuatrimestre', c: 'cu', n: 'Último día de clases: ' + c.nombre});
+    if (c.examenes && c.examenes.desde && c.examenes.desde <= end && c.examenes.hasta >= m + '-01') ev.push({d: c.examenes.desde, when: rng(c.examenes.desde, c.examenes.hasta), k: 'Cuatrimestre', c: 'cu', n: 'Periodo de exámenes'});
+  }
+  return ev.sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0);
+}
 function daysBlock() {
   const days = [...S.app.days].sort((a, b) => a.d < b.d ? -1 : 1), lims = [...new Set(testDates().map(x => x.d))];
   const [y, m] = month.split('-').map(Number), first = new Date(Date.UTC(y, m - 1, 1)), lead = (first.getUTCDay() + 6) % 7, len = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const nm = first.toLocaleDateString('es-ES', {timeZone: 'UTC', month: 'long', year: 'numeric'});
   let cells = ['L', 'M', 'X', 'J', 'V', 'S', 'D'].map(d => `<span>${d}</span>`).join('') + '<i></i>'.repeat(lead);
   for (let i = 1; i <= len; i++) {
-    const d = month + '-' + pad(i), e = days.find(x => x.d === d), past = d < TODAY;
-    cells += `<button class="cd ${e ? 'on' : ''} ${past && !e ? 'past' : ''} ${d === TODAY ? 'today' : ''} ${lims.includes(d) ? 'lim' : ''}" data-cal="${d}" ${past && !e ? 'disabled' : ''} aria-pressed="${!!e}" aria-label="${dayLabel(d)}${e ? ', ' + e.h + ' horas' : ''}">${i}<small>${e ? fmt(e.h * 60) : ''}</small></button>`;
+    const d = month + '-' + pad(i), e = days.find(x => x.d === d), past = d < TODAY, ci = calInfo(d);
+    cells += `<button class="cd ${e ? 'on' : ''} ${past && !e ? 'past' : ''} ${d === TODAY ? 'today' : ''} ${lims.includes(d) ? 'lim' : ''} ${ci.bar ? 'b-' + ci.bar : ''}" data-cal="${d}" ${past && !e ? 'disabled' : ''} aria-pressed="${!!e}" aria-label="${dayLabel(d)}${e ? ', ' + e.h + ' horas' : ''}${ci.tag ? ', ' + esc(ci.tag) : ''}">${i}<small>${e ? fmt(e.h * 60) : ''}</small><em class="t-${ci.tagC}">${esc(ci.tag)}</em></button>`;
   }
   const fut = days.filter(x => x.d >= TODAY && !S.app.closed[x.d]), sum = fut.reduce((a, x) => a + (+x.h || 0), 0);
-  return `<section class="card"><h2>Tus días</h2><p class="sub">Pulsa un día para añadirlo o quitarlo. Deja el cursor encima de un día (o mantenlo pulsado en el móvil) para ver su información, y haz doble clic para editar sus franjas. El borde rojo marca una fecha límite.</p>
+  const ev = monthEvents(month), mName = MES[m - 1];
+  return `<section class="card"><h2>Tus días</h2><p class="sub">Pulsa un día para añadirlo o quitarlo. Deja el cursor encima de un día (o mantenlo pulsado en el móvil) para ver su información, y haz doble clic para editar sus franjas.</p>
    <div class="fields">
     <div class="field"><span class="lbl">Horas si el día no tiene horario</span>${stepper({key: 'defH', value: S.app.defH, step: .25, min: .25, max: 16, fmt: hTxt, label: 'Horas si el día no tiene horario'})}</div>
     <div class="field"><span class="lbl">Máximo de horas al día</span>${stepper({key: 'maxH', value: S.app.maxH, step: .5, min: 1, max: 16, fmt: hTxt, label: 'Máximo de horas al día'})}</div>
 </div>
-   <div class="cal big"><div class="cal-head"><button class="icon round" data-month="-1" aria-label="Mes anterior">‹</button><strong>${nm[0].toUpperCase() + nm.slice(1)}</strong><button class="icon round" data-month="1" aria-label="Mes siguiente">›</button></div><div class="cal-grid">${cells}</div>
-   <div class="cal-sum"><span>${fut.length ? fut.length + (fut.length === 1 ? ' día por delante' : ' días por delante') : 'Sin días por delante. Toca días en el calendario.'}</span>${fut.length ? `<b class="num">${fmt(sum * 60)}</b>` : ''}</div></div></section>${dayModal()}`;
+   <div class="days-wrap"><div class="cal big"><div class="cal-head"><button class="icon round" data-month="-1" aria-label="Mes anterior">‹</button><strong>${nm[0].toUpperCase() + nm.slice(1)}</strong><button class="icon round" data-month="1" aria-label="Mes siguiente">›</button></div><div class="cal-grid">${cells}</div>
+   <div class="cal-leg"><span><i class="lg-on"></i>Estudias</span><span><i class="lg-pr"></i>Prueba</span><span><i class="lg-off"></i>Festivo o sin clases</span><span><i class="lg-chg"></i>Cambio de clases</span></div>
+   <div class="cal-sum"><span>${fut.length ? fut.length + (fut.length === 1 ? ' día por delante' : ' días por delante') : 'Sin días por delante. Toca días en el calendario.'}</span>${fut.length ? `<b class="num">${fmt(sum * 60)}</b>` : ''}</div></div>
+   <div class="cal-ev"><h3>En ${mName}</h3>${ev.length ? ev.map(x => `<div class="ev"><span class="num">${x.when}</span><span class="ev-t"><span class="evk k-${x.c}">${x.k}</span><span>${esc(x.n)}</span></span></div>`).join('') : `<p class="sub">Nada especial este mes.${S.app.cal ? '' : ' Los festivos y cambios de clase llegan con el texto del calendario: + Añadir › Calendario.'}</p>`}</div></div></section>${dayModal()}`;
 }
 const plural = n => n.endsWith('s') ? n : n + 's';
 /* Ficha de un día al dejar el cursor encima (o mantener pulsado en el móvil). */
@@ -660,7 +695,8 @@ function dayTipHTML(d) {
       <p>${x.slots && x.slots.length ? x.slots.map(y => y.ini + '–' + y.fin).join(' · ') : 'Sin franjas: horas a mano'}</p>
       ${plan ? `<ul>${plan}</ul>` : `<p class="mut">${past ? 'Sin tareas registradas.' : 'Aún no hay tareas para este día.'}</p>`}`;
   }
-  return `<h4>${dayLabel(d, {weekday: 'long', month: 'long'})}</h4>${body}${lims.length ? `<p class="neg">Fecha límite: ${lims.map(esc).join(', ')}</p>` : ''}${x || !past ? `<small>${x ? 'Doble clic para editar sus franjas' : 'Doble clic para añadirlo y editarlo'}</small>` : ''}`;
+  const cal = L.specialDays(S, d).map(x => `<p class="mut">${esc(calTxt(x).n)}</p>`).join('');
+  return `<h4>${dayLabel(d, {weekday: 'long', month: 'long'})}</h4>${cal}${body}${lims.length ? `<p class="neg">Fecha límite: ${lims.map(esc).join(', ')}</p>` : ''}${x || !past ? `<small>${x ? 'Doble clic para editar sus franjas' : 'Doble clic para añadirlo y editarlo'}</small>` : ''}`;
 }
 function dayModal() {
   const x = dayPop && S.app.days.find(y => y.d === dayPop);
@@ -675,37 +711,41 @@ function dayModal() {
     <div class="row-btns"><button class="btn danger sm" data-rm="${x.d}">Quitar este día</button>${!past && sch.length ? `<button class="btn ghost sm" data-dayreset="${x.d}">Usar mi horario de los ${plural(DAYS[L.weekIdx(x.d)].toLowerCase())}</button>` : ''}<button class="btn sm" data-dayclose="1">Listo</button></div></div>
   </div></div>`;
 }
-function propsBlock(ob) {
-  if (!ob.need) return '';
-  if (ob.miss <= 0) return `<div class="prop"><b>Objetivos alcanzados</b><small>Te sobran ${fmt(Math.max(0, allocate(S, TODAY).cap - ob.need))}.</small></div>` + undoBtn();
+/* Cuántas horas añadir, en pequeño: si todo cabe, una línea; si falta, hasta dos propuestas que
+   arreglan lo que tiene arreglo; lo que no llega ni con el máximo se explica aparte. */
+const warnList = al => {const k = Object.keys(al.warn || {}); return k.length ? `<p class="sub hw">Mínimos que no caben: ${k.map(d => `${dayLabel(d)} (suman ${fmt(al.warn[d].tot)} y hay ${fmt(al.warn[d].cap)})`).join(', ')}. Esos días no se aplican.</p>` : ''};
+const undoBtn = () => undo ? '<button class="btn ghost sm" data-undo="1">Deshacer el último cambio de días</button>' : '';
+function hoursCard(al, ob) {
+  const head = (chip, c) => `<div class="hrs-h"><h2>Cuántas horas añadir</h2>${chip ? `<span class="hchip ${c}">${chip}</span>` : ''}</div>`;
+  if (!S.app.order.length || !ob.need) return `<section class="card hrs">${head()}<p class="sub">Añade asignaturas y días para ver si llegas.</p>${undoBtn()}</section>`;
+  if (ob.miss <= 0) return `<section class="card hrs">${head('Todo cabe', 'ok')}<p class="sub">Tus días cubren todo lo que te has propuesto. Te sobran ${fmt(Math.max(0, al.cap - ob.need))} para repasar.</p>${warnList(al)}${undoBtn()}</section>`;
   const a = L.proposeStretch(S, TODAY), b = L.proposeNew(S, TODAY); props = {a, b};
-  const gain = c => c.reduce((n, x) => n + x.to - x.from, 0), li = c => c.map(x => `<li>${dayLabel(x.d)}: ${x.from ? hhT(x.from) + ' → ' : 'nuevo, '}${hhT(x.to)}</li>`).join('');
-  const card = (t, p, id, why) => `<div class="prop"><b>${t}: +${hhT(gain(p.changes))}</b>${p.changes.length ? `<ul>${li(p.changes)}</ul>` : ''}${p.ok ? `<button class="btn" data-prop="${id}">Aplicar a mis días</button>` : `<small>${why}</small>`}</div>`;
-  return card('Alargando tus días', a, 'a', 'No llega ni con el máximo de horas al día. Súbelo o añade días.') + card('Añadiendo días', b, 'b', 'No llega antes de las fechas límite. Baja el objetivo o saca tareas.') + undoBtn();
+  const gain = c => c.reduce((n, x) => n + x.to - x.from, 0), dd = n => n === 1 ? 'día' : 'días';
+  const opts = [];
+  if (a.useful && a.changes.length) {const c = a.changes; opts.push({id: 'a', ok: a.ok, t: `Alarga ${c.length} ${dd(c.length)} hasta ${hhT(a.level)}`, d: `+${hhT(gain(c))} · ${c.length === 1 ? 'el ' + dayLabel(c[0].d) : 'del ' + dayLabel(c[0].d) + ' al ' + dayLabel(c[c.length - 1].d)}`, rest: a.rest})}
+  if (b.useful && b.changes.length) {const c = b.changes; opts.push({id: 'b', ok: b.ok, t: `Añade ${c.length} ${dd(c.length)}: ${c.slice(0, 3).map(x => dayLabel(x.d)).join(', ')}${c.length > 3 ? '…' : ''}`, d: `+${hhT(gain(c))}`, rest: b.rest})}
+  opts.sort((x, y) => (y.ok - x.ok) || 0);
+  const who = ob.list.filter(x => x.miss > 0).map(x => x.s.nombre), solved = opts.some(o => o.ok);
+  const stuck = solved ? [] : L.proposeStuck(S, TODAY);
+  const rows = opts.slice(0, 2).map((o, i) => `<div class="hopt"><span><b>${esc(o.t)}</b><small class="num">${o.d}${o.ok ? '' : ' · aún faltarían ' + fmt(o.rest)}</small></span><button class="btn ${i ? 'ghost' : ''}" data-prop="${o.id}">Aplicar</button></div>`).join('');
+  const st = stuck.map(x => `<div class="hstuck"><p><b>${esc(x.name)}</b> necesita ${fmt(x.miss)} más${x.limit ? ' antes del ' + dayLabel(x.limit) : ''} y no cabe aunque estudies al máximo cada día.</p><button class="btn ghost sm" data-scope="${esc(x.sid)}">Ver sus tareas</button></div>`).join('');
+  return `<section class="card hrs">${head(solved ? 'Faltan ' + fmt(ob.miss) : 'No llega', solved ? 'warn' : 'no')}
+   <p class="sub">${who.map(esc).join(', ')} ${who.length > 1 ? 'no llegan' : 'no llega'} a tiempo.${rows ? solved ? ' Con una de estas, sí:' : ' Con esto te acercas:' : ''}</p>${rows}
+   ${st}${st ? '<p class="sub">Más horas no lo arreglan: revisa sus tiempos o deja alguna tarea a medias.</p>' : ''}${warnList(al)}${undoBtn()}</section>`;
 }
-const warnList = al => {const k = Object.keys(al.warn || {}); return k.length ? `<div class="prop"><b>Mínimos que no caben</b><ul>${k.map(d => `<li>${dayLabel(d)}: suman ${fmt(al.warn[d].tot)} y hay ${fmt(al.warn[d].cap)}</li>`).join('')}</ul><small>Esos días no se aplican mínimos. Ajústalos o añade horas.</small></div>` : ''};
-const undoBtn = () => undo ? '<button class="btn ghost" data-undo="1">Deshacer el último cambio de días</button>' : '';
+/* Ajustes que se tocan poco, plegados. */
+function moreCard() {
+  const cs = S.app.cuats || [], pr = L.mergeProposal(S);
+  const acc = store.kind === 'firebase' && store.user ? 'Sincronizado' : store.kind === 'firebase' && store.needLogin ? 'Sin entrar: solo en este navegador' : store.kind === 'claude' ? 'Guardado en Claude' : 'Solo en este navegador';
+  const row = (t, sub, body, open) => `<details class="more-r" ${open ? 'open' : ''}><summary><span><b>${t}</b><small class="num">${esc(sub)}</small></span><i aria-hidden="true"></i></summary><div class="more-b">${body}</div></details>`;
+  return `<section class="card more">${row('Cuatrimestres', cs.length ? cs.map(c => c.nombre + (c.semana1 ? ' ' + dayLabel(c.semana1, {weekday: undefined}) + ' – ' + dayLabel(c.finClases, {weekday: undefined}) : '')).join(' · ') : 'Vienen con el texto del calendario', cuatsCard())}
+   ${pr.length ? row('Unir asignaturas', pr.length + (pr.length === 1 ? ' posible unión' : ' posibles uniones'), mergeCard(), true) : ''}
+   ${row('Cuenta y copias', acc, accountBlock())}</section>`;
+}
 function renderGeneral(al, ob) {
-  const rows = S.app.order.map((id, i) => {
-    const s = S.subs[id], o = ob.list.find(x => x.sid === id);
-    const w = subState(S, s, TODAY), tag = w === 'terminada' ? '<span class="tagst">Terminada</span>' : w === 'sin-tareas' ? '<span class="tagst w">Faltan tareas</span>' : w === 'pausa' ? '<span class="tagst">En pausa</span>' : s.tipo === 'proyecto' ? '<span class="tagst">Proyecto</span>' : '';
-    const nx = nextTest(s), limLabel = s.tipo === 'proyecto' ? ' · ' + hTxt(+s.horasSem || 0) + ' por semana' : nx ? ' · ' + nx.p.nombre + ' ' + dayLabel(nx.d) + (nx.aprox ? ' (aprox.)' : '') : '';
-    return `<div class="pr"><div class="w"><b>${sw(id)}${esc(s.nombre)}${tag}</b><small>${w === 'terminada' ? 'Fuera del plan' : w === 'sin-tareas' ? 'Sin tareas todavía' : w === 'pausa' ? 'No entra en el plan' : o && o.need ? (o.miss ? 'Faltan ' + fmt(o.miss) + ' de ' + fmt(o.need) : 'Llega · ' + fmt(o.need)) : 'Sin pendientes'}${esc(limLabel)}</small></div>
-    <div class="pr-ctl"><div class="field"><span class="lbl">Mín. al día</span>${stepper({key: 'minsub', id, value: s.minH || 0, step: .25, min: 0, max: 12, fmt: hTxt, label: 'Mínimo diario de ' + s.nombre, size: 'sm'})}</div>
-    <div class="field"><span class="lbl">Prioridad</span>${seg({key: 'sprio', id, value: s.prio, options: PRIO, label: 'Prioridad de ' + s.nombre, size: 'sm'})}</div>
-    ${toggle({key: 'active', id, value: s.activa !== false, label: 'Activa'})}
-    <div class="updown"><button class="icon round" data-subup="${esc(id)}" data-d="-1" aria-label="Subir ${esc(s.nombre)}" ${i ? '' : 'disabled'}>↑</button><button class="icon round" data-subup="${esc(id)}" data-d="1" aria-label="Bajar ${esc(s.nombre)}" ${i < S.app.order.length - 1 ? '' : 'disabled'}>↓</button></div></div></div>`;
-  }).join('');
-  const welcome = S.app.order.length ? '' : `<section class="card"><h2>Empieza aquí</h2><p class="sub">Ajusta tu horario y marca tus días. Después pulsa <b>+ Añadir</b>, copia el prompt, pásalo a tu IA con tus materiales y pega el resultado: la hoja reparte tu tiempo y aparece en Plan, Sesión y Mis datos.</p>
+  const welcome = S.app.order.length ? '' : `<section class="card"><h2>Empieza aquí</h2><p class="sub">Ajusta tu horario y marca tus días. Después pulsa <b>+ Añadir</b>, copia el prompt, pásalo a tu IA con tus materiales y pega el resultado: la hoja reparte tu tiempo y aparece en Sesión y Mis datos.</p>
    <div class="row-btns"><button class="btn" data-goadd="1">Añadir la primera asignatura</button><button class="btn ghost" data-sample="1">Probar con Estructuras de ejemplo</button></div></section>`;
-  $('main').innerHTML = `<div class="cfg"><div>${welcome}${scheduleBlock()}${daysBlock()}
-   <section class="card"><h2>Reparto</h2>
-    <p class="sub">Cada día va primero a tus proyectos y a los mínimos al día. El resto se reparte entre tus pruebas según su peso: créditos × % de la nota, lo que te queda y lo cerca que está. Si una no llegaría a tiempo, se lleva lo que necesita.</p>
-    <p class="sub">El temario de un examen acaba 3 días antes: esos días son para simulacros y repaso. Si te sobra tiempo, repasas la prueba más cercana. Dentro de cada prueba van antes las tareas que más caen en los exámenes y las de prioridad alta. Cada asignatura es un solo bloque al día.</p>
-    ${rows ? `<div class="ptable">${rows}</div>` : '<div class="empty">Todavía no hay asignaturas. Añádelas con + Añadir.</div>'}
-    <p class="sub">El tiempo de las tareas se corrige solo con lo que tardas de verdad en cada tipo de tarea.</p></section>${mergeCard()}${cuatsCard()}${accountBlock()}</div>
-   <aside class="side"><h2>Cuántas horas añadir</h2>${propsBlock(ob) || '<p class="sub">Añade asignaturas y días para ver el balance.</p>'}
-    ${al.late.length ? `<p class="sub neg">${al.late.length} ${al.late.length === 1 ? 'tarea no llega' : 'tareas no llegan'} antes de su fecha límite.</p>` : ''}${warnList(al)}</aside></div>`;
+  $('main').innerHTML = `${welcome}${gradesCard()}${daysBlock()}<div class="cfg2"><div class="col">${hoursCard(al, ob)}${moreCard()}</div><div class="col">${scheduleBlock()}</div></div>`;
 }
 
 /* ---------- Asignatura ---------- */
@@ -717,39 +757,60 @@ function renderSubject(al, ob) {
     const st = r.ok === r.n ? '<span class="st ok">Cabe</span>' : r.ok ? `<span class="st part">${r.ok}/${r.n} · +${fmt(r.miss)}</span>` : `<span class="st no">+${fmt(r.miss)}</span>`;
     return `<label class="lr ${r === t ? 'tg' : ''}" for="tg-${i}"><input type="radio" name="target" id="tg-${i}" data-target="${esc(r.key)}" ${r === t ? 'checked' : ''}><span class="w"><span>${chip(r.lvl)}${esc(r.name)}</span><small>${r.n} ${r.n === 1 ? 'tarea' : 'tareas'} · ${fmt(r.m)}</small></span>${st}</label>`;
   }).join('') : '';
+  const isDone = t => !!(s.done && s.done[scope + '/' + t.id]);
+  const arch = [];
   const groups = s.grupos.map((g, i) => {
     const l = items.filter(x => x.gid === g.id), rec = g.tipo === 'recurrente', dia = g.tipo === 'diaria', open = expanded.has(scope + g.id), lv = rec || dia || g.sim ? [l[0] ? l[0].lvl : g.prio] : [...new Set(l.map(x => x.lvl))], mix = lv.length > 1, m = rec ? g.minSem : dia ? g.minDia : 0;
-    const ts = g.tareas || [], nT = ts.length, isD = t => !!(s.done && s.done[scope + '/' + t.id]), nD = ts.filter(isD).length;
+    const ts = g.tareas || [], nT = ts.length, nD = ts.filter(isD => isDone(isD)).length;
     const tipo = g.manual ? 'mano' : g.tipo, tt = t => tOf(scope + '/' + t.id, +s.mins[scope + '/' + t.id] || t.min, t.extra ? '' : tipo);
-    const mLeft = ts.filter(t => !isD(t) && !t.minDia).reduce((a, t) => a + tt(t).left, 0), allD = nT > 0 && nD === nT;
-    const cnt = `${nT} ${nT === 1 ? 'tarea' : 'tareas'}`;
-    const nOpen = ts.filter(t => t.minDia && !isD(t)).length;
-    const sub = rec ? `${fmt(g.minSem)} por semana` : dia ? `${fmt(g.minDia)} al día${g.det?' · '+esc(g.det):''}` : (allD ? `${cnt} · <span class="okc">${nT === 1 ? 'hecha' : 'todas hechas'}</span>` : nD ? `${cnt} · ${nD} ${nD === 1 ? 'hecha' : 'hechas'}${mLeft ? ' · quedan ' + fmt(mLeft) : ''}` : `${cnt}${mLeft ? ' · ' + fmt(mLeft) : ''}`) + (nOpen ? ` · ${nOpen} de cada día` : '') + (g.freq ? ' · ' + esc(g.freq) : '');
-    const tasks = !rec && !dia ? (g.tareas||[]).map(t => {
-      const k = scope + '/' + t.id, dn = s.done && s.done[k], ti = t.minDia ? null : tt(t);
-      const tm = !ti || dn ? '' : `<b class="tm">${ti.spent ? 'Quedan ' + fmt(ti.left) + ' de ' + fmt(ti.m) : fmt(ti.m)}</b>${ti.m !== ti.est ? ' con tu ritmo' : ''} · `;
-      const chk = g.sim ? '' : `<button type="button" class="dv-chk" data-sdone="${esc(k)}" aria-pressed="${!!dn}" aria-label="${dn ? 'Desmarcar ' : 'Marcar hecha '}${esc(t.nombre)}">${CHECK}</button>`;
-      return `<div class="si ${dn ? 'done' : ''}">${chk}<div class="w"><span>${esc(t.nombre)}</span><small>${tm}${dn ? `<span class="okc">${t.minDia ? 'Acabada' : 'Hecha'}${L.isDate(dn) ? ' el ' + dayLabel(dn) : ''}</span>${t.det ? ' · ' : ''}` : t.minDia ? `Cada día hasta acabarla${t.desde ? ', desde el ' + dayLabel(t.desde) : ''}${t.det ? ' · ' : ''}` : ''}${esc(t.det)}${t.limite && !dn ? ' · hasta ' + dayLabel(t.limite) : ''}${t.dep.length ? ' · tras ' + t.dep.map(esc).join(', ') : ''}</small></div>
+    /* Lo hecho se archiva: sale de la lista y se ve con el botón «Archivadas». */
+    if (dia && s.done && s.done[scope + '/' + g.id]) {arch.push({g, t: null, dn: s.done[scope + '/' + g.id]}); return ''}
+    ts.filter(isDone).forEach(t => arch.push({g, t, dn: s.done[scope + '/' + t.id], tt: t.minDia ? null : tt(t)}));
+    if (!rec && !dia && nT && nD === nT) return '';
+    const pend = ts.filter(t => !isDone(t)), mLeft = pend.filter(t => !t.minDia).reduce((a, t) => a + tt(t).left, 0);
+    const nOpen = pend.filter(t => t.minDia).length, np = pend.length;
+    const sub = rec ? `${fmt(g.minSem)} por semana` : dia ? `${fmt(g.minDia)} al día${g.det ? ' · ' + esc(g.det) : ''}` : `${np} ${np === 1 ? 'pendiente' : 'pendientes'}${mLeft ? ' · ' + fmt(mLeft) : ''}${nD ? ` · ${nD} ${nD === 1 ? 'archivada' : 'archivadas'}` : ''}` + (nOpen ? ` · ${nOpen} de cada día` : '') + (g.freq ? ' · ' + esc(g.freq) : '');
+    const tasks = !rec && !dia ? pend.map(t => {
+      const k = scope + '/' + t.id, ti = t.minDia ? null : tt(t);
+      const tm = !ti ? '' : `<b class="tm">${ti.spent ? 'Quedan ' + fmt(ti.left) + ' de ' + fmt(ti.m) : fmt(ti.m)}</b>${ti.m !== ti.est ? ' con tu ritmo' : ''} · `;
+      const chk = g.sim ? '' : `<button type="button" class="dv-chk" data-sdone="${esc(k)}" aria-pressed="false" aria-label="Marcar hecha ${esc(t.nombre)}">${CHECK}</button>`;
+      return `<div class="si">${chk}<div class="w"><span>${esc(t.nombre)}</span><small>${tm}${t.minDia ? `Cada día hasta acabarla${t.desde ? ', desde el ' + dayLabel(t.desde) : ''}${t.det ? ' · ' : ''}` : ''}${esc(t.det)}${t.limite ? ' · hasta ' + dayLabel(t.limite) : ''}${t.dep.length ? ' · tras ' + t.dep.map(esc).join(', ') : ''}</small></div>
       <div class="si-ctl">${stepper({key: 'min', id: k, base: t.minDia || t.min, value: +s.mins[k] || t.minDia || t.min, step: 5, min: 5, max: 900, fmt: v => v + (t.minDia ? ' min/día' : ' min'), label: (t.minDia ? 'Minutos al día de ' : 'Minutos de ') + t.nombre, size: 'sm'})}
       ${g.sim ? '' : seg({key: 'ilvl', id: k, value: s.lvl[k] ?? t.prio ?? g.prio, options: PRIO4, label: 'Prioridad de ' + t.nombre, size: 'xs'})}${t.manual ? `<button class="icon round" data-delman="${esc(k)}" aria-label="Quitar ${esc(t.nombre)}">×</button>` : ''}</div></div>`;
     }).join('') : '';
-    return `<div class="pr grp ${allD ? 'done' : ''}">${rec || dia ? '<span class="exp"></span>' : `<button class="exp" data-exp="${esc(g.id)}" aria-expanded="${open}" aria-label="Desplegar ${esc(g.nombre)}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="${open ? 'M5 8l5 5 5-5' : 'M8 5l5 5-5 5'}"/></svg></button>`}
+    return `<div class="pr grp">${rec || dia ? '<span class="exp"></span>' : `<button class="exp" data-exp="${esc(g.id)}" aria-expanded="${open}" aria-label="Desplegar ${esc(g.nombre)}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="${open ? 'M5 8l5 5 5-5' : 'M8 5l5 5-5 5'}"/></svg></button>`}
      <div class="w"><b>${esc(g.nombre)}</b><small>${sub}</small></div>
-     <div class="pr-ctl">${dia ? toggle({key:'diariadone',id:g.id,value:!!(s.done&&s.done[scope+'/'+g.id]),label:'Marcar como acabada'}) : seg({key: 'glvl', id: g.id, value: mix ? '' : lv[0], options: PRIO4, label: 'Prioridad de ' + g.nombre + (mix ? ' (mixta)' : ''), size: 'xs'})}
+     <div class="pr-ctl">${dia ? toggle({key: 'diariadone', id: g.id, value: false, label: 'Marcar como acabada'}) : seg({key: 'glvl', id: g.id, value: mix ? '' : lv[0], options: PRIO4, label: 'Prioridad de ' + g.nombre + (mix ? ' (mixta)' : ''), size: 'xs'})}
      <div class="updown"><button class="icon round" data-gmv="${esc(g.id)}" data-d="-1" aria-label="Subir ${esc(g.nombre)}" ${i ? '' : 'disabled'}>↑</button><button class="icon round" data-gmv="${esc(g.id)}" data-d="1" aria-label="Bajar ${esc(g.nombre)}" ${i < s.grupos.length - 1 ? '' : 'disabled'}>↓</button></div></div></div>
      ${open && !rec && !dia ? `<div class="sub-items">${g.manual ? '' : `<div class="si">${toggle({key: 'sim', id: g.id, value: !!g.sim, label: 'Simulacro: todo el mismo día con un solo temporizador'})}</div>`}${tasks}</div>` : ''}`;
   }).join('');
-  $('main').innerHTML = `<div class="cfg"><div>
-   <section class="card"><h2>${esc(s.nombre)}</h2><div class="fields">
+  arch.sort((x, y) => String(y.dn).localeCompare(String(x.dn)));
+  if (!arch.length) showArch = false;
+  const archRows = arch.map(x => {
+    const k = x.t ? scope + '/' + x.t.id : '', when = L.isDate(x.dn) ? dayLabel(x.dn) : '', sp = x.tt && x.tt.spent ? fmt(x.tt.spent) : '';
+    const btn = x.t ? `<button class="btn ghost sm" data-sdone="${esc(k)}">Reabrir</button>` : `<button class="btn ghost sm" data-set="diariadone" data-id="${esc(x.g.id)}" data-val="false">Reabrir</button>`;
+    return `<div class="ar"><span class="ar-c" aria-hidden="true">${CHECK}</span><div class="w"><span>${esc(x.t ? x.t.nombre : x.g.nombre)}</span><small>${esc(x.t ? x.g.nombre : 'Cada día')}${when ? ' · hecha el ' + when : ''}${sp ? ' · ' + sp + ' estudiadas' : ''}</small></div>${btn}</div>`;
+  }).join('');
+  const pendN = L.taskList(S, scope).filter(t => t.active && t.lvl > 0 && !t.done).length;
+  const cuat = L.cuatOf(S, s), cam = L.caminoOf(s), nx = nextTest(s);
+  const meta = s.tipo === 'proyecto' ? ['Proyecto', hTxt(+s.horasSem || 0) + ' a la semana'] : [+s.creditos ? dec(+s.creditos, 1) + ' ECTS' : '', cuat ? cuat.nombre : '', cam && (s.caminos || []).length > 1 ? cam.nombre : '', nx ? nx.p.nombre + ' el ' + dayLabel(nx.d) + (nx.aprox ? ' (aprox.)' : '') : ''];
+  const i0 = S.app.order.indexOf(scope);
+  $('main').innerHTML = `<div class="subhead"><h1>${sw(scope)}${esc(s.nombre)}</h1><p class="num">${meta.filter(Boolean).map(esc).join(' · ')}</p></div>
+   <div class="cfg2 subj"><div class="col">
+   <section class="card"><h2>Ajustes</h2><div class="fields">
     <div class="field wide"><label class="lbl" for="f-nombre">Nombre</label><input id="f-nombre" type="text" value="${esc(s.nombre)}"></div>
     <div class="field"><span class="lbl">Prioridad</span>${seg({key: 'prio', value: s.prio, options: PRIO, label: 'Prioridad de ' + s.nombre})}</div>
     <div class="field"><span class="lbl">Mínimo al día</span>${stepper({key: 'minDia', value: s.minH || 0, step: .25, min: 0, max: 12, fmt: hTxt, label: 'Mínimo de horas al día'})}</div>
-    <div class="field"><span class="lbl">Terminada</span>${toggle({key: 'terminada', value: !!s.terminada, label: 'Darla por terminada'})}</div></div>
+    <div class="field"><span class="lbl">Activa</span>${toggle({key: 'active', id: scope, value: s.activa !== false, label: 'Recibe horas en el reparto'})}</div>
+    <div class="field"><span class="lbl">Terminada</span>${toggle({key: 'terminada', value: !!s.terminada, label: 'Darla por terminada'})}</div>
+    <div class="field"><span class="lbl">Orden</span><div class="updown"><button class="icon round" data-subup="${esc(scope)}" data-d="-1" aria-label="Subir ${esc(s.nombre)}" ${i0 ? '' : 'disabled'}>↑</button><button class="icon round" data-subup="${esc(scope)}" data-d="1" aria-label="Bajar ${esc(s.nombre)}" ${i0 < S.app.order.length - 1 ? '' : 'disabled'}>↓</button></div></div></div>
     ${s.notas ? `<p class="sub notas">${esc(s.notas)}</p>` : ''}
     <div class="row-btns"><button class="btn ghost" data-update="1">Actualizar con texto nuevo</button><button class="btn ghost" data-export="1">Copiar texto actual</button><span class="status" id="copied"></span>${confirmDel ? `<button class="btn warn" data-del="2">Sí, eliminar ${esc(s.nombre)}</button><button class="btn ghost" data-del="0">Cancelar</button>` : '<button class="btn ghost" data-del="1">Eliminar</button>'}</div></section>
    ${fichaCards(s)}
-   <section class="card"><h2>Prioridades y tiempos</h2><p class="sub">A, M y B son alta, media y baja y deciden el orden. F saca la tarea del plan. El orden de los grupos con ↑ ↓ cuenta dentro de cada prioridad.</p><p class="sub">En negrita, el tiempo de cada tarea corregido con lo que tardas de verdad en las de su tipo. A la derecha, el estimado, que puedes cambiar.</p>${groups ? `<div class="ptable">${groups}</div>` : '<div class="empty">Sin tareas todavía. Añade una aquí o actualiza con un texto de la IA.</div>'}${manualForm(scope)}</section></div>
-   <aside class="side"><h2>Hasta dónde llegas</h2><p class="sub">Elige hasta qué fila es tu objetivo en ${esc(s.nombre)}.</p><div class="lad">${lad || '<div class="empty">Nada pendiente.</div>'}</div></aside></div>`;
+   <section class="card"><h2>Hasta dónde llegas</h2><p class="sub">Elige hasta qué fila es tu objetivo en ${esc(s.nombre)}.</p><div class="lad">${lad || '<div class="empty">Nada pendiente.</div>'}</div></section></div>
+   <div class="col"><section class="card tasks"><div class="tk-h"><h2>${showArch ? 'Archivadas' : 'Tareas'}</h2><span class="num mut">${showArch ? arch.length + (arch.length === 1 ? ' hecha' : ' hechas') : pendN + (pendN === 1 ? ' pendiente' : ' pendientes')}</span>
+    ${arch.length ? `<button class="btn ghost sm tk-arch" data-arch="1" aria-pressed="${showArch}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="3.5" rx="1"/><path d="M2.8 6v6.5a1 1 0 0 0 1 1h8.4a1 1 0 0 0 1-1V6M6.2 9h3.6"/></svg>${showArch ? 'Volver a pendientes' : 'Archivadas (' + arch.length + ')'}</button>` : ''}</div>
+    ${showArch ? `<div class="arlist">${archRows}</div>` : `<p class="sub">A, M y B son alta, media y baja y deciden el orden. F saca la tarea del plan. En negrita, el tiempo corregido con tu ritmo; a la derecha, el estimado, que puedes cambiar.</p>${groups ? `<div class="ptable">${groups}</div>` : `<div class="empty">${arch.length ? 'Todo hecho. Lo tienes en Archivadas.' : 'Sin tareas todavía. Añade una aquí o actualiza con un texto de la IA.'}</div>`}${manualForm(scope)}`}</section></div></div>`;
 }
 function subOptions() {return S.app.order.map(id => ({v: id, label: S.subs[id].nombre, sw: colorOf(id)}))}
 function manualForm(fixed, day) {
@@ -762,39 +823,6 @@ function manualForm(fixed, day) {
    <div class="field"><span class="lbl">Prioridad</span>${seg({key: 'maPri', value: ma.pri, options: PRIO, label: 'Prioridad de la tarea'})}</div>
    ${dia ? `<p class="sub">Sale cada día de estudio${day ? ' desde el ' + dayLabel(day) : ''} con ese rato, hasta que la marques acabada.</p>` : day ? `<p class="sub">Se queda fija el ${dayLabel(day)}.</p>` : ''}
    <div class="row-btns"><button class="btn" data-addman="${esc(fixed || '')}"${day ? ` data-day="${day}"` : ''}>Añadir tarea</button>${day ? '<button type="button" class="btn ghost" data-dvaddtask="0">Cancelar</button>' : ''}<span class="status neg">${esc(formErr)}</span></div></div>`;
-}
-
-/* ---------- Plan ---------- */
-function rowHTML(r, day) {
-  const it = r.it, done = !!r.done, c = it.sid, first = r.part <= 1, tag = first ? '' : '-' + r.part, real = S.subs[c].real[it.key] || '';
-  const part = r.part ? ` Parte ${r.part} de ${r.parts}: ${fmt(r.m)} de ${fmt(r.total)}${r.nextDay ? ', sigue el ' + dayLabel(r.nextDay) : ''}.` : '';
-  const name = esc(it.name) + (it.extra ? ' · fuera del plan' : '');
-  const sid = it.key.replace(/[^a-zA-Z0-9_-]/g, '_');
-  return `<div class="row ${done ? 'done' : ''}"><label><input type="checkbox" class="chk" id="c-${sid}${tag}" data-done="${esc(it.key)}" data-day="${day}" ${done ? 'checked' : ''}><span><span class="t">${chip(it.lvl || 1)}${name}</span><span class="n">${esc(it.det)}${it.det ? '.' : ''}${part}${it.limit && !done ? ' Hasta ' + dayLabel(it.limit) + '.' : ''}</span></span></label><div class="e">${fmt(r.m)}</div>${first ? `<input type="text" inputmode="numeric" class="realin" id="r-${sid}" data-real="${esc(it.key)}" aria-label="Minutos reales de ${esc(it.name)}" placeholder="min" value="${real}">` : '<span></span>'}</div>`;
-}
-function renderPlan(al) {
-  const f = r => scope === 'general' || r.it.sid === scope, past = (S.app.days.length ? al.days : []).map(x => ({...x, raw: S.app.days.find(y => y.d === x.d)}));
-  const cards = past.map(x => {
-    const all = al.plan[x.d].filter(f), rows = all.filter(r => !r.done), dn = all.filter(r => r.done), capM = x.h * 60, sum = {}; rows.forEach(r => sum[r.it.sid] = (sum[r.it.sid] || 0) + r.m);
-    const tot = rows.reduce((a, r) => a + r.m, 0), free = x.closed ? 0 : al.rem[x.d];
-    if (scope !== 'general' && !all.length) return '';
-    const sl = x.raw && x.raw.slots && x.raw.slots.length ? x.raw.slots.map(y => y.ini + '–' + y.fin).join(' · ') : '';
-    const nd = dayNums(al, x.d, scope === 'general' ? null : scope), stS = Object.keys(nd.stBy).filter(id => scope === 'general' || id === scope);
-    return `<article class="session"><div class="s-head"><h3>${dayLabel(x.d, {weekday: 'long', month: 'long'})}</h3><span class="num">${sl ? sl + ' · ' : ''}${dayLine(nd, x.d < TODAY)}</span>
-     ${x.d < TODAY ? '<span class="num">Pasado</span>' : toggle({key: 'closed', id: x.d, value: !!S.app.closed[x.d], label: 'Terminado'})}</div>
-     <div class="fill">${stS.map(id => `<i class="st" style="width:${capM ? Math.min(100, 100 * nd.stBy[id] / capM) : 0}%;--c:${colorOf(id)}"></i>`).join('')}${Object.keys(sum).map(id => `<i class="q" style="width:${capM ? Math.min(100, 100 * sum[id] / capM) : 0}%;--c:${colorOf(id)}"></i>`).join('')}</div>
-     ${al.warn && al.warn[x.d] ? `<div class="warn">Los mínimos suman ${fmt(al.warn[x.d].tot)} y hay ${fmt(al.warn[x.d].cap)}. Hoy no se aplican.</div>` : ''}
-     ${rows.length ? '<div class="cols"><span>Tarea</span><span>Tiempo</span><span>Real (min)</span></div>' : ''}${dayBlocks(S.app, x.raw, rows).filter(b => scope === 'general' || b.sid === scope).map(b => `<div class="blk">${sw(b.sid)}${esc(b.name)}<span class="num">${b.ini !== null ? toTime(b.ini) + ' a ' + toTime(b.fin) + ' · ' : ''}${fmt(b.m)}</span></div>${b.rows.map(r => rowHTML(r, x.d)).join('')}`).join('')}
-     ${dn.length ? `<div class="dv-hechas plan"><button type="button" class="dv-hbtn" data-hechas="${x.d}" aria-expanded="${hOpen.has(x.d)}"><span>Hechas</span><b class="num">${dn.length}</b><i aria-hidden="true">›</i></button>${hOpen.has(x.d) ? dn.map(r => rowHTML(r, x.d)).join('') : ''}</div>` : ''}
-     ${free > 0 && scope === 'general' ? `<div class="free">Libre: ${fmt(free)}</div>` : ''}</article>`;
-  }).join('');
-  const lost = al.lost.filter(l => scope === 'general' || l.it.sid === scope);
-  const its = L.taskList(S, scope === 'general' ? null : scope).filter(t => t.active && t.lvl > 0), de = its.filter(t => t.done).length;
-  $('main').innerHTML = gradesCard() + `<section><h2>Plan por días</h2><div class="stats"><div><b class="num">${de}/${its.length}</b><small>tareas hechas</small></div><div><b>${fmt(al.cap)}</b><small>te quedan en días abiertos</small></div><div><b>${fmt(lost.reduce((a, l) => a + l.left, 0))}</b><small>sin sitio en el plan</small></div></div>
-    <p class="sub">Marca cada tarea o deja que lo haga la Sesión. Lo pendiente de un día pasado o terminado se mueve solo al siguiente hueco.</p>
-    ${planAdd ? manualForm(scope === 'general' ? '' : scope) : '<div class="row-btns"><button class="btn ghost" data-planadd="1">Añadir tarea</button></div>'}
-    <div class="sessions">${cards || '<div class="empty">Añade días en General · Configuración.</div>'}</div></section>
-   ${lost.length ? `<section><h2>${lost.length === 1 ? 'Se queda fuera 1 tarea' : 'Se quedan fuera ' + lost.length + ' tareas'}</h2><div class="outlist">${lost.map(l => `<div class="row"><div><div class="t">${chip(l.it.lvl)}${esc(l.it.subName)} · ${esc(l.it.name)}</div><div class="n">${l.late ? 'No llega antes de su fecha límite.' : esc(l.it.det)}</div></div><div class="e">${fmt(l.left)}</div></div>`).join('')}</div></section>` : ''}`;
 }
 
 /* ---------- Sesión ---------- */
@@ -1183,8 +1211,9 @@ document.addEventListener('click', e => {
   if (d.dayreset) {const i = S.app.days.findIndex(y => y.d === d.dayreset); if (i >= 0) S.app.days[i] = makeDay(S.app, d.dayreset); slotEdit = null; touch(); return}
   if (d.login) {store.login && store.login(); return}
   if (d.logout) {store.logout && store.logout(); return}
+  if (d.arch) {showArch = !showArch; render(); return}
   if (d.view) {view = d.view; render()}
-  else if (d.scope) {scope = d.scope; confirmDel = false; pick = null; if (view === 'sesion') view = 'config'; render()}
+  else if (d.scope) {scope = d.scope; confirmDel = false; pick = null; showArch = false; if (view === 'sesion') view = 'config'; render()}
   else if (d.goadd) {scope = 'nueva'; render()}
   else if (d.sample) {draft.text = JSON.stringify(SAMPLE, null, 1); checkDraft(); scope = 'nueva'; render()}
   else if (d.check) {checkDraft(); render()}
@@ -1243,7 +1272,6 @@ document.addEventListener('click', e => {
     if (day && !dia) {if (!S.app.days.some(y => y.d === day)) S.app.days.push(makeDay(S.app, day)); L.pinTask(S, k, day)}
     ma.nom = ''; planAdd = false; dvAdd = false; commit();
   }
-  else if (d.planadd) {planAdd = true; formErr = ''; render()}
   else if (d.dvaddtask !== undefined) {dvAdd = d.dvaddtask === '1'; formErr = ''; doneAsk = moveAsk = null; render()}
   else if (d.delman) {L.removeManual(S, d.delman); commit()}
   else if (d.showextra) {showExtra = !showExtra; formErr = ''; render()}
@@ -1415,6 +1443,22 @@ document.addEventListener('touchend', e => {
   if (Math.abs(dx) > 70 && Math.abs(dy) < 50 && Date.now() - g.t < 700) spGo(L.addDays(dayView || TODAY, dx < 0 ? 1 : -1), dx < 0 ? 1 : -1);
 }, {passive: true});
 setInterval(tick, 500);
+/* Ordenar asignaturas arrastrándolas en la columna de la izquierda. */
+let sDrag = null;
+document.addEventListener('dragstart', e => {const b = e.target.closest && e.target.closest('[data-sdrag]'); if (!b) return; sDrag = b.dataset.sdrag; e.dataTransfer.effectAllowed = 'move'; try {e.dataTransfer.setData('text/plain', sDrag)} catch (x) {} b.classList.add('drag')});
+document.addEventListener('dragover', e => {
+  const b = sDrag && e.target.closest && e.target.closest('[data-sdrag]'); if (!b) return;
+  e.preventDefault(); const r = b.getBoundingClientRect(), after = e.clientY > r.top + r.height / 2;
+  document.querySelectorAll('.sn-i.over-a,.sn-i.over-b').forEach(x => x.classList.remove('over-a', 'over-b'));
+  if (b.dataset.sdrag !== sDrag) b.classList.add(after ? 'over-b' : 'over-a');
+});
+document.addEventListener('drop', e => {
+  const b = sDrag && e.target.closest && e.target.closest('[data-sdrag]'); if (!b) return;
+  e.preventDefault(); const t = b.dataset.sdrag, after = b.classList.contains('over-b');
+  if (t !== sDrag) {const o = S.app.order.filter(x => x !== sDrag), i = o.indexOf(t); o.splice(after ? i + 1 : i, 0, sDrag); S.app.order = o; sDrag = null; commit(); return}
+  sDrag = null; render();
+});
+document.addEventListener('dragend', () => {if (sDrag) {sDrag = null; render()}});
 document.addEventListener('visibilitychange', () => {if (!document.hidden) {tick(); wake()}});
 
 /* ---------- Arranque ---------- */

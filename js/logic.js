@@ -388,7 +388,7 @@ function walk(S,s,b,today){
    importancia (créditos × % de esa prueba). out: liberada o voluntaria que no haces. */
 function resolver(S,s,today){
   const cache=new Map(),cred=+s.creditos||6,bOf=t=>{for(const b of s.bloques||[])if((b.temas||[]).some(x=>x.id===t))return b.id;return ''};
-  const res=(p,b,d)=>{const ex=EXAM_TIPOS.includes(p.tipo),lim=d.d?(ex?addDays(d.d,-MARGEN):d.d):'',nb=d.d&&p.empezarAntes?addDays(d.d,-p.empezarAntes):'';
+  const res=(p,b,d)=>{const ex=EXAM_TIPOS.includes(p.tipo),mg=d.d&&ex?addDays(d.d,-MARGEN):'',lim=d.d?(ex&&!(today&&today>=mg)?mg:d.d):'',nb=d.d&&p.empezarAntes?addDays(d.d,-p.empezarAntes):'';
     return {lim,nb,date:d.d,aprox:d.aprox,pid:p.id,pName:p.nombre,ex,imp:cred*pesoB(p,b)/100}};
   return ref=>{
     const b=ref.bloque||bOf(ref.tema)||'',k=(ref.prueba||'')+'|'+b;if(cache.has(k))return cache.get(k);
@@ -832,7 +832,16 @@ function objectives(S,al){
   }
   return {list:out,need,miss};
 }
-function okWith(S,today,days){return objectives(S,allocate(S,today,{days})).miss===0}
+/* Cuántas horas añadir. Lo que falta con lo mejor posible (máximo de horas en todos los días,
+   o todos los días libres añadidos) no tiene arreglo con más horas: queda fuera de la cuenta y se
+   explica aparte (stuck). Las propuestas buscan lo mínimo para llegar a ese mejor caso. */
+function missWith(S,today,days){return objectives(S,allocate(S,today,{days})).miss}
+function okWith(S,today,days,tol=0){return missWith(S,today,days)<=tol}
+function stuckWith(S,today,days){
+  const al=allocate(S,today,{days}),o=objectives(S,al),by={};
+  for(const x of o.list)if(x.miss>0){const lim=al.lost.filter(l=>l.it.sid===x.sid).map(l=>l.it.limit).filter(Boolean).sort()[0]||'';by[x.sid]={sid:x.sid,name:x.s.nombre,miss:x.miss,limit:lim}}
+  return Object.values(by);
+}
 function changes(from,to){
   const ch=[];
   for(const x of [...to].sort((a,b)=>a.d<b.d?-1:1)){const o=from.find(y=>y.d===x.d);if(!o)ch.push({d:x.d,from:0,to:x.h});else if(o.h!==x.h)ch.push({d:x.d,from:o.h,to:x.h})}
@@ -841,23 +850,36 @@ function changes(from,to){
 function proposeStretch(S,today){
   const maxH=+S.app.maxH||8,base=S.app.days,can=x=>x.d>=today&&!S.app.closed[x.d];
   const at=L=>base.map(x=>can(x)&&x.h<maxH?withHours(S.app,x,Math.max(x.h,Math.min(maxH,L))):{...x});
-  if(!okWith(S,today,at(maxH)))return {ok:false,days:at(maxH),changes:changes(base,at(maxH))};
+  const now=missWith(S,today,base),rest=missWith(S,today,at(maxH));
+  if(rest>=now)return {ok:false,useful:false,rest,days:base,changes:[]};
   let lo=0,hi=Math.round(maxH*4);
-  while(hi-lo>1){const m=(lo+hi)>>1;if(okWith(S,today,at(m/4)))hi=m;else lo=m}
-  const d=at(hi/4);return {ok:true,days:d,changes:changes(base,d)};
+  while(hi-lo>1){const m=(lo+hi)>>1;if(okWith(S,today,at(m/4),rest))hi=m;else lo=m}
+  const d=at(hi/4);return {ok:rest===0,useful:true,rest,level:hi/4,days:d,changes:changes(base,d)};
 }
 function proposeNew(S,today){
-  const base=S.app.days,defH=Math.min(+S.app.defH||4,+S.app.maxH||8);
-  const lims=S.app.order.map(i=>S.subs[i]&&S.subs[i].activa!==false&&subEnd(S,S.subs[i],today)).filter(Boolean).sort();
+  const base=S.app.days,lims=S.app.order.map(i=>S.subs[i]&&S.subs[i].activa!==false&&subEnd(S,S.subs[i],today)).filter(Boolean).sort();
   const end=lims[lims.length-1]||addDays(today,60),free=[];
   for(let d=addDays(today,1);d<end&&free.length<90;d=addDays(d,1))if(!base.some(x=>x.d===d))free.push(d);
-  const at=(k,lastH)=>[...base.map(x=>({...x})),...free.slice(0,k).map((d,i)=>{const n=makeDay(S.app,d);return i===k-1&&lastH?withHours(S.app,n,Math.min(lastH,n.h)):n})];
-  if(!free.length||!okWith(S,today,at(free.length)))return {ok:false,days:at(free.length),changes:changes(base,at(free.length))};
-  let lo=0,hi=free.length;
-  while(hi-lo>1){const m=(lo+hi)>>1;if(okWith(S,today,at(m)))hi=m;else lo=m}
-  let a=0,b=Math.round(makeDay(S.app,free[hi-1]).h*4);
-  while(b-a>1){const m=(a+b)>>1;if(okWith(S,today,at(hi,m/4)))b=m;else a=m}
-  const d=at(hi,b/4);return {ok:true,days:d,changes:changes(base,d)};
+  const now=missWith(S,today,base);
+  if(!free.length)return {ok:false,useful:false,rest:now,days:base,changes:[]};
+  /* Se prueban dos órdenes (desde mañana y desde la última fecha hacia atrás) y se queda el que
+     pide menos horas: a veces lo que falta solo cabe en los días de antes de un examen. */
+  const best=list=>{
+    const at=(k,lastH)=>[...base.map(x=>({...x})),...list.slice(0,k).map((d,i)=>{const n=makeDay(S.app,d);return i===k-1&&lastH?withHours(S.app,n,Math.min(lastH,n.h)):n})];
+    const rest=missWith(S,today,at(list.length));if(rest>=now)return null;
+    let lo=0,hi=list.length;
+    while(hi-lo>1){const m=(lo+hi)>>1;if(okWith(S,today,at(m),rest))hi=m;else lo=m}
+    let a=0,b=Math.round(makeDay(S.app,list[hi-1]).h*4);
+    while(b-a>1){const m=(a+b)>>1;if(okWith(S,today,at(hi,m/4),rest))b=m;else a=m}
+    const d=at(hi,b/4),ch=changes(base,d);return {ok:rest===0,useful:true,rest,days:d,changes:ch,gain:ch.reduce((n,x)=>n+x.to-x.from,0)};
+  };
+  const r=[best(free),best([...free].reverse())].filter(Boolean).sort((x,y)=>x.rest-y.rest||x.gain-y.gain)[0];
+  return r||{ok:false,useful:false,rest:now,days:base,changes:[]};
+}
+/* Lo que no llega ni con el máximo de horas en todos tus días. */
+function proposeStuck(S,today){
+  const maxH=+S.app.maxH||8,days=S.app.days.map(x=>x.d>=today&&!S.app.closed[x.d]&&x.h<maxH?withHours(S.app,x,maxH):{...x});
+  return stuckWith(S,today,days);
 }
 
 /* Sesión */
@@ -1102,4 +1124,4 @@ function nh(x){return x%1?dec(x,2).replace(/0$/,''):String(x)}
 function hh(x){return nh(x)+' h'}
 
 
-export {REPASO_MIN,RESCATE,specialDays,classesOn,attended,askAsis,classMins,creditHours,subEnd,freqOf,FORMATO2,MARGEN,parseV2,normFicha,normCal,matchSub,applyFicha,applyTareas,applyCal,migrateSub,cuatOf,pDate,caminoOf,pathOf,passes,walk,resolver,pendingGrades,passed,finished,cutName,mergeProposal,mergeSubs,postpone,leaveTask,OVER_LEFT,times,rhythm,segsByKey,taskList,hourly,closeOpen,finishOpen,startOpen,alerts,BRK_EVERY,BRK_LEN,dayStats,pinTask,setDayOrder,DAY_START,DAY_END,FAR,FORMATO,LVIN,LV,MIN_CHUNK,addDays,addManual,allSegs,allocate,applySub,brkK,buildItems,carryOver,changes,cleanSlots,clock,clockAt,closeLibre,closeSeg,cmpItems,dayBlocks,dec,diffSub,discardRun,emptyProgress,emptySub,endDay,exportSub,findItem,finishTask,fmt,fmtClock,freeLog,goBreak,goPause,hh,isDate,ladder,makeDay,markDone,migrateApp,minDate,monday,newState,nextKey,nextStep,nh,normalize,objectives,okWith,parseText,proposeNew,proposeStretch,pushSeg,removeManual,resumeWork,schedSlots,slotsHours,slug,startDay,startExtra,stats,studyHours,subState,switchTask,targetRow,taskCount,taskIndex,toClock,toMin,toTime,trimRun,unmarkDone,unpause,weekIdx,weeksOf,withHours};
+export {proposeStuck,missWith,REPASO_MIN,RESCATE,specialDays,classesOn,attended,askAsis,classMins,creditHours,subEnd,freqOf,FORMATO2,MARGEN,parseV2,normFicha,normCal,matchSub,applyFicha,applyTareas,applyCal,migrateSub,cuatOf,pDate,caminoOf,pathOf,passes,walk,resolver,pendingGrades,passed,finished,cutName,mergeProposal,mergeSubs,postpone,leaveTask,OVER_LEFT,times,rhythm,segsByKey,taskList,hourly,closeOpen,finishOpen,startOpen,alerts,BRK_EVERY,BRK_LEN,dayStats,pinTask,setDayOrder,DAY_START,DAY_END,FAR,FORMATO,LVIN,LV,MIN_CHUNK,addDays,addManual,allSegs,allocate,applySub,brkK,buildItems,carryOver,changes,cleanSlots,clock,clockAt,closeLibre,closeSeg,cmpItems,dayBlocks,dec,diffSub,discardRun,emptyProgress,emptySub,endDay,exportSub,findItem,finishTask,fmt,fmtClock,freeLog,goBreak,goPause,hh,isDate,ladder,makeDay,markDone,migrateApp,minDate,monday,newState,nextKey,nextStep,nh,normalize,objectives,okWith,parseText,proposeNew,proposeStretch,pushSeg,removeManual,resumeWork,schedSlots,slotsHours,slug,startDay,startExtra,stats,studyHours,subState,switchTask,targetRow,taskCount,taskIndex,toClock,toMin,toTime,trimRun,unmarkDone,unpause,weekIdx,weeksOf,withHours};
