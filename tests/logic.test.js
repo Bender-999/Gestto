@@ -532,3 +532,23 @@ test('peso: rescate y proyecto primero', () => {
   const a2 = L.allocate(T, '2026-12-09'), tfg = (a2.plan['2026-12-14'] || []).filter(r => r.it.sid === 'tfg');
   assert.equal(tfg.reduce((a, r) => a + r.m, 0), 60);
 });
+
+test('margen ya empezado: las tareas del examen van hasta el día de la prueba', () => {
+  const S = pesoState(), al = L.allocate(S, '2026-12-16');
+  assert.equal(al.lost.filter(l => l.it.sid === 'estructuras').length, 0, 'caben el 16 y el 17');
+  assert.ok((al.plan['2026-12-16'] || []).some(r => r.it.sid === 'estructuras' && !r.rep), 'Estructuras va el 16');
+  assert.ok(!(al.plan['2026-12-18'] || []).some(r => r.it.sid === 'estructuras' && !r.rep), 'el día de la prueba no');
+});
+
+test('cuántas horas añadir: lo que no tiene arreglo no infla las propuestas', () => {
+  const S = pesoState(); S.app.maxH = 6;
+  S.app.days = S.app.days.filter(x => x.d >= '2026-12-17');
+  const ob = L.objectives(S, L.allocate(S, '2026-12-17'));
+  assert.ok(ob.miss > 0, 'falta algo');
+  const st = L.proposeStuck(S, '2026-12-17');
+  assert.ok(st.some(x => x.sid === 'estructuras'), 'Estructuras no llega ni con el máximo');
+  const a = L.proposeStretch(S, '2026-12-17');
+  assert.ok(!a.ok, 'no promete llegar');
+  if (a.useful) assert.ok(a.rest < ob.miss, 'si propone algo, mejora');
+  else assert.equal(a.changes.length, 0, 'si no mejora, no propone cambios');
+});

@@ -16,7 +16,7 @@ Estas respuestas las dio el usuario. No se cambian sin preguntarle.
 | Horario | Se rellenan los días que se marcan, editables uno a uno. Se descuentan minutos de descanso por hora de estudio |
 | Botón de parada | Parar abre Pausa o Acabar día. La pausa no cuenta como estudio ni como descanso |
 | En espera | Una asignatura entra en el plan si tiene tareas o si su fecha está a menos de 30 días (editable). Con fecha cercana y sin tareas, avisa |
-| Tareas manuales | Desde Plan, con minutos aproximados. Desde Sesión, sin minutos: cuenta lo que tardes como estudio de esa asignatura |
+| Tareas manuales | Desde la asignatura o la ventana del día, con minutos aproximados. Desde Sesión, sin minutos: cuenta lo que tardes como estudio de esa asignatura |
 | Reimportar | Actualiza conservando el progreso por id de tarea y no toca las tareas manuales |
 | Uso | Solo para el usuario, sincronizado entre sus dispositivos (Windows e iPhone) |
 | Sesión con varias asignaturas | Primero una asignatura y luego otra, sin saltar entre ellas |
@@ -42,10 +42,10 @@ Estas respuestas las dio el usuario. No se cambian sin preguntarle.
 | Qué avisa | «Tiempo cumplido» cuando la tarea llega a lo estimado, «Toca descanso» tras 50 min de estudio seguido y «Se acabó el descanso» a los 10 min. Una pausa o un hueco de 10 min o más cuenta como descanso. En pausa no avisa. Sin aviso de pausa olvidada |
 | Cómo avisa | Si la estás mirando, un aviso arriba dentro de la app (y vibración donde se pueda). En Windows, con permiso, notificación del sistema si la app está detrás o minimizada; se activa desde el pie de la página. En el iPhone no: la app se para en segundo plano. Si vuelves a la app en los 10 min siguientes, el aviso sale al abrirla |
 | Cuenta | En Configuración › General › Cuenta: con quién está sincronizado y el botón Salir. Arriba de la página solo sale un aviso si falta entrar con Google |
-| Tareas hechas | Al marcarla hecha sale de las listas (ventana del día, móvil, Plan) y del gráfico; sigue contando en el resumen del día y en Datos. Durante unos segundos sale un aviso con «Deshacer», y al final de cada día hay una sección «Hechas» plegada para desmarcarla |
+| Tareas hechas | Al marcarla hecha sale de las listas (ventana del día, móvil, asignatura: pasa a «Archivadas») y del gráfico; sigue contando en el resumen del día y en Datos. Durante unos segundos sale un aviso con «Deshacer», y al final de cada día hay una sección «Hechas» plegada para desmarcarla |
 | Asignatura › Prioridades y tiempos | Cada grupo dice cuántas tareas lleva hechas y cuánto queda. Cada tarea tiene su casilla: se marca hecha hoy o se desmarca desde ahí |
 | Tareas de cada día | Una tarea puede no tener tiempo total: lleva un rato al día y sale cada día de estudio hasta que la marques acabada (o llegue su fecha límite). En la sesión: «Por hoy» (cuenta el rato y sigue mañana) y «Acabada». En la ventana del día: «Hecha por hoy» o «Acabada del todo». Desmarcarla la reabre |
-| Dónde se crean | Plan › Añadir tarea («Una vez» o «Cada día hasta acabarla»), la ventana del día o la lista del móvil (una de una vez queda fija en ese día; una de cada día empieza ese día), la sesión («Tarea fuera del plan»: «Solo ahora» o «Varios días») y el texto de la IA (`minutos_por_dia`) |
+| Dónde se crean | La asignatura («Una vez» o «Cada día hasta acabarla»), la ventana del día o la lista del móvil (una de una vez queda fija en ese día; una de cada día empieza ese día), la sesión («Tarea fuera del plan»: «Solo ahora» o «Varios días») y el texto de la IA (`minutos_por_dia`) |
 | Pantalla de sesión | Sin la fila de asignaturas: solo las pestañas y la sesión |
 | Sesión a pantalla completa | Al tocar el cronómetro, el recuadro de la sesión ocupa toda la pantalla con sus botones (reanudar, descanso, parar…). Lo de debajo (estudio de hoy, tarea fuera del plan, cambiar de tarea) no sale. Se sale tocando otra vez el cronómetro o con Esc. El cronómetro tiene puntero de botón, no de lupa. En el iPhone la barra de Safari solo se quita con la app en la pantalla de inicio |
 | Mis datos por periodo | Arriba se elige Día (hoy por defecto), Semana (lunes a domingo) o Todo, con flechas para ir hacia atrás y «Hoy» para volver. No se avanza más allá del periodo actual. Toda la página (cifras, gráfica y tablas) se calcula para ese periodo. En la semana, los días que no han llegado solo enseñan lo previsto. «Todo» solo enseña hasta hoy |
@@ -117,3 +117,16 @@ Estas respuestas las dio el usuario. No se cambian sin preguntarle.
 |---|---|
 | Estilo | «Papel», elegido entre tres direcciones (Nítido, Directo y Papel): fondo crema, terracota, títulos y cifras grandes en Fraunces, texto en IBM Plex Sans y datos en IBM Plex Mono. Modo oscuro en marrón cálido. Icono en terracota |
 
+## Distribución (3.1)
+
+| Tema | Decisión |
+|---|---|
+| Navegación | Columna a la izquierda con General arriba; en pantallas estrechas pasa a una fila arriba |
+| Plan | Se quita. Lo de cada día, en la ventana del día desde el gráfico |
+| Reparto | Se quita la tarjeta. Prioridad, mínimo al día y «Activa» van en cada asignatura; el orden, arrastrando en la columna |
+| Notas por poner | Arriba en General, solo cuando hay alguna (y en el día del móvil) |
+| Gráfico de días | Solo en General |
+| Tus días | Calendario del mes de siempre, con festivos, días sin clases, cambios de clase y pruebas marcados en cada día y una lista del mes al lado |
+| Cuántas horas añadir | Debajo de Tus días. Dos propuestas como mucho. Lo que no llega ni con el máximo no cuenta para las propuestas y se explica aparte |
+| Margen de examen ya empezado | Las tareas de ese examen cuentan hasta el día de la prueba |
+| Tareas hechas | Se archivan en la asignatura; botón «Archivadas» con «Reabrir» |

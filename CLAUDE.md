@@ -22,6 +22,9 @@ La Hoja (antes «Hoja de carga de estudio») es un planificador personal de un �
   - **Tiempo de las tareas:** hay uno solo. `buildItems` da a cada tarea `est` (estimado), `m` (corregido con el ritmo), `spent` (lo estudiado) y `left` (lo que queda), todo con `times()`. El ritmo por tipo sale de `rhythm()`. Cualquier pantalla que enseñe un tiempo de tarea usa esos campos; no hagas cuentas propias.
   - Para contar tareas, `taskList()`.
 - `js/ui.js` pinta con `render()` desde el estado `S` usando plantillas de texto y gestiona los eventos por delegación en `document`.
+  - Pantallas (versión completa): columna `#scopes` (`renderScopes`: General, asignaturas, proyectos; se ordenan arrastrando con `data-sdrag`) y pestañas Configuración, Sesión y Mis datos. No hay pestaña Plan: lo de cada día está en la ventana del día (`dayViewModal`) desde el gráfico, que solo sale en General.
+  - General (`renderGeneral`): notas por poner (`gradesCard`), `daysBlock` (calendario con lo de `app.cal`: `calInfo`, `monthEvents`), `hoursCard` (Cuántas horas añadir: `proposeStretch`, `proposeNew`, `proposeStuck`), `moreCard` y `scheduleBlock`.
+  - Asignatura (`renderSubject`): las tareas hechas se archivan y se ven con el botón «Archivadas» (`showArch`).
   - Un control que cambia un valor lleva `data-set="<clave>"`, `data-id` opcional y `data-val` ya calculado. Lo procesa `applySet(key, id, val, el)`. Para un ajuste nuevo, añade un `case` ahí.
   - `touch()` pinta y guarda con un pequeño retardo. `commit()` pinta y guarda al momento.
   - Escapa siempre el texto del usuario con `esc()`.
