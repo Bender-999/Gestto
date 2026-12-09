@@ -169,12 +169,14 @@ test('alerts: descanso a los 50 min seguidos, fin de tarea y fin del descanso', 
   assert.equal(a[0].at, t0 + 50 * min);
   // Tras el descanso, el contador de 50 min vuelve a empezar.
   L.resumeWork(S, t0 + 48 * min);
-  assert.equal(L.alerts(S)[0].at, t0 + 98 * min);
+  assert.equal(L.alerts(S).find(x => x.kind === 'brk').at, t0 + 98 * min);
+  // La tarea (10 min) ya va pasada: como en el plan, le quedan 15 min desde aquí.
+  assert.equal(L.alerts(S).find(x => x.kind === 'tarea').at, t0 + 63 * min);
   // En pausa no hay avisos; una pausa larga cuenta como descanso.
   L.goPause(S, t0 + 60 * min);
   assert.deepEqual(L.alerts(S), []);
   L.unpause(S, t0 + 75 * min);
-  assert.equal(L.alerts(S)[0].at, t0 + 125 * min);
+  assert.equal(L.alerts(S).find(x => x.kind === 'brk').at, t0 + 125 * min);
   assert.deepEqual(L.alerts({app: {run: null}, subs: {}, log: {}}), []);
 });
 
@@ -337,4 +339,43 @@ test('contar tareas: las de cada día una vez, sin bloques de la semana ni las d
   L.addManual(S, a, {nombre: 'Leer', minDia: 30, desde: d}, 1);
   L.addManual(S, a, {nombre: 'Extra', extra: true}, 2);
   assert.equal(L.taskList(S, a).length, 10, '8 ejercicios + 1 bloque + 1 de cada día');
+});
+
+/* Tareas flexibles (remodelación, parte 2). */
+test('dejar a medias y saltar: vuelve desde mañana; pasada de tiempo, quedan 15 y fuera del ritmo', () => {
+  const S = load('Fluidos'), a = S.app.order[0], d = '2026-12-10', t0 = Date.UTC(2026, 11, 10, 9), min = 60000;
+  S.app.days = [{d, h: 5}, {d: L.addDays(d, 1), h: 5}];
+  L.startDay(S, d, t0);
+  const k = S.app.run.key, it = L.findItem(S, k, d);
+  L.leaveTask(S, t0 + 10 * min, 'medias');
+  assert.notEqual(S.app.run.key, k, 'la sesión pasa a otra');
+  let al = L.allocate(S, d);
+  assert.ok(!al.plan[d].some(r => r.it.key === k), 'hoy ya no sale');
+  assert.ok(al.plan[L.addDays(d, 1)].some(r => r.it.key === k), 'mañana sí');
+  assert.equal(al.pend.find(p => p.it.key === k).total, it.m - 10, 'con lo que le falta');
+  assert.ok(!S.subs[a].norit || !S.subs[a].norit[k], 'sin pasarse, sigue contando para el ritmo');
+  // Saltar otra: lo mismo, sin tiempo.
+  const k2 = S.app.run.key; L.leaveTask(S, t0 + 11 * min, 'saltar');
+  assert.ok(!L.allocate(S, d).plan[d].some(r => r.it.key === k2));
+  // A medias pasada de tiempo.
+  const k3 = S.app.run.key, m3 = L.findItem(S, k3, d).m;
+  L.leaveTask(S, t0 + (11 + m3 + 5) * min, 'medias');
+  assert.equal(S.subs[a].norit[k3], 'pasada');
+  assert.equal(L.allocate(S, d).pend.find(p => p.it.key === k3).total, L.OVER_LEFT);
+  // Fijarla a hoy con «Mover» quita el aplazamiento.
+  L.pinTask(S, k2, d);
+  assert.ok(L.allocate(S, d).plan[d].some(r => r.it.key === k2));
+});
+
+test('dar por hecha: se cierra con lo estudiado y no cuenta para el ritmo', () => {
+  const S = load('Fluidos'), a = S.app.order[0], d = '2026-12-10', t0 = Date.UTC(2026, 11, 10, 9), min = 60000;
+  S.app.days = [{d, h: 5}];
+  L.startDay(S, d, t0);
+  const k = S.app.run.key;
+  L.leaveTask(S, t0 + 12 * min, 'dada');
+  assert.equal(S.subs[a].done[k], d); assert.equal(S.subs[a].real[k], 12);
+  assert.equal(S.subs[a].norit[k], 'dada');
+  assert.ok(!L.rhythm(S).samples.some(x => x.k === k), 'fuera del ritmo');
+  L.unmarkDone(S, L.findItem(S, k, d));
+  assert.ok(!S.subs[a].norit[k], 'al desmarcarla vuelve a contar');
 });

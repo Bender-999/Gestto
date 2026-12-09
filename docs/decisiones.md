@@ -69,3 +69,14 @@ Estas respuestas las dio el usuario. No se cambian sin preguntarle.
 | Contar tareas | Cuenta cada tarea de una vez (también cada parte de un simulacro) y cada tarea de cada día una sola vez, al acabarla. No cuentan los bloques de la semana, las diarias ni las de fuera del plan |
 | Formato de tiempos | Siempre «4 h 45». El formato de reloj («1:47:25») queda solo para los cronómetros en marcha |
 
+## Remodelación, parte 2 (9 de diciembre de 2026)
+
+| Tema | Decisión |
+|---|---|
+| Dejar a medias, dar por hecha, saltar | En la sesión, en una fila pequeña bajo los botones grandes (también en el móvil). No salen en las tareas de cada día ni en las de fuera del plan |
+| Al dejar a medias o saltar | La tarea sale del plan de hoy y vuelve desde mañana, con lo que le falta. Se puede elegir hoy con «Cambiar de tarea» o fijarla con «Mover» |
+| Dar por hecha | Se cierra con lo estudiado y no cuenta para el ritmo. Al desmarcarla vuelve a contar |
+| Pasada de tiempo | Si la dejas a medias cuando ya te pasaste del tiempo corregido, le quedan 15 min y no cuenta para el ritmo. La sesión cuenta atrás esos 15 min, como el plan |
+| Deshacer en la sesión | «Tarea hecha», «Acabada», «Dar por hecha», «Dejar a medias» y «Saltar» llevan aviso con «Deshacer», que vuelve a la misma tarea con el cronómetro como estaba |
+| Móvil en horizontal | Solo la sesión de la versión simplificada: a la izquierda la tarea y el cronómetro; a la derecha los botones uno encima de otro. Todo sin bajar, también a pantalla completa |
+

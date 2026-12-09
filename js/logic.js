@@ -150,7 +150,7 @@ function normalize(o){
   if([...g.keys()].some(cyc))e.push('Las dependencias forman un círculo: ninguna tarea podría empezar.');
   return e.length?{ok:false,errors:e}:{ok:true,sub:s};
 }
-function emptyProgress(){return {lvl:{},mins:{},done:{},real:{},pin:{},target:'',pct:0,activa:true}}
+function emptyProgress(){return {lvl:{},mins:{},done:{},real:{},pin:{},later:{},norit:{},target:'',pct:0,activa:true}}
 function emptySub(nombre,limite){const f=isDate(limite)?limite:'';return {id:slug(nombre),nombre:String(nombre).trim(),tipo:'asignatura',limite:f,limites:f?[{id:'examen',nombre:'Fecha límite',fecha:f,empezarAntes:0}]:[],prio:2,minDia:0,notas:'',grupos:[]}}
 function taskCount(s){return s.grupos.reduce((a,g)=>a+(g.tipo==='recurrente'||g.tipo==='diaria'?1:(g.tareas||[]).length),0)}
 function subState(S,s,today){
@@ -180,7 +180,7 @@ function diffSub(old,nw){
   return {added,removed,changed,keep:[...b.keys()].filter(k=>a.has(k)).length};
 }
 function applySub(S,nw){
-  const old=S.subs[nw.id],base=old?{lvl:old.lvl,mins:old.mins,done:old.done,real:old.real,pin:old.pin||{},target:old.target,pct:old.pct,activa:old.activa}:emptyProgress();
+  const old=S.subs[nw.id],base=old?{lvl:old.lvl,mins:old.mins,done:old.done,real:old.real,pin:old.pin||{},later:old.later||{},norit:old.norit||{},target:old.target,pct:old.pct,activa:old.activa}:emptyProgress();
   if(old){const b=taskIndex(nw);for(const k of Object.keys(base.mins)){const id=k.split('/').slice(1).join('/');if(!b.has(id))delete base.mins[k]}}
   const man=old?old.grupos.filter(g=>g.manual):[];
   S.subs[nw.id]={...nw,...base,minDia:nw.minDia||(old&&old.minDia)||0,grupos:[...nw.grupos,...man]};
@@ -217,7 +217,7 @@ function times(est,f,spent){
   est=Math.max(0,Math.round(+est||0));
   const m=!est||f===1?est:Math.max(5,Math.round(est*f/5)*5),q=Math.max(0,spent||0);
   const left=!q?m:q>=m?OVER_LEFT:Math.max(5,Math.round(m-q));
-  return {est,m,spent:Math.round(q),left};
+  return {est,m,spent:q,left};
 }
 /* Ritmo por tipo de tarea (ejercicios, examen, bloque y «mano» para las añadidas a mano):
    cuánto tardas de verdad frente al estimado. Siempre activo.
@@ -231,6 +231,8 @@ function times(est,f,spent){
      compensan).
    - En tareas con tramos de la antigua revisión, solo cuenta el tiempo de hacer, porque su
      estimado no la incluía.
+   - No cuentan las marcadas en norit: dadas por hechas sin acabar, o dejadas a medias cuando
+     ya te habías pasado del tiempo corregido.
    Devuelve f(sid, tipo) → factor entre RIT_LO y RIT_HI, y la lista de muestras. */
 const RIT_HALF=30,RIT_K0=2,RIT_K1=3,RIT_LO=0.5,RIT_HI=2.5;
 function rhythm(S,segs){
@@ -238,12 +240,12 @@ function rhythm(S,segs){
   const realOf=(s,k)=>{const g=segs[k];if(g&&g.r>0)return g.d;return +(s.real||{})[k]||(g?g.d:0)};
   const add=(sid,tipo,k,est,real,day)=>{if(!(est>0)||!(real>=3))return;const r=real/est;if(r<0.3||r>3.5)return;smp.push({sid,tipo,k,est,real,r,day:isDate(day)?day:''})};
   for(const sid of Object.keys(S.subs)){
-    const s=S.subs[sid];if(!s||!s.grupos)continue;const dn=s.done||{},mins=s.mins||{};
+    const s=S.subs[sid];if(!s||!s.grupos)continue;const dn=s.done||{},mins=s.mins||{},nr=s.norit||{};
     for(const g of s.grupos){
       if(g.tipo==='recurrente'||g.tipo==='diaria')continue;
       const tipo=g.manual?'mano':g.tipo,ts=g.tareas||[];
-      if(g.sim){const gk=sid+'/g:'+g.id,one=ts.filter(t=>!t.minDia);if(one.length&&one.every(t=>dn[sid+'/'+t.id]))add(sid,tipo,gk,one.reduce((a,t)=>a+(+mins[sid+'/'+t.id]||t.min),0),realOf(s,gk),dn[sid+'/'+one[0].id]);continue}
-      for(const t of ts){const k=sid+'/'+t.id;if(t.minDia||t.extra||!dn[k])continue;add(sid,tipo,k,+mins[k]||t.min,realOf(s,k),dn[k])}
+      if(g.sim){const gk=sid+'/g:'+g.id,one=ts.filter(t=>!t.minDia);if(one.length&&!nr[gk]&&one.every(t=>dn[sid+'/'+t.id]))add(sid,tipo,gk,one.reduce((a,t)=>a+(+mins[sid+'/'+t.id]||t.min),0),realOf(s,gk),dn[sid+'/'+one[0].id]);continue}
+      for(const t of ts){const k=sid+'/'+t.id;if(t.minDia||t.extra||!dn[k]||nr[k])continue;add(sid,tipo,k,+mins[k]||t.min,realOf(s,k),dn[k])}
     }
   }
   const last=smp.reduce((a,x)=>x.day>a?x.day:a,''),age=d=>last&&d?Math.max(0,(Date.parse(last)-Date.parse(d))/864e5):0;
@@ -259,6 +261,8 @@ function buildItems(S,today){
   const segs=segsByKey(S),rit=rhythm(S,segs),sp=k=>segs[k]?segs[k].d+segs[k].r:0;
   /* tm: tiempos de la tarea; f = 1 para las de tiempo fijo. */
   const tm=(k,est,f)=>times(est,f,sp(k));
+  /* Aplazada (a medias o saltada en la sesión): no vuelve hasta el día siguiente. */
+  const aft=(s,k,nb)=>{const l=s.later&&s.later[k];if(!isDate(l)||l<today)return nb;const d=addDays(l,1);return !nb||nb<d?d:nb};
   const rank=[...active].sort((a,b)=>S.subs[a].prio-S.subs[b].prio||S.app.order.indexOf(a)-S.app.order.indexOf(b));
   for(const sid of active){
     const s=S.subs[sid],sr=rank.indexOf(sid);
@@ -274,7 +278,7 @@ function buildItems(S,today){
             const key=`${sid}/${g.id}@${w}#${k+1}`,m=k<n-1?g.bloque:g.minSem-g.bloque*(n-1),done=s.done[key];
             const limit=minDate(addDays(w,7),lim);
             if(!done&&limit<=today)continue;
-            out.push({...base,key,ti:k,tipo:'recurrente',name:`${g.nombre} · ${k+1} de ${n}`,det:g.det||'Bloque de la semana del '+w.slice(8)+'/'+w.slice(5,7),...tm(key,+s.mins[key]||m,1),base:m,lvl:s.lvl[gk]??g.prio,limit,notBefore:w,deps:[],done:done||''});
+            out.push({...base,key,ti:k,tipo:'recurrente',name:`${g.nombre} · ${k+1} de ${n}`,det:g.det||'Bloque de la semana del '+w.slice(8)+'/'+w.slice(5,7),...tm(key,+s.mins[key]||m,1),base:m,lvl:s.lvl[gk]??g.prio,limit,notBefore:aft(s,key,w),deps:[],done:done||''});
           }
         }
       }else if(g.tipo==='diaria'){
@@ -292,7 +296,7 @@ function buildItems(S,today){
         }
       }else if(g.sim){
         const pend=g.tareas.filter(t=>!s.done[sid+'/'+t.id]),list=pend.length?pend:g.tareas,m=list.reduce((a,t)=>a+(+s.mins[sid+'/'+t.id]||t.min),0),tipo=g.manual?'mano':g.tipo;
-        out.push({...base,key:gk,ti:0,tipo,unit:true,children:list.map(t=>sid+'/'+t.id),name:g.nombre+' · simulacro',det:list.length+' partes con un solo temporizador',...tm(gk,m,rit.f(sid,tipo)),base:m,lvl:s.lvl[gk]??g.prio,limit:lim,notBefore:'',deps:[],done:pend.length?'':(s.done[sid+'/'+g.tareas[0].id]||'x')});
+        out.push({...base,key:gk,ti:0,tipo,unit:true,children:list.map(t=>sid+'/'+t.id),name:g.nombre+' · simulacro',det:list.length+' partes con un solo temporizador',...tm(gk,m,rit.f(sid,tipo)),base:m,lvl:s.lvl[gk]??g.prio,limit:lim,notBefore:aft(s,gk,''),deps:[],done:pend.length?'':(s.done[sid+'/'+g.tareas[0].id]||'x')});
       }else(g.tareas||[]).forEach((t,ti)=>{
         const key=sid+'/'+t.id;
         /* Tarea abierta: un rato cada día de estudio hasta que se marque acabada (s.done[key]).
@@ -310,7 +314,7 @@ function buildItems(S,today){
         const tLim=minDate(t.limite,getLimitDate(s,t.limiteId||g.limiteId));
         const notBef=getNotBefore(s,t.limiteId||g.limiteId);
         const tipo=g.manual?'mano':g.tipo;
-        out.push({...base,key,ti,tipo,whole:g.tipo==='examen',name:g.manual?t.nombre:g.nombre+' · '+t.nombre,det:t.det,...tm(key,+s.mins[key]||t.min,t.extra?1:rit.f(sid,tipo)),base:t.min,lvl:s.lvl[key]??t.prio??g.prio,limit:tLim,notBefore:notBef,deps:t.dep.map(x=>sid+'/'+x),done:s.done[key]||'',libre:!!t.extra&&!t.min,extra:!!t.extra,manual:!!t.manual});
+        out.push({...base,key,ti,tipo,whole:g.tipo==='examen',name:g.manual?t.nombre:g.nombre+' · '+t.nombre,det:t.det,...tm(key,+s.mins[key]||t.min,t.extra?1:rit.f(sid,tipo)),base:t.min,lvl:s.lvl[key]??t.prio??g.prio,limit:tLim,notBefore:aft(s,key,notBef),deps:t.dep.map(x=>sid+'/'+x),done:s.done[key]||'',libre:!!t.extra&&!t.min,extra:!!t.extra,manual:!!t.manual});
       });
     });
   }
@@ -520,10 +524,10 @@ function markDone(S,it,day,mins){
   else{s.done[it.key]=day;if(mins)s.real[it.key]=Math.max(1,Math.round(mins))}
 }
 /* Fijar una tarea a un día (o soltarla con d vacío). */
-function pinTask(S,key,d){const s=S.subs[key.split('/')[0]];if(!s)return;s.pin=s.pin||{};if(d)s.pin[key]=d;else delete s.pin[key]}
+function pinTask(S,key,d){const s=S.subs[key.split('/')[0]];if(!s)return;s.pin=s.pin||{};if(d){s.pin[key]=d;if(s.later)delete s.later[key]}else delete s.pin[key]}
 /* Guarda el orden de las tareas de un día tal como lo deja el usuario. */
 function setDayOrder(S,d,keys){S.app.dord=S.app.dord||{};if(keys&&keys.length)S.app.dord[d]=[...keys];else delete S.app.dord[d]}
-function unmarkDone(S,it){const s=S.subs[it.sid];(it.unit?it.children:[it.key]).forEach(k=>{delete s.done[k]});delete s.real[it.key];if(it.open)delete s.done[it.taskKey]}
+function unmarkDone(S,it){const s=S.subs[it.sid];(it.unit?it.children:[it.key]).forEach(k=>{delete s.done[k]});delete s.real[it.key];if(it.open)delete s.done[it.taskKey];if(s.norit&&s.norit[it.key]==='dada')delete s.norit[it.key]}
 /* Tarea abierta acabada del todo: cuenta lo de hoy y ya no sale más días. */
 function closeOpen(S,it,day,mins){markDone(S,it,day,mins);S.subs[it.sid].done[it.taskKey]=day}
 function finishOpen(S,now){
@@ -535,6 +539,25 @@ function finishOpen(S,now){
 }
 /* Desde la sesión: nueva tarea abierta y empezar ya con ella. */
 function startOpen(S,sid,nombre,minDia,now){const r=S.app.run;if(!r)return;const k=addManual(S,sid,{nombre,minDia,desde:r.day},now);switchTask(S,k+'@'+r.day,now)}
+/* Sesión: dejar a medias, dar por hecha o saltar por ahora. Las tres pasan a la siguiente tarea.
+   - A medias y saltar: la tarea sale del plan de hoy y vuelve desde mañana (later). Si al dejarla
+     a medias ya te habías pasado del tiempo corregido, no cuenta para el ritmo (norit).
+   - Dar por hecha: se cierra con lo estudiado y no cuenta para el ritmo.
+   No se aplican a las tareas de cada día ni a las de fuera del plan. */
+function postpone(S,key,day){const s=S.subs[key.split('/')[0]];if(!s)return;(s.later=s.later||{})[key]=day;if(s.pin&&s.pin[key]&&s.pin[key]<=day)delete s.pin[key]}
+function leaveTask(S,now,mode){
+  const r=S.app.run;if(!r)return;
+  if(r.phase==='break'){closeSeg(S,now);r.phase=r.back;r.back=null;r.since=now}
+  if(r.phase!=='do')return;
+  const it=findItem(S,r.key,r.day);
+  closeSeg(S,now);
+  if(it&&!it.open&&!it.libre&&!it.done){
+    const s=S.subs[it.sid],q=freeLog(S,r),nr=v=>{(s.norit=s.norit||{})[it.key]=v};
+    if(mode==='dada'){markDone(S,it,r.day,q);nr('dada')}
+    else{postpone(S,it.key,r.day);if(mode==='medias'&&q>=it.m)nr('pasada')}
+  }
+  const n=nextKey(S,r.day,r.sid);r.key=n?n.key:'';r.sid=n?n.sid:'';r.phase=n?'do':'free';r.back=null;r.since=now;
+}
 function finishTask(S,now){
   const r=S.app.run,it=findItem(S,r.key,r.day);
   if(it){const total=freeLog(S,r);markDone(S,it,r.day,total)}
@@ -551,7 +574,8 @@ function discardRun(S){const r=S.app.run;if(!r)return;closeLibre(S);S.app.closed
 function switchTask(S,key,now){const r=S.app.run;if(!r)return;closeSeg(S,now);closeLibre(S);r.pb=null;r.key=key;r.sid=key.split('/')[0];r.phase='do';r.back=null;r.since=now}
 function trimRun(S,mins,now){const r=S.app.run;if(r)r.since=Math.min(now,r.since+mins*60000)}
 /* Reloj de la sesión. doM: todo lo estudiado en la tarea (cualquier día). left: lo que queda
-   del tiempo corregido (negativo si te pasas). La tarea en curso se puede pasar ya buscada
+   (negativo si te pasas): el left de la tarea al empezar este tramo menos lo hecho desde
+   entonces. Así, una tarea ya pasada de tiempo cuenta atrás sus 15 min, como en el plan. La tarea en curso se puede pasar ya buscada
    (it) para no rehacer la lista de tareas en cada tic. */
 function clock(S,now,today,it){
   const r=S.app.run,cur=r?Math.max(0,now-r.since):0;let doM=0,sDay=0,bDay=0;
@@ -562,7 +586,7 @@ function clock(S,now,today,it){
   }
   if(r){if(r.phase==='do'){doM+=cur;sDay+=cur}if(r.phase==='break')bDay+=cur}
   if(it===undefined)it=r&&r.key?findItem(S,r.key,r.day):null;
-  return {cur,doM,sDay,bDay,left:it?it.m*60000-doM:0,it};
+  return {cur,doM,sDay,bDay,left:it?(it.spent+it.left)*60000-doM:0,it};
 }
 /* Avisos de la sesión para la pantalla de bloqueo. Cada 50 min de estudio seguido toca un
    descanso de 10. Una pausa o un hueco de 10 min o más cuenta como descanso. Devuelve los
@@ -695,4 +719,4 @@ function nh(x){return x%1?dec(x,2).replace(/0$/,''):String(x)}
 function hh(x){return nh(x)+' h'}
 
 
-export {OVER_LEFT,times,rhythm,segsByKey,taskList,hourly,closeOpen,finishOpen,startOpen,alerts,BRK_EVERY,BRK_LEN,dayStats,pinTask,setDayOrder,DAY_START,DAY_END,FAR,FORMATO,LVIN,LV,MIN_CHUNK,addDays,addManual,allSegs,allocate,applySub,brkK,buildItems,carryOver,changes,cleanSlots,clock,clockAt,closeLibre,closeSeg,cmpItems,dayBlocks,dec,diffSub,discardRun,emptyProgress,emptySub,endDay,exportSub,findItem,finishTask,fmt,fmtClock,freeLog,getLimitDate,getNotBefore,goBreak,goPause,hh,isDate,ladder,makeDay,markDone,migrateApp,minDate,monday,newState,nextKey,nextStep,nh,normalize,objectives,okWith,parseText,proposeNew,proposeStretch,pushSeg,removeManual,resumeWork,schedSlots,slotsHours,slug,startDay,startExtra,stats,studyHours,subState,switchTask,targetRow,taskCount,taskIndex,toClock,toMin,toTime,trimRun,unmarkDone,unpause,weekIdx,weeksOf,withHours};
+export {postpone,leaveTask,OVER_LEFT,times,rhythm,segsByKey,taskList,hourly,closeOpen,finishOpen,startOpen,alerts,BRK_EVERY,BRK_LEN,dayStats,pinTask,setDayOrder,DAY_START,DAY_END,FAR,FORMATO,LVIN,LV,MIN_CHUNK,addDays,addManual,allSegs,allocate,applySub,brkK,buildItems,carryOver,changes,cleanSlots,clock,clockAt,closeLibre,closeSeg,cmpItems,dayBlocks,dec,diffSub,discardRun,emptyProgress,emptySub,endDay,exportSub,findItem,finishTask,fmt,fmtClock,freeLog,getLimitDate,getNotBefore,goBreak,goPause,hh,isDate,ladder,makeDay,markDone,migrateApp,minDate,monday,newState,nextKey,nextStep,nh,normalize,objectives,okWith,parseText,proposeNew,proposeStretch,pushSeg,removeManual,resumeWork,schedSlots,slotsHours,slug,startDay,startExtra,stats,studyHours,subState,switchTask,targetRow,taskCount,taskIndex,toClock,toMin,toTime,trimRun,unmarkDone,unpause,weekIdx,weeksOf,withHours};

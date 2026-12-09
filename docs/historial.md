@@ -1,5 +1,14 @@
 # Historial
 
+## Versión 3.0, parte 2 (9 de diciembre de 2026)
+
+Segunda parte de la remodelación (`remodelacion.md`, puntos 3 y 4).
+
+- Sesión: «Dejar a medias», «Dar por hecha» y «Saltar por ahora» (`leaveTask`). Las aplazadas vuelven desde mañana (`later`); las que no cuentan para el ritmo quedan en `norit`.
+- Aviso con «Deshacer» al acabar o dejar una tarea desde la sesión.
+- Una tarea ya pasada de tiempo cuenta atrás sus 15 min en la sesión, igual que en el plan.
+- Móvil en horizontal: la sesión simplificada en dos columnas.
+
 ## Versión 3.0, parte 1 (9 de diciembre de 2026)
 
 Primera parte de la remodelación (`remodelacion.md`, puntos 1 y 2).

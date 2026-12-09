@@ -643,6 +643,34 @@ body.simple .sp:has(.dv-bar) .dv-r>span:last-child{display:none}
 .sp-today{display:flex;justify-content:center;gap:18px;font-size:13px;color:var(--muted)}
 .sp-today b{font:600 14px/1 var(--f-data);color:var(--ink)}
 .sp-next{text-align:center}
+.sp-acts .flex-acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.sp-flex{min-height:44px;padding:6px 8px;border-radius:var(--r);border:1.5px solid var(--line);background:transparent;color:var(--muted);font:500 14px/1.15 var(--f-body);cursor:pointer}
+.sp-flex:hover{color:var(--ink);border-color:var(--muted)}
+.focus .flex-acts{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:2px}
+.focus .flex-acts .btn{opacity:.85;font-weight:500;min-height:40px}
+.focus .flex-acts .btn:hover{opacity:1}
+/* Móvil en horizontal: solo la sesión de la versión simplificada. Dos columnas: a la izquierda
+   la tarea y el cronómetro; a la derecha los botones uno encima de otro. Todo sin bajar. */
+@media (orientation:landscape) and (max-height:540px){
+  body.simple .wrap{max-width:none;padding-top:8px}
+  body.simple .sp-ses{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);column-gap:24px;row-gap:6px;min-height:calc(100dvh - 40px);align-content:center;padding:0 env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px)}
+  body.simple .sp-ses>*{grid-column:1/-1}
+  body.simple .sp-ses>.sp-ses-top{grid-row:1}
+  body.simple .sp-ses>.sp-more{grid-row:2}
+  body.simple .sp-ses>.sp-ses-main{grid-column:1;grid-row:3;padding:0;gap:2px;align-self:end}
+  body.simple .sp-ses>.sp-acts{grid-column:2;grid-row:3/span 3;align-self:center;gap:8px}
+  body.simple .sp-ses>.sp-today{grid-column:1;grid-row:4}
+  body.simple .sp-ses>.sp-next{grid-column:1;grid-row:5;margin:0}
+  body.simple .sp-ses>.addbox{grid-row:6}
+  body.simple .sp-ses-main h2{font-size:22px}
+  body.simple .sp-ses .big{font-size:clamp(56px,24vh,112px);line-height:1}
+  body.simple .sp-btn{min-height:46px;font-size:19px}
+  body.simple .sp-btn.main{min-height:54px;font-size:22px}
+  body.simple .sp-btn.ghost{min-height:42px;font-size:16px}
+  body.simple .sp-flex{min-height:40px;font-size:13px}
+  body.simple.fs-on .sp-ses{align-content:center;padding:max(12px,env(safe-area-inset-top,0px)) max(20px,env(safe-area-inset-right,0px)) max(12px,env(safe-area-inset-bottom,0px)) max(20px,env(safe-area-inset-left,0px))}
+  body.simple.fs-on .sp-ses .big{font-size:clamp(72px,34vh,170px)}
+}
 .sp-more{display:grid;gap:8px;padding:12px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r-l)}
 /* Resumen */
 .sp-hero{display:grid;justify-items:center;text-align:center;gap:6px;padding:18px 16px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r-xl)}
