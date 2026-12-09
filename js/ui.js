@@ -30,6 +30,9 @@ let pick = null, pickMonth = null, menuOpen = null, slotEdit = null, dayPop = nu
 /* Gráfico de días: preferencias de este dispositivo (cuántos días se ven). */
 const UIK = 'la-hoja-ui';
 const uiPref = (() => {try {return JSON.parse(localStorage.getItem(UIK) || '{}')} catch (e) {return {}}})();
+/* Estilo en prueba de este dispositivo (css/estilos.css). */
+const applyEstilo = () => {if (uiPref.estilo) document.documentElement.dataset.estilo = uiPref.estilo; else delete document.documentElement.dataset.estilo};
+applyEstilo();
 const saveUi = () => {try {localStorage.setItem(UIK, JSON.stringify(uiPref))} catch (e) {}};
 if (!uiPref.dev) {uiPref.dev = Math.random().toString(36).slice(2, 10); saveUi()} /* Identifica este dispositivo para los avisos. */
 /* Sesión a pantalla completa: el recuadro de la sesión con sus botones, sin lo de debajo.
@@ -529,6 +532,12 @@ function mergeCard() {
   const pr = L.mergeProposal(S); if (!pr.length) return '';
   return `<section class="card"><h2>Unir asignaturas</h2><p class="sub">Estas parecen la misma asignatura con varias pruebas. Al unirlas, cada una pasa a ser una prueba, con sus tareas, su progreso y su tiempo. Antes se descarga una copia de todos tus datos.</p>${pr.map((x, i) => `<div class="prev"><b>${esc(x.nombre)}</b><span>${x.ids.map(id => esc(S.subs[id].nombre)).join(' + ')} → ${esc(x.nombre)}, con ${x.ids.length} pruebas.</span><div class="row-btns"><button class="btn" data-merge="${i}">Unir</button></div></div>`).join('')}</section>`;
 }
+/* Estilo en prueba: tres direcciones para elegir la de la app (solo cambia en este dispositivo). */
+function estiloCard() {
+  return `<section class="card"><h2>Estilo</h2><p class="sub">Tres direcciones nuevas para elegir el estilo de la app. Pruébalas aquí: solo cambian este dispositivo.</p>
+   ${seg({key: 'estilo', value: uiPref.estilo || '', options: [{v: '', label: 'Actual'}, {v: 'nitido', label: 'Nítido'}, {v: 'directo', label: 'Directo'}, {v: 'papel', label: 'Papel'}], label: 'Estilo'})}
+   <p class="sub">${({'': 'El de siempre: verde oliva, Barlow Condensed y datos en mono.', nitido: 'Claro y limpio, como Tiempo de uso del iPhone: fondo gris, tarjetas blancas sin borde, azul y la letra del sistema.', directo: 'Vivo, como la Actividad en directo: en modo oscuro, negro con verde lima; letra Space Grotesk y cifras en mono.', papel: 'Cálido, como un cuaderno: fondo crema, terracota y títulos con serifa (Fraunces).'})[uiPref.estilo || '']}</p></section>`;
+}
 /* Cuatrimestres que vienen del calendario (texto de la IA). */
 function cuatsCard() {
   const cs = S.app.cuats || [];
@@ -703,7 +712,7 @@ function renderGeneral(al, ob) {
     <p class="sub">Cada día va primero a tus proyectos y a los mínimos al día. El resto se reparte entre tus pruebas según su peso: créditos × % de la nota, lo que te queda y lo cerca que está. Si una no llegaría a tiempo, se lleva lo que necesita.</p>
     <p class="sub">El temario de un examen acaba 3 días antes: esos días son para simulacros y repaso. Si te sobra tiempo, repasas la prueba más cercana. Dentro de cada prueba van antes las tareas que más caen en los exámenes y las de prioridad alta. Cada asignatura es un solo bloque al día.</p>
     ${rows ? `<div class="ptable">${rows}</div>` : '<div class="empty">Todavía no hay asignaturas. Añádelas con + Añadir.</div>'}
-    <p class="sub">El tiempo de las tareas se corrige solo con lo que tardas de verdad en cada tipo de tarea.</p></section>${mergeCard()}${cuatsCard()}${accountBlock()}</div>
+    <p class="sub">El tiempo de las tareas se corrige solo con lo que tardas de verdad en cada tipo de tarea.</p></section>${mergeCard()}${cuatsCard()}${estiloCard()}${accountBlock()}</div>
    <aside class="side"><h2>Cuántas horas añadir</h2>${propsBlock(ob) || '<p class="sub">Añade asignaturas y días para ver el balance.</p>'}
     ${al.late.length ? `<p class="sub neg">${al.late.length} ${al.late.length === 1 ? 'tarea no llega' : 'tareas no llegan'} antes de su fecha límite.</p>` : ''}${warnList(al)}</aside></div>`;
 }
@@ -1040,6 +1049,7 @@ function applySet(key, id, val, el) {
     case 'terminada': curSub().terminada = b; break;
     case 'asis': {const [d, k] = id.split('|'); S.app.asis = S.app.asis || {}; const a = S.app.asis[d] = S.app.asis[d] || {}; if (b) delete a[k]; else a[k] = 0; break}
     case 'hCred': S.app.hCred = n; break;
+    case 'estilo': if (val) uiPref.estilo = val; else delete uiPref.estilo; saveUi(); applyEstilo(); break;
     case 'creditos': curSub().creditos = n; break;
     case 'cuat': curSub().cuat = val; break;
     case 'camino': curSub().camino = val; break;

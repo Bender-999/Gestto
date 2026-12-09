@@ -1,0 +1,66 @@
+/* Direcciones de estilo en prueba (remodelación, punto 7). Se eligen por dispositivo en
+   Configuración › General › Estilo y quedan en <html data-estilo="…">. Sin data-estilo, el de
+   siempre. Cuando elijas una, pasará a ser el estilo de la app y este archivo desaparecerá. */
+
+/* ---------- Nítido: claro y limpio, como Tiempo de uso del iPhone ---------- */
+:root[data-estilo="nitido"]{
+  --bg:#f2f2f7; --panel:#ffffff; --ink:#1c1c1e; --muted:#6c6c70; --line:#e3e3e8;
+  --accent:#007aff; --accent-soft:#d6e8ff; --exam:#5856d6; --exam-soft:#e3e2fb;
+  --over:#ff3b30; --over-soft:#ffe0de; --track:#e9e9ee; --low:#ff9500; --low-soft:#ffeccc;
+  --s1:#007aff; --s2:#34c759; --s3:#ff9500; --s4:#af52de; --s5:#30b0c7; --s6:#ff2d55;
+  --f-display:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;
+  --f-body:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+  --f-data:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",system-ui,sans-serif;
+  --r-s:10px; --r:14px; --r-l:20px; --r-xl:28px; --shadow:0 8px 30px rgba(0,0,0,.08);
+}
+@media (prefers-color-scheme: dark){:root[data-estilo="nitido"]{
+  --bg:#000000; --panel:#1c1c1e; --ink:#f2f2f7; --muted:#98989f; --line:#2c2c2e;
+  --accent:#0a84ff; --accent-soft:#0a2a4d; --exam:#5e5ce6; --exam-soft:#25244d;
+  --over:#ff453a; --over-soft:#4a1714; --track:#2c2c2e; --low:#ff9f0a; --low-soft:#4a3108;
+  --s1:#0a84ff; --s2:#30d158; --s3:#ff9f0a; --s4:#bf5af2; --s5:#40c8e0; --s6:#ff375f}}
+[data-estilo="nitido"] h1,[data-estilo="nitido"] h2,[data-estilo="nitido"] h3{letter-spacing:-.02em}
+[data-estilo="nitido"] .card,[data-estilo="nitido"] .focus,[data-estilo="nitido"] .sp-sum,[data-estilo="nitido"] .stc{border-color:transparent;box-shadow:var(--shadow)}
+[data-estilo="nitido"] .num,[data-estilo="nitido"] .big,[data-estilo="nitido"] td{font-variant-numeric:tabular-nums}
+[data-estilo="nitido"] .big{font-weight:600;letter-spacing:-.03em}
+[data-estilo="nitido"] .tab{font-weight:600;font-size:16px}
+
+/* ---------- Directo: oscuro y vivo, como la Actividad en directo de Symmetry ---------- */
+:root[data-estilo="directo"]{
+  --bg:#f3f5ee; --panel:#ffffff; --ink:#0f120d; --muted:#5d6457; --line:#dde2d4;
+  --accent:#3f7d00; --accent-soft:#e3f5c7; --exam:#0077b6; --exam-soft:#d4ecf7;
+  --over:#d62828; --over-soft:#fadada; --track:#e6eadf; --low:#b5838d; --low-soft:#f3e3e6;
+  --s1:#3f7d00; --s2:#0077b6; --s3:#e76f51; --s4:#7b2cbf; --s5:#00a884; --s6:#c9a227;
+  --f-display:"Space Grotesk","Arial Narrow",Arial,sans-serif;
+  --f-body:"Space Grotesk",system-ui,sans-serif;
+  --f-data:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+  --r-s:10px; --r:14px; --r-l:22px; --r-xl:32px; --shadow:0 12px 40px rgba(0,0,0,.18);
+}
+@media (prefers-color-scheme: dark){:root[data-estilo="directo"]{
+  --bg:#0b0d0a; --panel:#161a14; --ink:#f1f5ea; --muted:#9aa391; --line:#262c22;
+  --accent:#c6f432; --accent-soft:#2c3a0c; --exam:#4cc9f0; --exam-soft:#0e3140;
+  --over:#ff6b6b; --over-soft:#3e1414; --track:#222820; --low:#ffd166; --low-soft:#3b3010;
+  --s1:#c6f432; --s2:#4cc9f0; --s3:#ff8c61; --s4:#c77dff; --s5:#2ee6a6; --s6:#ffd166}}
+[data-estilo="directo"] h1,[data-estilo="directo"] h2{font-weight:700;letter-spacing:-.02em}
+[data-estilo="directo"] .focus{background:radial-gradient(120% 90% at 50% 0%,color-mix(in srgb,var(--accent) 22%,var(--panel)) 0%,var(--panel) 60%);border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}
+[data-estilo="directo"] .big{font-family:var(--f-data);font-weight:600;letter-spacing:-.04em}
+[data-estilo="directo"] .sp-btn.main,[data-estilo="directo"] .btn:not(.ghost):not(.alt){box-shadow:0 6px 22px color-mix(in srgb,var(--accent) 35%,transparent)}
+[data-estilo="directo"] .card{border-color:var(--line)}
+
+/* ---------- Papel: cálido y tranquilo, como un cuaderno ---------- */
+:root[data-estilo="papel"]{
+  --bg:#f5efe3; --panel:#fffcf5; --ink:#2b2520; --muted:#7a6e62; --line:#e4d9c6;
+  --accent:#b4442c; --accent-soft:#f4d9cf; --exam:#3d6b7a; --exam-soft:#d8e6ea;
+  --over:#9e2a1b; --over-soft:#f3d6cf; --track:#ece3d2; --low:#8c6d1f; --low-soft:#efe2bd;
+  --s1:#b4442c; --s2:#3d6b7a; --s3:#7d8a3a; --s4:#8a5a83; --s5:#c08a2d; --s6:#4f6b4a;
+  --f-display:"Fraunces",Georgia,"Times New Roman",serif;
+  --r-s:6px; --r:10px; --r-l:14px; --r-xl:20px; --shadow:0 6px 18px rgba(60,40,20,.10);
+}
+@media (prefers-color-scheme: dark){:root[data-estilo="papel"]{
+  --bg:#1d1915; --panel:#26211c; --ink:#efe6d8; --muted:#aa9d8c; --line:#3a332b;
+  --accent:#e2795f; --accent-soft:#4a2a20; --exam:#8bb4c2; --exam-soft:#22363d;
+  --over:#f08a70; --over-soft:#47241b; --track:#322b24; --low:#d9b25a; --low-soft:#3e3216;
+  --s1:#e2795f; --s2:#8bb4c2; --s3:#b5c26a; --s4:#c79bc0; --s5:#e0b25f; --s6:#93b48c}}
+[data-estilo="papel"] h1,[data-estilo="papel"] h2,[data-estilo="papel"] h3{font-weight:600;letter-spacing:-.01em}
+[data-estilo="papel"] .card,[data-estilo="papel"] .focus{box-shadow:none;border-width:1px}
+[data-estilo="papel"] .big{font-family:var(--f-display);font-weight:600}
+[data-estilo="papel"] .tab{font-family:var(--f-display);font-weight:600}

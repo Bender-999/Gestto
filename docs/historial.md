@@ -1,5 +1,9 @@
 # Historial
 
+## Versión 3.0, parte 6 (9 de diciembre de 2026)
+
+- Tres direcciones de estilo para elegir (`css/estilos.css`): Nítido, Directo y Papel. Se prueban por dispositivo en Configuración › General › Estilo (`uiPref.estilo`, `<html data-estilo>`).
+
 ## Versión 3.0, parte 5 (9 de diciembre de 2026)
 
 Peso de las tareas (`remodelacion.md`, punto 6, y `peso-v2.md`).

@@ -126,7 +126,7 @@ Prompts de los tres textos de la IA (calendario, ficha de asignatura y tareas): 
 
 ## 7. Estilo
 
-Se hará al terminar lo demás. Propuesta de proceso: cuando lo demás esté construido o encarrilado, preparar tres direcciones visuales distintas de las mismas pantallas (día, sesión y Mis datos) para elegir. Referencias que ya gustaron: Tiempo de uso del iPhone (gráficas) y la Actividad en directo de Symmetry (sesión).
+En prueba: tres direcciones en `css/estilos.css` (Nítido, Directo y Papel), elegibles por dispositivo en Configuración › General › Estilo. Cuando elijas una, pasa a ser el estilo de la app. Propuesta de proceso original: cuando lo demás esté construido o encarrilado, preparar tres direcciones visuales distintas de las mismas pantallas (día, sesión y Mis datos) para elegir. Referencias que ya gustaron: Tiempo de uso del iPhone (gráficas) y la Actividad en directo de Symmetry (sesión).
 
 ## Orden de construcción propuesto
 
@@ -135,4 +135,4 @@ Se hará al terminar lo demás. Propuesta de proceso: cuando lo demás esté con
 3. Modelo nuevo: cuatrimestres, asignaturas con pruebas, proyectos, migración de datos (punto 5). Sube `app.v`. **Hecho** (`app.v` 5).
 4. Clases y asistencia (punto 5) y créditos (punto 6). **Hecho.**
 5. Peso de las tareas (punto 6). **Hecho.**
-6. Estilo nuevo (punto 7).
+6. Estilo nuevo (punto 7). **En prueba:** falta elegir una de las tres direcciones.
