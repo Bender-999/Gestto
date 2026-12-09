@@ -193,7 +193,7 @@ Reglas:
 - Una tarea lleva minutos (se hace una vez) o minutos_por_dia (sin tiempo total: sale cada día con ese rato hasta que se marque acabada), nunca los dos. desde es opcional.
 - frecuencia: cuántos exámenes de otros años traen algo de ese grupo, si lo puedes contar con los materiales (p. ej. "8/10 exámenes").
 - prioridad (alta, media o baja) solo si hay un motivo claro; si no, omítela.
-- simulacro true: todas las tareas del grupo se hacen juntas el mismo día con un solo temporizador. Solo para exámenes completos.
+- simulacro true: todas las tareas del grupo se hacen juntas el mismo día con un solo temporizador, en los días justo antes de la prueba. Solo para exámenes completos: marca así dos o tres de los más recientes y deja el resto en false (se harán por problemas, como ejercicios).
 - depende_de: lista de id de tareas de esta asignatura que hay que hacer antes. Nunca en círculo. Omítelo si no hay.
 - Los id van en minúsculas, números y guiones, no se repiten y no cambian entre versiones: si actualizas, conserva los id de lo que siga.
 - Ordena grupos y tareas en el orden lógico de trabajo.

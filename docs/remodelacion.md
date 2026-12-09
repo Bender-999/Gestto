@@ -121,7 +121,7 @@ Decidido:
 - El peso de la prueba sale del camino elegido: en Estructuras por progresiva, el Tema 1 pesa 6 × 67 % (PEI1); si vas al final, pesa la parte del final que lo evalúa.
 - El modo «Porcentajes» desaparece: lo sustituye el peso automático.
 
-Propuesta de fórmula con un ejemplo de tus asignaturas: `peso-v2.md`. Por validar: si el plan adelanta todo lo posible o reparte hasta cada prueba, la fuerza de la cercanía, si las horas de los proyectos se reservan primero, y probarla con las fechas y horas pendientes reales.
+Fórmula y reparto con un ejemplo de tus asignaturas: `peso-v2.md`. Decidido: adelantar y luego simulacros y repaso de la prueba más cercana, temario acabado 3 días antes de cada prueba, cercanía fuerte y horas de los proyectos reservadas primero. Falta probarla con las fechas y horas pendientes reales.
 
 Prompts de los tres textos de la IA (calendario, ficha de asignatura y tareas): `prompts-v2.md`.
 
