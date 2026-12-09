@@ -2,7 +2,7 @@
 
 Plan acordado con el usuario el 9 de diciembre de 2026. Primero se concretan todos los puntos; después se construye por partes, cada una en su rama y con su solicitud de cambios. Cuando una parte se construya, sus decisiones pasan a `decisiones.md`.
 
-Estado: puntos 1 a 6 concretados (quedan detalles abajo); punto 7 (estilo) se hará al final.
+Estado: puntos 1 a 6 concretados (quedan detalles abajo); punto 7 (estilo) se hará al final. Construido: parte 1 (puntos 1 y 2).
 
 ## 1. Revisión: incoherencias encontradas
 
@@ -131,7 +131,7 @@ Se hará al terminar lo demás. Propuesta de proceso: cuando lo demás esté con
 
 ## Orden de construcción propuesto
 
-1. Tiempo único de las tareas, sin revisión, corrección por tipo (puntos 1 y 2) y arreglos de la revisión.
+1. Tiempo único de las tareas, sin revisión, corrección por tipo (puntos 1 y 2) y arreglos de la revisión. **Hecho.** Quedan para la parte 3, porque el modelo nuevo los sustituye: editar varias fechas límite, la «fecha cercana» (`standby`) y los dos `minDia`.
 2. Tareas flexibles en la sesión (punto 3) y sesión en horizontal (punto 4).
 3. Modelo nuevo: cuatrimestres, asignaturas con pruebas, proyectos, migración de datos (punto 5). Sube `app.v`.
 4. Clases y asistencia (punto 5) y créditos (punto 6).

@@ -1,5 +1,17 @@
 # Historial
 
+## Versión 3.0, parte 1 (9 de diciembre de 2026)
+
+Primera parte de la remodelación (`remodelacion.md`, puntos 1 y 2).
+
+- Un solo tiempo por tarea en toda la app, calculado en `times()` de `logic.js`: asignatura, plan, ventana del día, sesión, avisos y «Hasta dónde llegas» dicen lo mismo. Si la tarea está empezada, sale lo que queda.
+- Corrección automática del tiempo por tipo de tarea (`rhythm()`), siempre activa. Se quitan «Corregir con mi ritmo» y el % para revisar.
+- Se quita la fase de revisión de la sesión. Los tramos de revisión guardados cuentan como estudio de su tarea. `app.v` pasa a 4: una sesión abierta en revisión sigue como estudio.
+- Gráfico de días, ventana del día y tarjetas del plan: estudiado y lo que queda.
+- «Tareas hechas» cuenta cada tarea una vez (`taskList()`).
+- Arreglos de la revisión: tiempos siempre como «4 h 45»; se ven las notas de la asignatura; la sesión ya no rehace la lista de tareas en cada tic; fuera `pace`, `orphan` y `spent`.
+- Mis datos: estimado frente a real sin columna de revisión.
+
 ## Versión 2.9.1 (26 de noviembre de 2026)
 
 - Corregido: en la versión simplificada, la pantalla del día sumaba lo estimado de las tareas (también las hechas) en lugar del estudio real. Hoy y los días pasados enseñan ahora el estudio real, como el resumen.

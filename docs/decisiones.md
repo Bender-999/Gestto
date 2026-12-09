@@ -4,7 +4,7 @@ Estas respuestas las dio el usuario. No se cambian sin preguntarle.
 
 | Tema | Decisión |
 |---|---|
-| Revisión | Cronómetro hacia arriba sin tiempo objetivo. Cuenta como estudio, pero el plan no le reserva tiempo, salvo el % opcional por asignatura |
+| Revisión | Desde la versión 3 no hay fase de revisión: revisar forma parte de hacer la tarea. Lo que se guardó como revisión cuenta como estudio de la tarea |
 | Tiempo agotado | La cuenta atrás sigue en negativo, sin sonido |
 | Exámenes | Problema a problema, salvo los marcados como simulacro, que van enteros con un solo temporizador |
 | Entrada de la IA | Copiar y pegar un JSON con formato fijo (`hoja-carga/1`) |
@@ -34,7 +34,7 @@ Estas respuestas las dio el usuario. No se cambian sin preguntarle.
 | Mover tareas | «Mover» fija la tarea en otro día de estudio: el plan la respeta y reparte lo demás alrededor; si no cabe entera, lo que sobra va al siguiente hueco. «Soltar» la devuelve al reparto automático. Dentro de un día se reordena arrastrando, y se puede intercalar asignaturas |
 | Selección múltiple | En la ventana del día, la lista lleva cabeceras por asignatura y por grupo con su casilla. Se entra en selección con «Seleccionar» o manteniendo pulsada una tarea. Con varias seleccionadas: marcarlas hechas (eligiendo el día), moverlas a otro día, soltar su fijación o arrastrarlas juntas como un bloque |
 | Versión simplificada | Para el móvil, con un interruptor manual por dispositivo («Usar la versión simplificada en este dispositivo» / «Versión completa»). Muestra un solo día por página (‹ ›, deslizar, «Volver a hoy»), en general y sin separar por asignaturas en la navegación, con un botón grande «Empezar sesión». Desde el día se marcan, mueven y reordenan tareas como en la ventana del día del PC |
-| Sesión simplificada | Tarea actual, temporizador grande y botones grandes: Tarea hecha (o Hecha: a revisar), Descanso y Parar. Tarea fuera del plan, Quitar 5 min y Cambiar de tarea van en «Más» |
+| Sesión simplificada | Tarea actual, temporizador grande y botones grandes: Tarea hecha, Descanso y Parar. Tarea fuera del plan, Quitar 5 min y Cambiar de tarea van en «Más» |
 | Resumen del día | Al acabar el día: estudio real frente a previsto, descansos y pausas, bloque más largo, reparto por asignatura y tareas hechas con lo que tardaste frente a lo estimado. También se abre desde cualquier día pasado |
 | Gráfico de días | 3, 7, 10 o 14 días (se recuerda en cada dispositivo), botones ‹ Hoy › con animación y sin barra de desplazamiento. Meses separados con su nombre, hoy remarcado, fines de semana sombreados, hueco libre rayado, nombre de la asignatura en cada tramo y una sola cifra por día. Tocar un día abre su ventana |
 | Barra de la sesión | Fija abajo en todas las pantallas menos la de sesión, mientras hay una sesión abierta. Lleva el estado, la tarea, el tiempo y dos botones: Descanso o Reanudar, y Hecha (A revisar, Revisada). Tocarla abre la sesión. Sustituye a «Volver a la sesión» |
@@ -56,3 +56,16 @@ Estas respuestas las dio el usuario. No se cambian sin preguntarle.
 | Nombre | La app se llama **La Hoja**. El repositorio es Gestto |
 | Tus días | Sin lista de días: solo el calendario. Un clic añade o quita el día, dejar el cursor encima (o mantener pulsado en el móvil) muestra su ficha (horas, franjas, plan por asignatura y fechas límite) y doble clic abre una ventana para editar sus franjas |
 | Día con franjas | El nombre del día se rellena en oscuro. Si se quitan todas las franjas, el día pasa a «Libre» |
+
+## Remodelación, parte 1 (9 de diciembre de 2026)
+
+| Tema | Decisión |
+|---|---|
+| Tiempo de una tarea | Un solo tiempo en toda la app: el corregido con tu ritmo. Si la tarea está empezada, en todas partes sale lo que queda (corregido menos lo estudiado, contando todos los días). En la asignatura se ve además el estimado, que es lo que se edita |
+| Pasarse del tiempo | Si ya estudiaste más que el tiempo corregido y la tarea no está hecha, le quedan 15 min |
+| Corrección del tiempo | Automática y siempre activa, por tipo de tarea (ejercicios, examen, bloque y las añadidas a mano). Pesa más lo reciente, descarta lo raro y con pocos datos se queda cerca del estimado. Se quitó «Corregir con mi ritmo» y el % para revisar |
+| Dónde se ve el ritmo | Solo en los tiempos de las tareas: no hay cifras de ritmo en pantalla |
+| Lo estudiado en el gráfico | Cada barra lleva abajo el estudio real del día (color lleno) y encima lo que queda (color claro). La ventana del día y las tarjetas del plan dicen «2 h 27 estudiadas · queda 1 h 30 de 5 h» |
+| Contar tareas | Cuenta cada tarea de una vez (también cada parte de un simulacro) y cada tarea de cada día una sola vez, al acabarla. No cuentan los bloques de la semana, las diarias ni las de fuera del plan |
+| Formato de tiempos | Siempre «4 h 45». El formato de reloj («1:47:25») queda solo para los cronómetros en marcha |
+

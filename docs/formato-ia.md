@@ -9,7 +9,7 @@ La hoja lee un JSON con `"formato": "hoja-carga/1"`. El prompt completo está en
     "id": "estructuras", "nombre": "Estructuras", "tipo": "asignatura",
     "prioridad": "alta",
     "fechas_limite": [{"id": "final", "nombre": "Final", "fecha": "2027-01-20", "empezar_antes": 30}],
-    "revision": true, "revision_reservada_pct": 10, "minimo_horas_dia": 1,
+    "minimo_horas_dia": 1,
     "grupos": [
       {
         "id": "tema-1", "nombre": "Tema 1", "tipo": "ejercicios",
@@ -17,7 +17,7 @@ La hoja lee un JSON con `"formato": "hoja-carga/1"`. El prompt completo está en
         "tareas": [
           {"id": "t1-ej1", "nombre": "Ej 1", "detalle": "Una línea", "minutos": 30,
            "prioridad": "media", "fecha_limite": "2027-01-10",
-           "depende_de": ["t1-teoria"], "revision": true},
+           "depende_de": ["t1-teoria"]},
           {"id": "t1-lectura", "nombre": "Leer el capítulo 3",
            "minutos_por_dia": 30, "desde": "2026-12-01"}
         ]
@@ -42,8 +42,6 @@ La hoja lee un JSON con `"formato": "hoja-carga/1"`. El prompt completo está en
 | `fecha_limite` | No | Una sola fecha, `AAAA-MM-DD`: el día del examen o la entrega. El trabajo acaba el día anterior |
 | `empezar_antes` | No | Con `fecha_limite`: días antes en que empieza a planificarse. 0 = desde ya |
 | `fechas_limite` | No | Varias fechas: `[{id, nombre, fecha, empezar_antes}]`. No se usa junto a `fecha_limite` |
-| `revision` | No (`true`) | Si las tareas tienen fase de revisión por defecto |
-| `revision_reservada_pct` | No (0) | Porcentaje del tiempo que se reserva para revisar |
 | `minimo_horas_dia` | No (0) | Horas mínimas cada día de estudio |
 | `notas` | No | Texto libre |
 | `grupos` | No | Lista de grupos. Sin grupos, la asignatura queda en espera |
@@ -70,14 +68,13 @@ La hoja lee un JSON con `"formato": "hoja-carga/1"`. El prompt completo está en
 | `id` | No (sale del nombre) | Identificador. No cambia entre versiones: así se conserva el progreso |
 | `nombre` | Sí | Nombre visible |
 | `detalle` | No | Qué hay que hacer, en una línea |
-| `minutos` | Una de las dos | Tiempo de hacerla una vez, sin revisar, en múltiplos de 5 |
+| `minutos` | Una de las dos | Tiempo de hacerla una vez, revisando el resultado, en múltiplos de 5. La hoja lo corrige con tu ritmo |
 | `minutos_por_dia` | Una de las dos | **Tarea abierta** (nueva en la 2.5): sin tiempo total, sale cada día de estudio con ese rato hasta que la marques acabada o llegue su fecha límite. En la sesión: «Por hoy» o «Acabada» |
 | `desde` | No | Solo con `minutos_por_dia`: primer día, `AAAA-MM-DD` |
 | `prioridad` | No | Si difiere de la del grupo |
 | `fecha_limite` | No | Fecha límite propia |
 | `limite_id` | No | Id de una de `fechas_limite` |
 | `depende_de` | No | Ids de tareas de la misma asignatura que van antes. Nunca en círculo. No vale para tareas abiertas |
-| `revision` | No | `false` si no necesita revisión. Las tareas abiertas no tienen |
 
 ## Reglas
 
@@ -92,3 +89,5 @@ No vienen del texto de la IA, pero se guardan igual en el grupo «Añadidas a ma
 ## Referencia de estimación (Estructuras, noviembre de 2026)
 
 Los 25 ejercicios del Tema 1 sumaron 16 h 15, unos 39 min de media. Cada examen por problemas se estimó en 3 h con corrección. Sirven como referencia para estimar asignaturas parecidas.
+
+Desde la versión 3, `revision` y `revision_reservada_pct` se ignoran si aparecen en un texto antiguo.

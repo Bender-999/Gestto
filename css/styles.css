@@ -490,21 +490,27 @@ input[type=radio]:checked::after{content:"";width:10px;height:10px;border-radius
 .dch-col.off .dch-bar{opacity:.5}
 .dch-col.past{opacity:.75}
 .dch-top .s{display:none}
-.dch-top{font:600 12px/1.2 var(--f-data);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:15px}
-.dch-bar{align-self:end;display:flex;flex-direction:column;border-radius:10px;overflow:hidden;background:var(--track)}
+.dch-top{font:600 12px/1.2 var(--f-data);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:15px;align-self:end}
+.dch-bar{align-self:end;display:flex;flex-direction:column;justify-content:flex-end;border-radius:10px;overflow:hidden;background:var(--track)}
 .dch-bar .sg{display:flex;align-items:center;justify-content:center;flex:none;box-shadow:inset 0 -2px 0 var(--panel);font-style:normal;min-height:0}
 .dch-bar .sg:last-child{box-shadow:none}
 .dch-bar .sg em{font:600 11px/1 var(--f-body);font-style:normal;color:var(--bg);padding:0 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
 .dch-bar .sg.free{background:repeating-linear-gradient(135deg,var(--track) 0 5px,color-mix(in srgb,var(--panel) 70%,var(--track)) 5px 10px);box-shadow:inset 0 0 0 1px var(--line)}
 .dch-bar .sg.free em{color:var(--muted);font-weight:500}
-.dch-bar .sg.done{opacity:.4;background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.35) 0 3px,transparent 3px 7px)!important}
+.dch-bar .sg.st{background:var(--c)}
+.dch-bar .sg.q{background:color-mix(in srgb,var(--c) 38%,var(--panel));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 55%,transparent),inset 0 -2px 0 var(--panel)}
+.dch-bar .sg.q em{color:var(--ink)}
+.dch-top small{display:block;font-weight:500;color:var(--muted);font-size:.92em}
+.fill i.st{background:var(--c)}
+.fill i.q{background:color-mix(in srgb,var(--c) 38%,var(--track))}
 .dch-d{display:grid;gap:1px;font:500 13px/1.15 var(--f-data);color:var(--ink)}
 .dch-d b{font:600 11px/1 var(--f-data);color:var(--muted)}
 .dch-col.we .dch-d b{color:var(--accent)}
 .dch-col.today .dch-d b{color:var(--accent)}
 .dch-win.n14 .dch-top,.dch-win.n10 .dch-top{font-size:11px}
 .sw.free{background:repeating-linear-gradient(135deg,var(--track) 0 3px,var(--panel) 3px 6px);box-shadow:inset 0 0 0 1px var(--line)}
-.sw.donesw{background:var(--accent);opacity:.4}
+.sw.stsw{background:var(--ink)}
+.sw.qsw{background:color-mix(in srgb,var(--ink) 30%,var(--panel));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 40%,transparent)}
 .legend .hint{margin-left:auto;font-style:italic}
 
 /* ===================== Ventana de un día ===================== */

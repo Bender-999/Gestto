@@ -17,8 +17,6 @@ export const PROMPT=`Actúa como planificador de estudio. Con los materiales que
       { "id": "final",    "nombre": "Final",     "fecha": "AAAA-MM-DD", "empezar_antes": 30 }
     ],
 
-    "revision": true,
-    "revision_reservada_pct": 0,
     "minimo_horas_dia": 0,
     "grupos": [
       {
@@ -38,8 +36,7 @@ export const PROMPT=`Actúa como planificador de estudio. Con los materiales que
             "prioridad": "opcional, si difiere del grupo",
             "fecha_limite": "opcional",
             "limite_id": "parcial1",
-            "depende_de": ["id de otra tarea"],
-            "revision": true
+            "depende_de": ["id de otra tarea"]
           },
           {
             "id": "t1-lectura",
@@ -76,12 +73,11 @@ Reglas:
 - empezar_antes indica cuántos días antes de la fecha límite empieza a planificarse esa materia o grupo. 0 = desde ya.
 - limite_id apunta al id de una de las fechas_limite. Si lo omites, se usa la primera fecha límite de la asignatura.
 - Cada tarea lleva minutos (se hace una vez) o minutos_por_dia (tarea abierta), nunca los dos.
-- minutos_por_dia es para tareas sin tiempo total claro: salen cada día de estudio con ese rato hasta que se marquen acabadas o llegue su fecha límite. desde, opcional, es el primer día. No llevan depende_de ni revision.
-- minutos es el tiempo de hacer la tarea una vez, a mano y con la teoría ya vista. No incluye revisar. Sé realista y usa múltiplos de 5.
+- minutos_por_dia es para tareas sin tiempo total claro: salen cada día de estudio con ese rato hasta que se marquen acabadas o llegue su fecha límite. desde, opcional, es el primer día. No llevan depende_de.
+- minutos es el tiempo de hacer la tarea una vez, a mano, con la teoría ya vista y revisando el resultado. Sé realista y usa múltiplos de 5. La hoja lo corrige sola con lo que tardas de verdad.
 - Cada id usa minúsculas, números y guiones. No se repite y no cambia entre versiones: si actualizas una asignatura, conserva los id de las tareas que sigan.
 - depende_de solo apunta a tareas de esta misma asignatura y nunca forma un círculo. Quita el campo si no hay dependencias.
 - simulacro true hace que todas las tareas del grupo se hagan juntas el mismo día con un solo temporizador. Úsalo solo para exámenes completos.
-- revision false indica que esa tarea no necesita fase de revisión.
 - Usa el grupo recurrente solo para trabajo sin lista cerrada, y no le pongas tareas.
 - El grupo diaria genera una tarea mínima cada día hasta que se marque como acabada o llegue su fecha límite. Es ideal para repasos diarios, práctica constante o proyectos con trabajo diario obligatorio.
 - Ordena grupos y tareas en el orden lógico de trabajo.

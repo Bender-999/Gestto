@@ -8,7 +8,7 @@ import {PROMPT} from './prompt.js';
 import {openStore} from './storage.js';
 import {esc, stepper, seg, chips, blocks, toggle, datePick, menu, slotsTrack, axis, bindSlots, parseHM, hm, slotWithHours, longDate} from './controls.js';
 
-const {LV, fmt, dec, nh, hh, toTime, toMin, allocate, objectives, subState, buildItems, dayBlocks, makeDay, slotsHours, studyHours} = L;
+const {LV, fmt, dec, toTime, toMin, allocate, objectives, subState, buildItems, dayBlocks, makeDay, slotsHours, studyHours} = L;
 
 const $ = id => document.getElementById(id);
 const pad = n => String(n).padStart(2, '0');
@@ -20,7 +20,9 @@ const sw = sid => `<span class="sw" style="background:${colorOf(sid)}"></span>`;
 const DAYS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 const PRIO = [{v: 1, label: 'Alta', dot: 'var(--accent)'}, {v: 2, label: 'Media', dot: 'var(--exam)'}, {v: 3, label: 'Baja', dot: 'var(--low)'}];
 const PRIO4 = [{v: 1, label: 'A', title: 'Alta', dot: 'var(--accent)'}, {v: 2, label: 'M', title: 'Media', dot: 'var(--exam)'}, {v: 3, label: 'B', title: 'Baja', dot: 'var(--low)'}, {v: 0, label: 'F', title: 'Fuera del plan', dot: 'var(--muted)'}];
-const hTxt = x => nh(x) + ' h';
+/* Horas en el mismo formato que el resto de tiempos: «4 h 45». */
+const hTxt = x => x ? fmt(x * 60) : '0 h';
+const hhT = x => hTxt(x);
 
 let S = L.newState(), view = 'config', scope = 'general', expanded = new Set(), undo = null, month = TODAY.slice(0, 7);
 let draft = {text: '', res: null, diffs: null}, confirmDel = false, props = null, parar = false, showExtra = false, planAdd = false, formErr = '';
@@ -44,6 +46,7 @@ function fsExit() {
 }
 document.addEventListener('fullscreenchange', () => {if (fsOn && !document.fullscreenElement) fsExit()});
 let alertList = [], alertShown = new Set(), toastT = null, undoSnap = null;
+let runItC = null;
 const hOpen = new Set(); /* Días con la sección «Hechas» abierta. */
 const LOADED = Date.now();
 let chartN = [3, 7, 10, 14].includes(uiPref.n) ? uiPref.n : (innerWidth < 640 ? 7 : 14), chartStart = TODAY, chartAnim = '';
@@ -57,6 +60,7 @@ let store = {kind: 'local'};
 /* ---------- Pintado ---------- */
 function render() {
   const a = document.activeElement && document.activeElement.id, al = allocate(S, TODAY);
+  runItC = null;
   document.body.classList.toggle('simple', !!uiPref.simple);
   $('modeSwitch').innerHTML = (uiPref.simple ? '<button type="button" class="btn ghost sm" data-simple="off">Versión completa</button>' : '<button type="button" class="btn ghost sm" data-simple="on">Usar la versión simplificada en este dispositivo</button>') + notifBlock();
   if (uiPref.simple) {
@@ -153,13 +157,13 @@ function renderRunbar() {
   document.body.classList.toggle('has-runbar', show);
   planAlerts();
   if (!show) {el.innerHTML = ''; el.hidden = true; return}
-  const it = r.key ? L.findItem(S, r.key, r.day) : null, ph = r.phase, base = ph === 'break' ? r.back : ph;
-  const lbl = it && it.open ? 'Por hoy' : base === 'review' ? 'Revisada' : it && it.rev ? 'A revisar' : 'Hecha';
+  const it = runItem(), ph = r.phase;
+  const lbl = it && it.open ? 'Por hoy' : 'Hecha';
   const B = (act, t, cls = '') => `<button type="button" class="btn ${cls}" data-act="${act}">${t}</button>`;
   let b = '';
   if (ph === 'pause') b = B('unpause', 'Reanudar');
   else if (ph === 'break') b = B('resume', 'Reanudar') + B('next', lbl, 'alt');
-  else if (ph === 'do' || ph === 'review') b = B('break', 'Descanso', 'alt') + B('next', lbl);
+  else if (ph === 'do') b = B('break', 'Descanso', 'alt') + B('next', lbl);
   el.hidden = false;
   el.innerHTML = `<div class="rb${enter ? ' rb-in' : ''}" data-phase="${ph}"><button type="button" class="rb-info" data-runbar="1" aria-label="Abrir la sesión">
     <span class="rb-st"><i></i>${STATE[ph]}</span><span class="rb-name">${it ? sw(it.sid) + '<span>' + esc(it.name) + '</span>' : '<span>Sin tareas</span>'}</span><b class="rb-t" id="rbT"></b></button>
@@ -210,32 +214,55 @@ function groupRows(rows) {
   }
   return out;
 }
+/* Lo de un día: estudiado (temporizador; si no hay, las tareas marcadas hechas ese día), lo que
+   queda por hacer y las horas del día. st y tot se pueden limitar a una asignatura (only). */
+function dayNums(al, d, only) {
+  const x = al.days.find(y => y.d === d), cap = x ? x.h * 60 : 0, ok = id => !only || id === only;
+  let stBy = {};
+  if (al.study[d] > 0) stBy = {...(al.studyBy[d] || {})};
+  else (al.plan[d] || []).filter(r => r.done).forEach(r => {stBy[r.it.sid] = (stBy[r.it.sid] || 0) + r.m});
+  const rows = (al.plan[d] || []).filter(r => !r.done);
+  const st = Object.keys(stBy).filter(ok).reduce((a, k) => a + stBy[k], 0), tot = rows.filter(r => ok(r.it.sid)).reduce((a, r) => a + r.m, 0);
+  return {x, cap, stBy, st: Math.round(st), rows, tot};
+}
+/* «2 h 27 estudiadas · queda 1 h 30 de 5 h». */
+function dayLine(n, past) {
+  const of = n.cap ? ' de ' + fmt(n.cap) : '';
+  if (n.st && n.tot) return `${fmt(n.st)} estudiadas · queda ${fmt(n.tot)}${of}`;
+  if (n.st || past) return `${fmt(n.st)} estudiadas${of}`;
+  return `${fmt(n.tot)} previstas${of}`;
+}
 function renderChart(al, ob) {
   const n = chartN, dates = [...Array(n)].map((_, i) => L.addDays(chartStart, i)), byDay = {};
   al.days.forEach(x => {byDay[x.d] = x});
   const H = 170, seen = new Set();
   const info = dates.map(d => {
-    const x = byDay[d], rows = (al.plan[d] || []).filter(r => !r.done), tot = rows.reduce((a, r) => a + r.m, 0), cap = x ? x.h * 60 : 0;
-    const free = x && !x.closed ? Math.max(0, al.rem[d] || 0) : 0;
-    return {d, x, rows, tot, cap, free};
+    const x = byDay[d], n = dayNums(al, d), free = x && !x.closed ? Math.max(0, al.rem[d] || 0) : 0;
+    return {d, x, rows: n.rows, tot: n.tot, cap: n.cap, free, st: n.st, stBy: n.stBy};
   });
-  const maxM = Math.max(60, ...info.map(o => Math.max(o.cap, o.tot)));
+  const maxM = Math.max(60, ...info.map(o => Math.max(o.cap, o.tot + o.st)));
   const col = o => {
     const dt = new Date(o.d + 'T00:00:00Z'), wd = dt.getUTCDay(), we = wd === 0 || wd === 6, today = o.d === TODAY;
     const mine = id => scope === 'general' || id === scope;
-    const segs = groupRows(o.rows).map(g => {
-      seen.add(g.sid);
-      const h = g.m / maxM * H, nm = S.subs[g.sid] ? S.subs[g.sid].nombre : g.sid;
-      return `<i class="sg ${g.done ? 'done' : ''}" style="height:${h.toFixed(1)}px;background:${mine(g.sid) ? colorOf(g.sid) : 'var(--line)'}" title="${esc(nm)}: ${fmt(g.m)}${g.done ? ' (hecho)' : ''}">${h >= 20 && mine(g.sid) ? `<em>${esc(nm)}</em>` : ''}</i>`;
-    }).join('');
+    /* De arriba abajo: libre, lo que queda (color claro) y lo estudiado (color lleno). */
+    const nm = id => S.subs[id] ? S.subs[id].nombre : id;
+    const seg1 = (sid, m, cls, what) => {
+      seen.add(sid);
+      const h = m / maxM * H;
+      return h < .5 ? '' : `<i class="sg ${cls}" style="height:${h.toFixed(1)}px;--c:${mine(sid) ? colorOf(sid) : 'var(--line)'}" title="${esc(nm(sid))}: ${fmt(m)} ${what}">${h >= 20 && mine(sid) ? `<em>${esc(nm(sid))}</em>` : ''}</i>`;
+    };
+    const segs = groupRows(o.rows).map(g => seg1(g.sid, g.m, 'q', 'por hacer')).join('') +
+      Object.keys(o.stBy).sort((a, b) => S.app.order.indexOf(a) - S.app.order.indexOf(b)).map(id => seg1(id, o.stBy[id], 'st', 'estudiadas')).join('');
     const freeH = o.free / maxM * H;
     const own = scope === 'general' ? o.tot : o.rows.filter(r => r.it.sid === scope).reduce((a, r) => a + r.m, 0);
+    const ownSt = scope === 'general' ? o.st : Math.round(o.stBy[scope] || 0);
     const hm2 = m => Math.floor(m / 60) + ':' + String(Math.round(m % 60)).padStart(2, '0');
-    const top = own ? `<span class="f">${fmt(own)}</span><span class="s">${hm2(own)}</span>` : o.tot ? '—' : o.x ? (o.x.closed ? '' : 'libre') : '';
-    const lbl = `${dayLabel(o.d, {weekday: 'long', month: 'long'})}: ${o.x ? fmt(o.tot) + ' de ' + fmt(o.cap) : 'sin estudio'}`;
+    const top = ownSt && own ? `<span class="f">${fmt(ownSt)}<small>+ ${fmt(own)}</small></span><span class="s">${hm2(ownSt + own)}</span>`
+      : ownSt || own ? `<span class="f">${fmt(ownSt || own)}</span><span class="s">${hm2(ownSt || own)}</span>` : o.tot || o.st ? '—' : o.x ? (o.x.closed ? '' : 'libre') : '';
+    const lbl = `${dayLabel(o.d, {weekday: 'long', month: 'long'})}: ${o.x || o.st ? dayLine(dayNums(al, o.d), o.d < TODAY) : 'sin estudio'}`;
     return `<button type="button" class="dch-col ${today ? 'today' : ''} ${we ? 'we' : ''} ${o.x ? '' : 'off'} ${o.x && o.x.closed ? 'past' : ''}" data-dayview="${o.d}" aria-label="${esc(lbl)}" title="${esc(lbl)}">
       <span class="dch-top">${top}</span>
-      <span class="dch-bar" style="height:${Math.max(o.x ? 8 : 4, (Math.max(o.cap, o.tot) / maxM * H)).toFixed(1)}px">${freeH >= 1 ? `<i class="sg free" style="height:${freeH.toFixed(1)}px">${freeH >= 18 && n <= 10 ? '<em>libre</em>' : ''}</i>` : ''}${segs}</span>
+      <span class="dch-bar" style="height:${Math.max(o.x ? 8 : 4, (Math.max(o.cap, o.tot + o.st) / maxM * H)).toFixed(1)}px">${freeH >= 1 ? `<i class="sg free" style="height:${freeH.toFixed(1)}px">${freeH >= 18 && n <= 10 ? '<em>libre</em>' : ''}</i>` : ''}${segs}</span>
       <span class="dch-d"><b>${today ? 'Hoy' : WD[wd]}</b>${dt.getUTCDate()}</span></button>`;
   };
   const groups = [];
@@ -244,7 +271,7 @@ function renderChart(al, ob) {
   const last = dates[dates.length - 1], rng = `${dayLabel(dates[0], {weekday: undefined})} – ${dayLabel(last, {weekday: undefined})}`;
   const legend = [...seen].filter(id => scope === 'general' || id === scope).sort((a, b) => S.app.order.indexOf(a) - S.app.order.indexOf(b)).map(id => `<span>${sw(id)}${esc(S.subs[id] ? S.subs[id].nombre : id)}</span>`).join('') +
     (scope === 'general' ? '' : '<span><span class="sw" style="background:var(--line)"></span>Otras</span>') +
-    '<span><span class="sw free"></span>Libre</span><span><span class="sw donesw"></span>Hecho</span>';
+    '<span><span class="sw free"></span>Libre</span><span><span class="sw qsw"></span>Por hacer</span><span><span class="sw stsw"></span>Estudiado</span>';
   const miss = ob.list.filter(o => o.miss > 0 && (scope === 'general' || o.sid === scope)).map(o => `${esc(o.s.nombre)} ${fmt(o.miss)}`).join(' · ');
   $('chart').innerHTML = `<div class="dch-nav"><div class="dch-btns"><button type="button" class="icon round" data-chnav="-1" aria-label="Días anteriores">‹</button><button type="button" class="btn ghost sm" data-chnav="0" ${chartStart === TODAY ? 'disabled' : ''}>Hoy</button><button type="button" class="icon round" data-chnav="1" aria-label="Días siguientes">›</button><span class="dch-rng">${rng}</span></div>
     ${seg({key: 'chartN', value: n, size: 'sm', label: 'Días que se ven', options: [3, 7, 10, 14].map(v => ({v, label: v + ' días'}))})}</div>
@@ -334,7 +361,7 @@ function dayViewModal(al, page) {
   const prev = L.addDays(d, -1), next = L.addDays(d, 1);
   return `<div class="modal-bg" data-modalbg="dv"><div class="modal dv ${selMode ? 'selecting' : ''}" role="dialog" aria-modal="true" aria-label="${esc(dayLabel(d, {weekday: 'long', month: 'long'}))}">
     <div class="modal-h"><button type="button" class="icon round" data-dvgo="${prev}" aria-label="Día anterior">‹</button><h3>${dayLabel(d, {weekday: 'long', month: 'long'})}${d === TODAY ? ' · hoy' : ''}</h3><button type="button" class="icon round" data-dvgo="${next}" aria-label="Día siguiente">›</button><button type="button" class="icon round" data-dvclose="1" aria-label="Cerrar">×</button></div>
-    <div class="dv-sub"><p class="sub">${x ? `${fmt(tot)} planificadas de ${fmt(x.h * 60)}${slots ? ' · ' + slots : ''}${closed ? ' · terminado' : ''}` : 'No es uno de tus días de estudio.'}</p>${open.length && !selMode ? '<button type="button" class="btn ghost sm" data-dvbulk="enter">Seleccionar</button>' : ''}</div>
+    <div class="dv-sub"><p class="sub">${x ? `${dayLine(dayNums(al, d), past)}${slots ? ' · ' + slots : ''}${closed ? ' · terminado' : ''}` : 'No es uno de tus días de estudio.'}</p>${open.length && !selMode ? '<button type="button" class="btn ghost sm" data-dvbulk="enter">Seleccionar</button>' : ''}</div>
     ${rows.length ? `<ul class="dv-list" data-dvday="${d}">${list}</ul>${hechas}${addF}${selMode ? '' : '<p class="sub dv-help">Toca el círculo para marcarla hecha. Arrastra los puntos para cambiar el orden. «Mover» la fija en otro día. Mantén pulsada una tarea o usa «Seleccionar» para elegir varias.</p>'}` : `<div class="empty">${x ? 'No hay tareas este día.' : past ? 'Día pasado sin estudio.' : 'Añádelo para que el plan le reparta tareas.'}</div>${x ? addF : ''}`}
     ${bar || `<div class="modal-f">${free ? `<span class="sub">Libre: ${fmt(free)}</span>` : '<span></span>'}<div class="row-btns">${x && !past ? `<button type="button" class="btn ghost sm" data-dvslots="${d}">Editar franjas</button>` : ''}${!x && !past ? `<button type="button" class="btn sm" data-dvadd="${d}">Añadir este día</button>` : ''}<button type="button" class="btn sm" data-dvclose="1">Listo</button></div></div>`}
   </div></div>`;
@@ -379,8 +406,7 @@ function renderSimpleDay(al) {
   spAnim = '';
 }
 function renderSimpleSession(al) {
-  const r = S.app.run, now = Date.now(), c = L.clock(S, now, TODAY), it = c.it, ph = r.phase, brk = ph === 'break', pa = ph === 'pause';
-  const base = pa ? r.pb.phase : (brk ? r.back : ph), toRev = base === 'do' && it && it.rev, op = it && it.open;
+  const r = S.app.run, it = runItem(), ph = r.phase, brk = ph === 'break', pa = ph === 'pause', op = it && it.open;
   const B = (act, label, cls = '') => `<button type="button" class="sp-btn ${cls}" data-act="${act}">${label}</button>`;
   let acts;
   if (pa) acts = B('unpause', 'Reanudar', 'main') + B('end', 'Acabar día', 'ghost');
@@ -388,7 +414,7 @@ function renderSimpleSession(al) {
   else if (ph === 'free') acts = `<button type="button" class="sp-btn main" data-showextra="1">Tarea fuera del plan</button>` + B('parar', 'Parar', 'ghost');
   else if (brk) acts = B('resume', 'Reanudar', 'main') + B('parar', 'Parar', 'ghost');
   else if (op) acts = B('next', 'Por hoy', 'main') + B('finopen', 'Acabada', 'alt') + B('break', 'Descanso', 'alt') + B('parar', 'Parar', 'ghost');
-  else acts = B('next', toRev ? 'Hecha: a revisar' : ph === 'review' ? 'Revisión hecha' : 'Tarea hecha', 'main') + B('break', 'Descanso', 'alt') + B('parar', 'Parar', 'ghost');
+  else acts = B('next', 'Tarea hecha', 'main') + B('break', 'Descanso', 'alt') + B('parar', 'Parar', 'ghost');
   const pend = al.pend.filter(p => p.it.key !== r.key).slice(0, 80), nxt = L.nextKey(S, r.day, r.sid, r.key);
   const stale = r.day < TODAY ? `<div class="banner"><span>Esta sesión sigue abierta desde el ${dayLabel(r.day)}.</span><div class="row-btns"><button class="btn alt sm" data-act="carry">Seguir hoy</button><button class="btn alt sm" data-act="discard">Cerrarla sin contar el último tramo</button></div></div>` : '';
   const more = spMore ? `<div class="sp-more">
@@ -482,7 +508,7 @@ function daysBlock() {
   let cells = ['L', 'M', 'X', 'J', 'V', 'S', 'D'].map(d => `<span>${d}</span>`).join('') + '<i></i>'.repeat(lead);
   for (let i = 1; i <= len; i++) {
     const d = month + '-' + pad(i), e = days.find(x => x.d === d), past = d < TODAY;
-    cells += `<button class="cd ${e ? 'on' : ''} ${past && !e ? 'past' : ''} ${d === TODAY ? 'today' : ''} ${lims.includes(d) ? 'lim' : ''}" data-cal="${d}" ${past && !e ? 'disabled' : ''} aria-pressed="${!!e}" aria-label="${dayLabel(d)}${e ? ', ' + e.h + ' horas' : ''}">${i}<small>${e ? nh(e.h) : ''}</small></button>`;
+    cells += `<button class="cd ${e ? 'on' : ''} ${past && !e ? 'past' : ''} ${d === TODAY ? 'today' : ''} ${lims.includes(d) ? 'lim' : ''}" data-cal="${d}" ${past && !e ? 'disabled' : ''} aria-pressed="${!!e}" aria-label="${dayLabel(d)}${e ? ', ' + e.h + ' horas' : ''}">${i}<small>${e ? fmt(e.h * 60) : ''}</small></button>`;
   }
   const fut = days.filter(x => x.d >= TODAY && !S.app.closed[x.d]), sum = fut.reduce((a, x) => a + (+x.h || 0), 0);
   return `<section class="card"><h2>Tus días</h2><p class="sub">Pulsa un día para añadirlo o quitarlo. Deja el cursor encima de un día (o mantenlo pulsado en el móvil) para ver su información, y haz doble clic para editar sus franjas. El borde rojo marca una fecha límite.</p>
@@ -527,8 +553,8 @@ function propsBlock(ob) {
   if (!ob.need) return '';
   if (ob.miss <= 0) return `<div class="prop"><b>Objetivos alcanzados</b><small>Te sobran ${fmt(Math.max(0, allocate(S, TODAY).cap - ob.need))}.</small></div>` + undoBtn();
   const a = L.proposeStretch(S, TODAY), b = L.proposeNew(S, TODAY); props = {a, b};
-  const gain = c => c.reduce((n, x) => n + x.to - x.from, 0), li = c => c.map(x => `<li>${dayLabel(x.d)}: ${x.from ? hh(x.from) + ' → ' : 'nuevo, '}${hh(x.to)}</li>`).join('');
-  const card = (t, p, id, why) => `<div class="prop"><b>${t}: +${hh(gain(p.changes))}</b>${p.changes.length ? `<ul>${li(p.changes)}</ul>` : ''}${p.ok ? `<button class="btn" data-prop="${id}">Aplicar a mis días</button>` : `<small>${why}</small>`}</div>`;
+  const gain = c => c.reduce((n, x) => n + x.to - x.from, 0), li = c => c.map(x => `<li>${dayLabel(x.d)}: ${x.from ? hhT(x.from) + ' → ' : 'nuevo, '}${hhT(x.to)}</li>`).join('');
+  const card = (t, p, id, why) => `<div class="prop"><b>${t}: +${hhT(gain(p.changes))}</b>${p.changes.length ? `<ul>${li(p.changes)}</ul>` : ''}${p.ok ? `<button class="btn" data-prop="${id}">Aplicar a mis días</button>` : `<small>${why}</small>`}</div>`;
   return card('Alargando tus días', a, 'a', 'No llega ni con el máximo de horas al día. Súbelo o añade días.') + card('Añadiendo días', b, 'b', 'No llega antes de las fechas límite. Baja el objetivo o saca tareas.') + undoBtn();
 }
 const warnList = al => {const k = Object.keys(al.warn || {}); return k.length ? `<div class="prop"><b>Mínimos que no caben</b><ul>${k.map(d => `<li>${dayLabel(d)}: suman ${fmt(al.warn[d].tot)} y hay ${fmt(al.warn[d].cap)}</li>`).join('')}</ul><small>Esos días no se aplican mínimos. Ajústalos o añade horas.</small></div>` : ''};
@@ -552,7 +578,7 @@ function renderGeneral(al, ob) {
     <p class="sub">${pct ? 'Primero se cubren los mínimos. El resto del día se reparte con estos porcentajes.' : 'Primero se cubren los mínimos. El resto va a lo más prioritario, y si una fecha límite corre peligro, lo que vence antes pasa delante.'} Cada asignatura es un solo bloque al día y las más importantes van antes.</p>
     ${pct && tw !== 100 ? `<p class="sub neg">Los porcentajes suman ${tw} %. Se reparte en proporción, aunque no sumen 100.</p>` : ''}
     ${rows ? `<div class="ptable">${rows}</div>` : '<div class="empty">Todavía no hay asignaturas. Añádelas con + Añadir.</div>'}
-    ${toggle({key: 'useRitmo', value: !!S.app.useRitmo, label: 'Corregir lo que queda con mi ritmo real'})}</section>${accountBlock()}</div>
+    <p class="sub">El tiempo de las tareas se corrige solo con lo que tardas de verdad en cada tipo de tarea.</p></section>${accountBlock()}</div>
    <aside class="side"><h2>Cuántas horas añadir</h2>${propsBlock(ob) || '<p class="sub">Añade asignaturas y días para ver el balance.</p>'}
     ${al.late.length ? `<p class="sub neg">${al.late.length} ${al.late.length === 1 ? 'tarea no llega' : 'tareas no llegan'} antes de su fecha límite.</p>` : ''}${warnList(al)}</aside></div>`;
 }
@@ -560,21 +586,25 @@ function renderGeneral(al, ob) {
 /* ---------- Asignatura ---------- */
 function renderSubject(al, ob) {
   const s = S.subs[scope], o = ob.list.find(x => x.sid === scope), items = buildItems(S, TODAY).filter(i => i.sid === scope);
+  /* Tiempo de cada tarea con la misma función que el plan y la sesión (L.times y L.rhythm). */
+  const segs = L.segsByKey(S), R = L.rhythm(S, segs), tOf = (k, est, tipo) => L.times(est, R.f(scope, tipo), segs[k] ? segs[k].d + segs[k].r : 0);
   const t = o && o.t, lad = o ? o.rows.map((r, i) => {
     const st = r.ok === r.n ? '<span class="st ok">Cabe</span>' : r.ok ? `<span class="st part">${r.ok}/${r.n} · +${fmt(r.miss)}</span>` : `<span class="st no">+${fmt(r.miss)}</span>`;
     return `<label class="lr ${r === t ? 'tg' : ''}" for="tg-${i}"><input type="radio" name="target" id="tg-${i}" data-target="${esc(r.key)}" ${r === t ? 'checked' : ''}><span class="w"><span>${chip(r.lvl)}${esc(r.name)}</span><small>${r.n} ${r.n === 1 ? 'tarea' : 'tareas'} · ${fmt(r.m)}</small></span>${st}</label>`;
   }).join('') : '';
   const groups = s.grupos.map((g, i) => {
-    const l = items.filter(x => x.gid === g.id), rec = g.tipo === 'recurrente', dia = g.tipo === 'diaria', open = expanded.has(scope + g.id), lv = rec || dia || g.sim ? [l[0] ? l[0].lvl : g.prio] : [...new Set(l.map(x => x.lvl))], mix = lv.length > 1, m = rec ? g.minSem : dia ? g.minDia : (g.tareas||[]).reduce((a, t) => a + (t.minDia ? 0 : +s.mins[scope + '/' + t.id] || t.min), 0);
+    const l = items.filter(x => x.gid === g.id), rec = g.tipo === 'recurrente', dia = g.tipo === 'diaria', open = expanded.has(scope + g.id), lv = rec || dia || g.sim ? [l[0] ? l[0].lvl : g.prio] : [...new Set(l.map(x => x.lvl))], mix = lv.length > 1, m = rec ? g.minSem : dia ? g.minDia : 0;
     const ts = g.tareas || [], nT = ts.length, isD = t => !!(s.done && s.done[scope + '/' + t.id]), nD = ts.filter(isD).length;
-    const mLeft = ts.filter(t => !isD(t) && !t.minDia).reduce((a, t) => a + (+s.mins[scope + '/' + t.id] || t.min), 0), allD = nT > 0 && nD === nT;
+    const tipo = g.manual ? 'mano' : g.tipo, tt = t => tOf(scope + '/' + t.id, +s.mins[scope + '/' + t.id] || t.min, t.extra ? '' : tipo);
+    const mLeft = ts.filter(t => !isD(t) && !t.minDia).reduce((a, t) => a + tt(t).left, 0), allD = nT > 0 && nD === nT;
     const cnt = `${nT} ${nT === 1 ? 'tarea' : 'tareas'}`;
     const nOpen = ts.filter(t => t.minDia && !isD(t)).length;
-    const sub = rec ? `${fmt(g.minSem)} por semana` : dia ? `${fmt(g.minDia)} al día${g.det?' · '+esc(g.det):''}` : (allD ? `${cnt} · <span class="okc">${nT === 1 ? 'hecha' : 'todas hechas'}</span>` : nD ? `${cnt} · ${nD} ${nD === 1 ? 'hecha' : 'hechas'}${mLeft ? ' · quedan ' + fmt(mLeft) : ''}` : `${cnt}${m ? ' · ' + fmt(m) : ''}`) + (nOpen ? ` · ${nOpen} de cada día` : '') + (g.freq ? ' · ' + esc(g.freq) : '');
+    const sub = rec ? `${fmt(g.minSem)} por semana` : dia ? `${fmt(g.minDia)} al día${g.det?' · '+esc(g.det):''}` : (allD ? `${cnt} · <span class="okc">${nT === 1 ? 'hecha' : 'todas hechas'}</span>` : nD ? `${cnt} · ${nD} ${nD === 1 ? 'hecha' : 'hechas'}${mLeft ? ' · quedan ' + fmt(mLeft) : ''}` : `${cnt}${mLeft ? ' · ' + fmt(mLeft) : ''}`) + (nOpen ? ` · ${nOpen} de cada día` : '') + (g.freq ? ' · ' + esc(g.freq) : '');
     const tasks = !rec && !dia ? (g.tareas||[]).map(t => {
-      const k = scope + '/' + t.id, dn = s.done && s.done[k];
+      const k = scope + '/' + t.id, dn = s.done && s.done[k], ti = t.minDia ? null : tt(t);
+      const tm = !ti || dn ? '' : `<b class="tm">${ti.spent ? 'Quedan ' + fmt(ti.left) + ' de ' + fmt(ti.m) : fmt(ti.m)}</b>${ti.m !== ti.est ? ' con tu ritmo' : ''} · `;
       const chk = g.sim ? '' : `<button type="button" class="dv-chk" data-sdone="${esc(k)}" aria-pressed="${!!dn}" aria-label="${dn ? 'Desmarcar ' : 'Marcar hecha '}${esc(t.nombre)}">${CHECK}</button>`;
-      return `<div class="si ${dn ? 'done' : ''}">${chk}<div class="w"><span>${esc(t.nombre)}</span><small>${dn ? `<span class="okc">${t.minDia ? 'Acabada' : 'Hecha'}${L.isDate(dn) ? ' el ' + dayLabel(dn) : ''}</span>${t.det ? ' · ' : ''}` : t.minDia ? `Cada día hasta acabarla${t.desde ? ', desde el ' + dayLabel(t.desde) : ''}${t.det ? ' · ' : ''}` : ''}${esc(t.det)}${t.limite && !dn ? ' · hasta ' + dayLabel(t.limite) : ''}${t.dep.length ? ' · tras ' + t.dep.map(esc).join(', ') : ''}</small></div>
+      return `<div class="si ${dn ? 'done' : ''}">${chk}<div class="w"><span>${esc(t.nombre)}</span><small>${tm}${dn ? `<span class="okc">${t.minDia ? 'Acabada' : 'Hecha'}${L.isDate(dn) ? ' el ' + dayLabel(dn) : ''}</span>${t.det ? ' · ' : ''}` : t.minDia ? `Cada día hasta acabarla${t.desde ? ', desde el ' + dayLabel(t.desde) : ''}${t.det ? ' · ' : ''}` : ''}${esc(t.det)}${t.limite && !dn ? ' · hasta ' + dayLabel(t.limite) : ''}${t.dep.length ? ' · tras ' + t.dep.map(esc).join(', ') : ''}</small></div>
       <div class="si-ctl">${stepper({key: 'min', id: k, base: t.minDia || t.min, value: +s.mins[k] || t.minDia || t.min, step: 5, min: 5, max: 900, fmt: v => v + (t.minDia ? ' min/día' : ' min'), label: (t.minDia ? 'Minutos al día de ' : 'Minutos de ') + t.nombre, size: 'sm'})}
       ${g.sim ? '' : seg({key: 'ilvl', id: k, value: s.lvl[k] ?? t.prio ?? g.prio, options: PRIO4, label: 'Prioridad de ' + t.nombre, size: 'xs'})}${t.manual ? `<button class="icon round" data-delman="${esc(k)}" aria-label="Quitar ${esc(t.nombre)}">×</button>` : ''}</div></div>`;
     }).join('') : '';
@@ -589,11 +619,10 @@ function renderSubject(al, ob) {
     <div class="field wide"><label class="lbl" for="f-nombre">Nombre</label><input id="f-nombre" type="text" value="${esc(s.nombre)}"></div>
     ${s.limites&&s.limites.length>1 ? s.limites.map(l=>`<div class="field"><span class="lbl">${esc(l.nombre)}</span><span class="num" style="font-size:.85em">${l.fecha?dayLabel(l.fecha):'—'}</span><span class="lbl" style="margin-left:8px">Empezar</span>${stepper({key:'limEmpezar',id:l.id,value:l.empezarAntes||0,step:1,min:0,max:365,fmt:v=>v?v+' días antes':'El mismo día',label:'Días antes de '+esc(l.nombre),size:'sm'})}</div>`).join('') : `<div class="field"><span class="lbl">Fecha límite</span>${datePick({key:'limite',value:s.limite,open:pick==='limite|',month:pickMonth,today:TODAY,label:'Fecha límite de '+s.nombre})}</div>${s.limites&&s.limites[0]?`<div class="field"><span class="lbl">Empezar antes</span>${stepper({key:'limEmpezar',id:(s.limites[0]||{id:'examen'}).id,value:(s.limites[0]||{empezarAntes:0}).empezarAntes||0,step:1,min:0,max:365,fmt:v=>v?v+' días antes':'El mismo día',label:'Días antes de la fecha límite',size:'sm'})}</div>`:''}`}
     <div class="field"><span class="lbl">Prioridad</span>${seg({key: 'prio', value: s.prio, options: PRIO, label: 'Prioridad de ' + s.nombre})}</div>
-    <div class="field"><span class="lbl">Mínimo al día</span>${stepper({key: 'minDia', value: s.minDia || 0, step: .25, min: 0, max: 12, fmt: hTxt, label: 'Mínimo de horas al día'})}</div>
-    <div class="field wide"><span class="lbl">Reservar para revisar: <b>${s.revPct || 0} %</b></span>${blocks({key: 'revPct', value: Math.min(50, s.revPct || 0), values: [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50], label: 'Porcentaje para revisar', fmt: v => v + ' %'})}</div></div>
-    ${toggle({key: 'revDef', value: !!s.revDef, label: 'Las tareas tienen fase de revisión'})}
+    <div class="field"><span class="lbl">Mínimo al día</span>${stepper({key: 'minDia', value: s.minDia || 0, step: .25, min: 0, max: 12, fmt: hTxt, label: 'Mínimo de horas al día'})}</div></div>
+    ${s.notas ? `<p class="sub notas">${esc(s.notas)}</p>` : ''}
     <div class="row-btns"><button class="btn ghost" data-update="1">Actualizar con texto nuevo</button><button class="btn ghost" data-export="1">Copiar texto actual</button><span class="status" id="copied"></span>${confirmDel ? `<button class="btn warn" data-del="2">Sí, eliminar ${esc(s.nombre)}</button><button class="btn ghost" data-del="0">Cancelar</button>` : '<button class="btn ghost" data-del="1">Eliminar</button>'}</div></section>
-   <section class="card"><h2>Prioridades y tiempos</h2><p class="sub">A, M y B son alta, media y baja y deciden el orden. F saca la tarea del plan. El orden de los grupos con ↑ ↓ cuenta dentro de cada prioridad.</p>${groups ? `<div class="ptable">${groups}</div>` : '<div class="empty">Sin tareas todavía. Añade una aquí o actualiza con un texto de la IA.</div>'}${manualForm(scope)}</section></div>
+   <section class="card"><h2>Prioridades y tiempos</h2><p class="sub">A, M y B son alta, media y baja y deciden el orden. F saca la tarea del plan. El orden de los grupos con ↑ ↓ cuenta dentro de cada prioridad.</p><p class="sub">En negrita, el tiempo de cada tarea corregido con lo que tardas de verdad en las de su tipo. A la derecha, el estimado, que puedes cambiar.</p>${groups ? `<div class="ptable">${groups}</div>` : '<div class="empty">Sin tareas todavía. Añade una aquí o actualiza con un texto de la IA.</div>'}${manualForm(scope)}</section></div>
    <aside class="side"><h2>Hasta dónde llegas</h2><p class="sub">Elige hasta qué fila es tu objetivo en ${esc(s.nombre)}.</p><div class="lad">${lad || '<div class="empty">Nada pendiente.</div>'}</div></aside></div>`;
 }
 function subOptions() {return S.app.order.map(id => ({v: id, label: S.subs[id].nombre, sw: colorOf(id)}))}
@@ -624,18 +653,18 @@ function renderPlan(al) {
     const tot = rows.reduce((a, r) => a + r.m, 0), free = x.closed ? 0 : al.rem[x.d];
     if (scope !== 'general' && !all.length) return '';
     const sl = x.raw && x.raw.slots && x.raw.slots.length ? x.raw.slots.map(y => y.ini + '–' + y.fin).join(' · ') : '';
-    return `<article class="session"><div class="s-head"><h3>${dayLabel(x.d, {weekday: 'long', month: 'long'})}</h3><span class="num">${sl ? sl + ' · ' : ''}${fmt(tot)} de ${fmt(capM)}</span>
+    const nd = dayNums(al, x.d, scope === 'general' ? null : scope), stS = Object.keys(nd.stBy).filter(id => scope === 'general' || id === scope);
+    return `<article class="session"><div class="s-head"><h3>${dayLabel(x.d, {weekday: 'long', month: 'long'})}</h3><span class="num">${sl ? sl + ' · ' : ''}${dayLine(nd, x.d < TODAY)}</span>
      ${x.d < TODAY ? '<span class="num">Pasado</span>' : toggle({key: 'closed', id: x.d, value: !!S.app.closed[x.d], label: 'Terminado'})}</div>
-     <div class="fill">${Object.keys(sum).map(id => `<i style="width:${capM ? Math.min(100, 100 * sum[id] / capM) : 0}%;background:${colorOf(id)}"></i>`).join('')}</div>
+     <div class="fill">${stS.map(id => `<i class="st" style="width:${capM ? Math.min(100, 100 * nd.stBy[id] / capM) : 0}%;--c:${colorOf(id)}"></i>`).join('')}${Object.keys(sum).map(id => `<i class="q" style="width:${capM ? Math.min(100, 100 * sum[id] / capM) : 0}%;--c:${colorOf(id)}"></i>`).join('')}</div>
      ${al.warn && al.warn[x.d] ? `<div class="warn">Los mínimos suman ${fmt(al.warn[x.d].tot)} y hay ${fmt(al.warn[x.d].cap)}. Hoy no se aplican.</div>` : ''}
-     ${rows.length ? '<div class="cols"><span>Tarea</span><span>Estimado</span><span>Real (min)</span></div>' : ''}${dayBlocks(S.app, x.raw, rows).filter(b => scope === 'general' || b.sid === scope).map(b => `<div class="blk">${sw(b.sid)}${esc(b.name)}<span class="num">${b.ini !== null ? toTime(b.ini) + ' a ' + toTime(b.fin) + ' · ' : ''}${fmt(b.m)}</span></div>${b.rows.map(r => rowHTML(r, x.d)).join('')}`).join('')}
+     ${rows.length ? '<div class="cols"><span>Tarea</span><span>Tiempo</span><span>Real (min)</span></div>' : ''}${dayBlocks(S.app, x.raw, rows).filter(b => scope === 'general' || b.sid === scope).map(b => `<div class="blk">${sw(b.sid)}${esc(b.name)}<span class="num">${b.ini !== null ? toTime(b.ini) + ' a ' + toTime(b.fin) + ' · ' : ''}${fmt(b.m)}</span></div>${b.rows.map(r => rowHTML(r, x.d)).join('')}`).join('')}
      ${dn.length ? `<div class="dv-hechas plan"><button type="button" class="dv-hbtn" data-hechas="${x.d}" aria-expanded="${hOpen.has(x.d)}"><span>Hechas</span><b class="num">${dn.length}</b><i aria-hidden="true">›</i></button>${hOpen.has(x.d) ? dn.map(r => rowHTML(r, x.d)).join('') : ''}</div>` : ''}
      ${free > 0 && scope === 'general' ? `<div class="free">Libre: ${fmt(free)}</div>` : ''}</article>`;
   }).join('');
   const lost = al.lost.filter(l => scope === 'general' || l.it.sid === scope);
-  const its = buildItems(S, TODAY).filter(i => (scope === 'general' || i.sid === scope) && i.lvl > 0), de = its.filter(i => i.done).length;
-  const rit = scope === 'general' ? null : L.pace(S, scope);
-  $('main').innerHTML = `<section><h2>Plan por días</h2><div class="stats"><div><b class="num">${de}/${its.length}</b><small>tareas hechas</small></div><div><b>${fmt(al.cap)}</b><small>te quedan en días abiertos</small></div><div><b>${fmt(lost.reduce((a, l) => a + l.left, 0))}</b><small>sin sitio en el plan</small></div>${rit ? `<div><b class="num">×${dec(rit.ritmo, 2)}</b><small>${rit.logged ? 'tu ritmo frente a lo estimado' : 'ritmo, sin datos aún'}</small></div>` : ''}</div>
+  const its = L.taskList(S, scope === 'general' ? null : scope).filter(t => t.active && t.lvl > 0), de = its.filter(t => t.done).length;
+  $('main').innerHTML = `<section><h2>Plan por días</h2><div class="stats"><div><b class="num">${de}/${its.length}</b><small>tareas hechas</small></div><div><b>${fmt(al.cap)}</b><small>te quedan en días abiertos</small></div><div><b>${fmt(lost.reduce((a, l) => a + l.left, 0))}</b><small>sin sitio en el plan</small></div></div>
     <p class="sub">Marca cada tarea o deja que lo haga la Sesión. Lo pendiente de un día pasado o terminado se mueve solo al siguiente hueco.</p>
     ${planAdd ? manualForm(scope === 'general' ? '' : scope) : '<div class="row-btns"><button class="btn ghost" data-planadd="1">Añadir tarea</button></div>'}
     <div class="sessions">${cards || '<div class="empty">Añade días en General · Configuración.</div>'}</div></section>
@@ -643,8 +672,15 @@ function renderPlan(al) {
 }
 
 /* ---------- Sesión ---------- */
-const PHASE = {do: 'Hacer', review: 'Revisar', break: 'Descanso', pause: 'Pausa', free: 'Sin tareas'};
-const STATE = {do: 'Estudiando', review: 'Revisando', break: 'Descanso', pause: 'En pausa', free: 'Sin tareas'};
+const PHASE = {do: 'Hacer', break: 'Descanso', pause: 'Pausa', free: 'Sin tareas'};
+const STATE = {do: 'Estudiando', break: 'Descanso', pause: 'En pausa', free: 'Sin tareas'};
+/* Tarea en curso de la sesión. Se busca una vez por pintado y no en cada tic del reloj. */
+function runItem() {
+  const r = S.app.run; if (!r || !r.key) return null;
+  const k = r.key + '|' + r.day;
+  if (!runItC || runItC.k !== k) runItC = {k, it: L.findItem(S, r.key, r.day)};
+  return runItC.it;
+}
 function extraForm() {
   if (!S.subs[ex.sid]) ex.sid = S.app.run && S.subs[S.app.run.sid] ? S.app.run.sid : (S.app.order[0] || '');
   const dia = ex.tipo === 'dia';
@@ -658,22 +694,22 @@ function renderSession(al) {
   if (!r) {
     const closed = S.app.lastDay === TODAY && S.app.closed[TODAY], rows = (al.plan[TODAY] || []).filter(x => !x.done), day = S.app.days.find(x => x.d === TODAY);
     if (closed) {
-      const o = L.stats(S, TODAY, now).days.find(x => x.d === TODAY) || {dom: 0, rev: 0, brk: 0, tasks: 0, plan: 0};
-      v.innerHTML = `<div class="focus"><div class="phase">Día terminado</div><h2>${dayLabel(TODAY, {weekday: 'long', month: 'long'})}</h2><div class="big" style="font-size:clamp(70px,16vw,150px)">${fmt(o.dom + o.rev)}</div><p>de estudio, frente a ${fmt(o.plan)} previstas. ${fmt(o.brk)} de descanso y ${o.tasks} ${o.tasks === 1 ? 'tarea acabada' : 'tareas acabadas'}.</p><div class="actions"><button class="btn" data-view="datos">Ver mis datos</button><button class="btn alt" data-act="go">Seguir estudiando hoy</button></div></div>`; return;
+      const o = L.stats(S, TODAY, now).days.find(x => x.d === TODAY) || {study: 0, brk: 0, tasks: 0, plan: 0};
+      v.innerHTML = `<div class="focus"><div class="phase">Día terminado</div><h2>${dayLabel(TODAY, {weekday: 'long', month: 'long'})}</h2><div class="big" style="font-size:clamp(70px,16vw,150px)">${fmt(o.study)}</div><p>de estudio, frente a ${fmt(o.plan)} previstas. ${fmt(o.brk)} de descanso y ${o.tasks} ${o.tasks === 1 ? 'tarea acabada' : 'tareas acabadas'}.</p><div class="actions"><button class="btn" data-view="datos">Ver mis datos</button><button class="btn alt" data-act="go">Seguir estudiando hoy</button></div></div>`; return;
     }
     const nx = L.nextKey(S, TODAY, null), blocks = day ? dayBlocks(S.app, day, rows) : [];
     v.innerHTML = `<div class="focus"><div class="phase">${dayLabel(TODAY, {weekday: 'long', month: 'long'})}</div><h2>${nx ? 'Lo siguiente: ' + esc(nx.subName) + ' · ' + esc(nx.name) : 'No queda nada pendiente'}</h2>
      <p>${day ? `Hoy tienes ${fmt(day.h * 60)} de estudio${blocks.length ? ': ' + blocks.map(b => esc(b.name) + (b.ini !== null ? ' a las ' + toTime(b.ini) : '')).join(', luego ') : ''}.` : 'Hoy no está entre tus días. Al empezar se añade con tu horario.'}</p>
      <div class="actions"><button class="btn" data-act="go">Empezar día</button></div></div>`; return;
   }
-  const c = L.clock(S, now, TODAY), it = c.it, ph = r.phase, brk = ph === 'break', pa = ph === 'pause', from = r.back, nxt = L.nextKey(S, r.day, r.sid, r.key);
-  const base = pa ? r.pb.phase : (brk ? from : ph), toRev = base === 'do' && it && it.rev, op = it && it.open, lbl = op ? 'Por hoy' : toRev ? 'Siguiente: revisar' : 'Tarea acabada';
+  const it = runItem(), ph = r.phase, brk = ph === 'break', pa = ph === 'pause', from = r.back, nxt = L.nextKey(S, r.day, r.sid, r.key);
+  const base = pa ? r.pb.phase : (brk ? from : ph), op = it && it.open, lbl = op ? 'Por hoy' : 'Tarea acabada';
   const fin = op ? '<button class="btn alt" data-act="finopen">Acabada</button>' : '';
   let b = '';
   if (pa) b = '<button class="btn" data-act="unpause">Reanudar</button><button class="btn ghost" data-act="end">Acabar día</button>';
   else if (parar) b = '<button class="btn" data-act="pause">Pausa</button><button class="btn alt" data-act="end">Acabar día</button><button class="btn ghost" data-act="noparar">Cancelar</button>';
   else {
-    if (ph === 'do' || ph === 'review') b = `<button class="btn" data-act="next">${lbl}</button>${fin}<button class="btn alt" data-act="break">Descanso</button>`;
+    if (ph === 'do') b = `<button class="btn" data-act="next">${lbl}</button>${fin}<button class="btn alt" data-act="break">Descanso</button>`;
     if (brk) b = `<button class="btn" data-act="resume">Reanudar</button><button class="btn alt" data-act="next">${lbl}</button>`;
     b += '<button class="btn ghost" data-act="parar">Parar</button>';
   }
@@ -693,23 +729,22 @@ function tick() {
   checkAlerts(now);
   b.textContent = 'Empezar día'; b.hidden = view === 'sesion' || !!r;
   if (r && $('rbT')) {
-    const c = L.clock(S, now, TODAY), lib = c.it && c.it.libre, base = r.phase === 'pause' ? r.pb.phase : r.phase;
-    const t = base === 'do' ? (lib ? c.doM : c.left) : base === 'review' ? c.rev : c.cur;
+    const c = L.clock(S, now, TODAY, runItem()), lib = c.it && c.it.libre, base = r.phase === 'pause' ? r.pb.phase : r.phase;
+    const t = base === 'do' ? (lib ? c.doM : c.left) : c.cur;
     $('rbT').textContent = L.fmtClock(t); $('rbT').classList.toggle('over', base === 'do' && !lib && c.left < 0);
   }
   if (fsOn && (!r || (uiPref.simple ? sp !== 'sesion' : view !== 'sesion'))) fsExit();
   if (!r || !$('bigT')) return;
-  const c = L.clock(S, now, TODAY); let big = 0, sub = '', over = false;
+  const c = L.clock(S, now, TODAY, runItem()); let big = 0, sub = '', over = false;
   const lib = c.it && c.it.libre, base = r.phase === 'pause' ? r.pb.phase : r.phase;
-  if (r.phase === 'pause') {big = base === 'review' ? c.rev : base === 'break' ? c.cur : lib ? c.doM : c.left; sub = 'En pausa desde hace ' + L.fmtClock(c.cur) + '. No cuenta como estudio ni como descanso'}
+  if (r.phase === 'pause') {big = base === 'break' ? c.cur : lib ? c.doM : c.left; sub = 'En pausa desde hace ' + L.fmtClock(c.cur) + '. No cuenta como estudio ni como descanso'}
   else if (r.phase === 'do') {if (lib) {big = c.doM; sub = 'Cronómetro. Cuenta como estudio de ' + c.it.subName} else {big = c.left; over = c.left < 0; sub = over ? '<span class="pill">Tiempo superado</span>' : 'Queda de ' + fmt(c.it ? c.it.m : 0)}}
-  else if (r.phase === 'review') {big = c.cur; sub = 'Revisión sin límite. Cuenta como estudio'}
   else if (r.phase === 'break') {big = c.cur; sub = 'Estudio y tarea parados'}
   $('bigT').textContent = L.fmtClock(big);
   $('bigS').innerHTML = sub.startsWith('<') ? sub : esc(sub);
   const day = S.app.days.find(x => x.d === r.day);
   const put = (id, t) => {const el = $(id); if (el) el.textContent = t};
-  put('miStudy', L.fmtClock(c.sDay) + (day ? ' de ' + fmt(day.h * 60) : '')); put('miBreak', L.fmtClock(c.bDay)); put('miTask', L.fmtClock(c.doM) + ' + ' + L.fmtClock(c.rev) + ' rev.');
+  put('miStudy', L.fmtClock(c.sDay) + (day ? ' de ' + fmt(day.h * 60) : '')); put('miBreak', L.fmtClock(c.bDay)); put('miTask', L.fmtClock(c.doM) + (c.it && !lib ? ' de ' + fmt(c.it.m) : ''));
 }
 
 /* ---------- Datos ---------- */
@@ -732,19 +767,19 @@ function renderData() {
   const nav = `<div class="dper">${seg({key: 'dPer', value: dPer, options: PERIODS, label: 'Periodo'})}
     ${rng ? `<div class="dnav"><button type="button" class="btn ghost sm" data-dnav="-1" aria-label="${dPer === 'dia' ? 'Día anterior' : 'Semana anterior'}">‹</button><b>${lbl}</b><button type="button" class="btn ghost sm" data-dnav="1" aria-label="${dPer === 'dia' ? 'Día siguiente' : 'Semana siguiente'}"${cur ? ' disabled' : ''}>›</button>${cur ? '' : '<button type="button" class="btn ghost sm" data-dnav="0">Hoy</button>'}</div>` : `<div class="dnav"><b>${lbl}</b></div>`}</div>`;
   const per = dPer === 'dia' ? 'este día' : dPer === 'semana' ? 'esta semana' : '';
-  const dev = o.estT ? o.domT / o.estT - 1 : 0, hrs = o.study / 60;
-  const t = [[fmt(o.study), 'de estudio real'], ...(sc ? [] : [[fmt(o.planned), rng ? 'previstas' + (cur ? ' hasta hoy' : '') : 'previstas hasta hoy'], [(o.planned ? Math.round(100 * o.study / o.planned) : 0) + ' %', 'de lo previsto cumplido']]), [fmt(o.brk), 'en descanso'], [String(o.tasks), o.tasks === 1 ? 'tarea acabada' : 'tareas acabadas'], [fmt(o.meanStint), 'de media sin descanso'], [fmt(o.maxStint), 'tu bloque más largo'], [o.breaks.length ? fmt(o.meanBreak) : '—', 'de media por descanso'], [(o.study ? Math.round(100 * o.study / (o.study + o.brk)) : 0) + ' %', 'del tiempo sentado es estudio'], [fmt(o.rev), 'revisando, ' + (o.dom ? Math.round(100 * o.rev / o.dom) : 0) + ' % sobre lo hecho'], [fmt(o.paus), 'en pausa, no cuenta'], [fmt(o.extraMin), (o.extraN === 1 ? '1 tarea' : o.extraN + ' tareas') + ' fuera del plan'], [String(o.nt), 'tareas acabadas con temporizador'], [hrs ? dec(o.nt / hrs, 1) : '0', 'tareas por hora'], [o.nt ? (dev >= 0 ? '+' : '−') + Math.abs(Math.round(dev * 100)) + ' %' : '—', o.nt ? 'tardas frente a lo estimado, sin revisar' : 'desviación, sin tareas acabadas']].map(([a, b]) => `<div><b>${a}</b><small>${b}</small></div>`).join('');
+  const dev = o.estT ? o.realT / o.estT - 1 : 0, hrs = o.study / 60;
+  const t = [[fmt(o.study), 'de estudio real'], ...(sc ? [] : [[fmt(o.planned), rng ? 'previstas' + (cur ? ' hasta hoy' : '') : 'previstas hasta hoy'], [(o.planned ? Math.round(100 * o.study / o.planned) : 0) + ' %', 'de lo previsto cumplido']]), [fmt(o.brk), 'en descanso'], [String(o.tasks), o.tasks === 1 ? 'tarea acabada' : 'tareas acabadas'], [fmt(o.meanStint), 'de media sin descanso'], [fmt(o.maxStint), 'tu bloque más largo'], [o.breaks.length ? fmt(o.meanBreak) : '—', 'de media por descanso'], [(o.study ? Math.round(100 * o.study / (o.study + o.brk)) : 0) + ' %', 'del tiempo sentado es estudio'], [fmt(o.paus), 'en pausa, no cuenta'], [fmt(o.extraMin), (o.extraN === 1 ? '1 tarea' : o.extraN + ' tareas') + ' fuera del plan'], [String(o.nt), 'tareas acabadas con temporizador'], [hrs ? dec(o.nt / hrs, 1) : '0', 'tareas por hora'], [o.nt ? (dev >= 0 ? '+' : '−') + Math.abs(Math.round(dev * 100)) + ' %' : '—', o.nt ? 'tardas frente a lo estimado' : 'desviación, sin tareas acabadas']].map(([a, b]) => `<div><b>${a}</b><small>${b}</small></div>`).join('');
   const ref = dRef || TODAY, chart = stChart(ref, dPer === 'dia', rng, o, sc, true, rng && dPer === 'semana' ? rng.from : '');
   const sb = sc ? '' : Object.keys(o.bySub).sort((a, b) => o.bySub[b] - o.bySub[a]).map(id => `<tr><td>${S.subs[id] ? sw(id) + esc(S.subs[id].nombre) : esc(id)}</td><td class="r">${fmt(o.bySub[id])}</td><td class="r">${o.tasksBy[id] || 0}</td><td class="r">${Math.round(100 * o.bySub[id] / o.study)} %</td></tr>`).join('');
-  const rows = o.rows.map(r => `<tr><td>${esc(r.name)}</td><td class="r">${r.n}</td><td class="r">${fmt(r.est)}</td><td class="r">${fmt(r.dom)}</td><td class="r">${fmt(r.rev)}</td><td class="r ${r.dom > r.est ? 'neg' : 'pos'}">${r.est ? (r.dom >= r.est ? '+' : '−') + Math.abs(Math.round(100 * (r.dom / r.est - 1))) + ' %' : '—'}</td></tr>`).join('');
-  const dt = o.days.filter(d => d.logged).map(d => `<tr><td>${dayLabel(d.d)}</td>${sc ? '' : `<td class="r">${fmt(d.plan)}</td>`}<td class="r">${fmt(d.dom + d.rev)}</td><td class="r">${fmt(d.rev)}</td><td class="r">${fmt(d.brk)}</td><td class="r">${d.tasks}</td></tr>`).join('');
+  const rows = o.rows.map(r => `<tr><td>${esc(r.name)}</td><td class="r">${r.n}</td><td class="r">${fmt(r.est)}</td><td class="r">${fmt(r.real)}</td><td class="r ${r.real > r.est ? 'neg' : 'pos'}">${r.est ? (r.real >= r.est ? '+' : '−') + Math.abs(Math.round(100 * (r.real / r.est - 1))) + ' %' : '—'}</td></tr>`).join('');
+  const dt = o.days.filter(d => d.logged).map(d => `<tr><td>${dayLabel(d.d)}</td>${sc ? '' : `<td class="r">${fmt(d.plan)}</td>`}<td class="r">${fmt(d.study)}</td><td class="r">${fmt(d.brk)}</td><td class="r">${d.tasks}</td></tr>`).join('');
   const none = !o.study && !o.brk;
   v.innerHTML = `<section><h2>Mis datos${sc ? ' de ' + esc(S.subs[sc].nombre) : ''}</h2>${nav}</section>
    ${chart}
    <section>${none ? `<div class="empty">Sin estudio ${per}.</div>` : `<div class="tiles">${t}</div>`}</section>
    ${sb ? `<section><h2>Por asignatura</h2><div class="tw"><table style="min-width:360px"><thead><tr><th>Asignatura</th><th class="r">Estudio</th><th class="r">Tareas</th><th class="r">Parte</th></tr></thead><tbody>${sb}</tbody></table></div></section>` : ''}
-   ${dt && dPer !== 'dia' ? `<section><h2>Tabla por día</h2><div class="tw"><table><thead><tr><th>Día</th>${sc ? '' : '<th class="r">Previsto</th>'}<th class="r">Estudio</th><th class="r">Revisión</th><th class="r">Descanso</th><th class="r">Tareas</th></tr></thead><tbody>${dt}</tbody></table></div></section>` : ''}
-   ${rows ? `<section><h2>Estimado frente a real</h2><p class="sub">Solo tareas acabadas con el temporizador. La desviación compara hacer con lo estimado.</p><div class="tw"><table><thead><tr><th>${sc ? 'Grupo' : 'Asignatura'}</th><th class="r">Tareas</th><th class="r">Estimado</th><th class="r">Hacer</th><th class="r">Revisión</th><th class="r">Desviación</th></tr></thead><tbody>${rows}</tbody></table></div></section>` : ''}`;
+   ${dt && dPer !== 'dia' ? `<section><h2>Tabla por día</h2><div class="tw"><table><thead><tr><th>Día</th>${sc ? '' : '<th class="r">Previsto</th>'}<th class="r">Estudio</th><th class="r">Descanso</th><th class="r">Tareas</th></tr></thead><tbody>${dt}</tbody></table></div></section>` : ''}
+   ${rows ? `<section><h2>Estimado frente a real</h2><p class="sub">Solo tareas acabadas con el temporizador. Compara el estimado de la IA (o el tuyo) con lo que tardaste. Con esto se corrige solo el tiempo de lo que queda.</p><div class="tw"><table><thead><tr><th>${sc ? 'Grupo' : 'Asignatura'}</th><th class="r">Tareas</th><th class="r">Estimado</th><th class="r">Real</th><th class="r">Desviación</th></tr></thead><tbody>${rows}</tbody></table></div></section>` : ''}`;
 }
 /* Tarjeta de gráficas de Mis datos y del resumen del móvil. ref: día elegido; dayMode: el día va en
    color y el resto en gris; wkFrom: lunes de la semana a enseñar; o: stats del periodo (leyenda y total). */
@@ -755,13 +790,13 @@ function stChart(ref, dayMode, rng, o, sc, head, wkFrom) {
   const wBy = Object.fromEntries(wd.days.map(x => [x.d, x]));
   const blank = d => ({d, plan: 0, dom: 0, rev: 0, brk: 0, tasks: 0, logged: false, bySub: {}, tasksBy: {}});
   const week = Array.from({length: 7}, (_, i) => {const d = L.addDays(wk0, i); return wBy[d] || blank(d)});
-  const past = week.filter(x => x.d <= TODAY && (x.logged || x.plan)), avg = past.length ? past.reduce((a, x) => a + x.dom + x.rev, 0) / past.length : 0;
-  const wMax = Math.max(60, Math.ceil(Math.max(...week.map(x => Math.max(sc ? 0 : x.plan, x.dom + x.rev))) / 60) * 60), hp = m => Math.min(100, 100 * m / wMax) + '%';
+  const past = week.filter(x => x.d <= TODAY && (x.logged || x.plan)), avg = past.length ? past.reduce((a, x) => a + x.study, 0) / past.length : 0;
+  const wMax = Math.max(60, Math.ceil(Math.max(...week.map(x => Math.max(sc ? 0 : x.plan, x.study))) / 60) * 60), hp = m => Math.min(100, 100 * m / wMax) + '%';
   const selD = dayMode ? ref : null, LET = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
   const wCols = week.map((x, i) => {
     const fut = x.d > TODAY, sel = !selD || x.d === selD;
     const segs = Object.keys(x.bySub).map(id => `<i style="height:${hp(x.bySub[id])};background:${sel ? colorOf(id) : 'var(--muted)'}" data-tip="sub" data-sid="${esc(id)}" data-d="${x.d}"></i>`).join('');
-    return `<button type="button" class="stw-c${x.d === selD ? ' sel' : ''}${fut ? ' fut' : ''}${x.d === TODAY ? ' today' : ''}" data-dday="${x.d}"${fut ? ' disabled' : ''} aria-label="${dayLabel(x.d)}: ${fmt(x.dom + x.rev)} de estudio"><span class="stw-bar">${!sc && x.plan ? `<em class="stw-plan" style="height:${hp(x.plan)}" data-tip="plan" data-d="${x.d}"></em>` : ''}<span class="stw-stack">${segs}</span></span><small>${LET[i]}</small></button>`;
+    return `<button type="button" class="stw-c${x.d === selD ? ' sel' : ''}${fut ? ' fut' : ''}${x.d === TODAY ? ' today' : ''}" data-dday="${x.d}"${fut ? ' disabled' : ''} aria-label="${dayLabel(x.d)}: ${fmt(x.study)} de estudio"><span class="stw-bar">${!sc && x.plan ? `<em class="stw-plan" style="height:${hp(x.plan)}" data-tip="plan" data-d="${x.d}"></em>` : ''}<span class="stw-stack">${segs}</span></span><small>${LET[i]}</small></button>`;
   }).join('');
   dataDays = Object.fromEntries(week.map(x => [x.d, x]));
   const hd = L.hourly(S, ref, Date.now(), sc); hourData = {d: ref, H: hd};
@@ -792,7 +827,7 @@ function dataTip(el, x, y) {
     const id = el.dataset.sid, n = d.tasksBy[id] || 0, sub = S.subs[id];
     h = `<b>${sub ? sw(id) + esc(sub.nombre) : esc(id)}</b><span>${fmt(d.bySub[id] || 0)} de estudio</span><span>${n} ${n === 1 ? 'tarea hecha' : 'tareas hechas'}</span>`;
   } else if (k === 'brk') h = `<b>Descanso</b><span>${fmt(d.brk)}</span>`;
-  else h = `<b>Previsto</b><span>${fmt(d.plan)} de estudio</span><span>${fmt(d.dom + d.rev)} hechas</span>`;
+  else h = `<b>Previsto</b><span>${fmt(d.plan)} de estudio</span><span>${fmt(d.study)} hechas</span>`;
   showDataTip(dayLabel(d.d), h, x, y);
 }
 function showDataTip(lab, h, x, y) {
@@ -854,7 +889,6 @@ function applySet(key, id, val, el) {
     case 'maxH': S.app.maxH = n; break;
     case 'standby': S.app.standby = n; break;
     case 'mode': S.app.mode = val; if (val === 'pct') {const ids = S.app.order, sum = ids.reduce((a, i) => a + (+S.subs[i].pct || 0), 0); if (!sum) ids.forEach(i => {S.subs[i].pct = Math.round(100 / ids.length)})} break;
-    case 'useRitmo': S.app.useRitmo = b; break;
     case 'dayh': {const x = S.app.days.find(y => y.d === id); if (x) {x.h = n; x.auto = false} break}
     case 'minsub': S.subs[id].minDia = n; break;
     case 'pct': S.subs[id].pct = n; break;
@@ -866,8 +900,6 @@ function applySet(key, id, val, el) {
     case 'diariadone': {const s=curSub();if(val==='true')s.done[scope+'/'+id]=TODAY;else delete s.done[scope+'/'+id];break}
     case 'prio': curSub().prio = n; break;
     case 'minDia': curSub().minDia = n; break;
-    case 'revPct': curSub().revPct = n; break;
-    case 'revDef': curSub().revDef = b; break;
     case 'glvl': {const s = curSub(), g = groupOf(id); s.lvl[scope + '/g:' + g.id] = n; g.tareas.forEach(t => {s.lvl[scope + '/' + t.id] = n}); break}
     case 'ilvl': curSub().lvl[id] = n; break;
     case 'min': {const s = curSub(), base = +(el && el.dataset.base); if (n > 0 && n !== base) s.mins[id] = n; else delete s.mins[id]; break}

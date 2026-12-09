@@ -17,7 +17,7 @@ test('migrateApp pasa el horario de una franja a varias', () => {
     sched: {0: {on: true, ini: '15:00', fin: '20:30'}, 5: {on: false, ini: '10:00', fin: '14:00'}},
     days: [{d: '2026-11-13', h: 4.25, ini: '16:00', fin: '21:00', auto: true}, {d: '2026-11-14', h: 8}]
   }));
-  assert.equal(a.v, 3);
+  assert.equal(a.v, 4);
   assert.deepEqual(a.dord, {});
   assert.deepEqual(a.sched[0], {slots: [{ini: '15:00', fin: '20:30'}]});
   assert.deepEqual(a.sched[5], {slots: []});
@@ -155,12 +155,12 @@ test('alerts: descanso a los 50 min seguidos, fin de tarea y fin del descanso', 
   assert.equal(a.find(x => x.kind === 'brk').at, t0 + 50 * min);
   assert.equal(a.find(x => x.kind === 'tarea').at, t0 + it.m * min);
   assert.deepEqual(L.alerts(S), a, 'no depende de la hora');
-  // 30 min estudiando, pasa a revisar: el descanso sigue contando desde el principio.
-  S.log['2026-11'] = [{a: r.sid, d, k: r.key, s: t0, e: t0 + 30 * min, t: 'd'}];
-  r.phase = 'review'; r.since = t0 + 30 * min;
+  // 5 min estudiando y se retoma: el descanso cuenta desde el principio y el fin de tarea resta lo hecho.
+  S.log['2026-11'] = [{a: r.sid, d, k: r.key, s: t0, e: t0 + 5 * min, t: 'd'}];
+  r.since = t0 + 5 * min;
   a = L.alerts(S);
-  assert.equal(a.length, 1);
-  assert.equal(a[0].at, t0 + 50 * min);
+  assert.equal(a.find(x => x.kind === 'brk').at, t0 + 50 * min);
+  assert.equal(a.find(x => x.kind === 'tarea').at, t0 + it.m * min);
   // Descanso: avisa a los 10 min.
   L.goBreak(S, t0 + 40 * min);
   a = L.alerts(S);
@@ -256,4 +256,85 @@ test('hourly: reparte los tramos por horas', () => {
   assert.equal(H[15].bySub.a, 30); assert.equal(H[16].bySub.a, 45); assert.equal(H[16].brk, 10);
   assert.equal(H[16].bySub.b, 5); assert.equal(H[17].bySub.b, 10); assert.equal(H[17].tot, 10);
   assert.equal(L.hourly(S, d, h(18, 0), 'b')[16].bySub.a, undefined);
+});
+
+/* Tiempo único de las tareas y ritmo por tipo (remodelación, parte 1). */
+const est = n => ({formato: 'hoja-carga/1', asignatura: {nombre: n, fecha_limite: '2027-01-20', grupos: [
+  {id: 'ej', nombre: 'Ejercicios', tipo: 'ejercicios', tareas: Array.from({length: 8}, (_, i) => ({id: 'e' + i, nombre: 'Ej ' + i, minutos: 40}))},
+  {id: 'bl', nombre: 'Teoría', tipo: 'bloque', tareas: [{id: 'b1', nombre: 'Leer', minutos: 60}]}]}});
+const load = (...names) => {const S = L.newState(); names.forEach(n => L.parseText(JSON.stringify(est(n))).subs.forEach(s => L.applySub(S, s))); return S};
+const seg = (S, sid, k, d, mins, t = 'd') => {const s0 = Date.parse(d + 'T15:00:00Z'); (S.log[d.slice(0, 7)] = S.log[d.slice(0, 7)] || []).push({a: sid, d, k, s: s0, e: s0 + mins * 60000, t})};
+
+test('times: corregido, lo que queda y pasado de tiempo', () => {
+  assert.deepEqual(L.times(55, 1, 0), {est: 55, m: 55, spent: 0, left: 55});
+  assert.equal(L.times(55, 1.22, 0).m, 65, 'redondea a 5 min');
+  assert.equal(L.times(55, 1, 30).left, 25);
+  assert.equal(L.times(55, 1, 53).left, 5, 'nunca menos de 5 si aún no te has pasado');
+  assert.equal(L.times(55, 1, 70).left, L.OVER_LEFT, 'pasado de tiempo: quedan 15');
+});
+
+test('ritmo por tipo: aprende de lo reciente, ignora lo raro y tira hacia 1 con pocos datos', () => {
+  const S = load('Fluidos', 'Estructuras'), [a, b] = S.app.order;
+  assert.equal(L.rhythm(S).f(a, 'ejercicios'), 1, 'sin datos, 1');
+  // En Fluidos tardas 1,5 veces lo estimado en ejercicios.
+  for (let i = 0; i < 6; i++) {const k = a + '/e' + i; S.subs[a].done[k] = L.addDays('2026-12-01', i); S.subs[a].real[k] = 60}
+  const R = L.rhythm(S), fa = R.f(a, 'ejercicios'), fb = R.f(b, 'ejercicios');
+  assert.ok(fa > 1.3 && fa < 1.5, 'Fluidos cerca de 1,5: ' + fa);
+  assert.ok(fb > 1 && fb < fa, 'Estructuras se mueve algo con el general: ' + fb);
+  assert.equal(R.f(a, 'bloque'), 1, 'otro tipo no cambia');
+  // Una dejada en marcha (10 veces) y una de 2 min no cuentan.
+  S.subs[a].done[a + '/e6'] = '2026-12-07'; S.subs[a].real[a + '/e6'] = 400;
+  S.subs[a].done[a + '/e7'] = '2026-12-07'; S.subs[a].real[a + '/e7'] = 2;
+  assert.equal(L.rhythm(S).samples.length, 6);
+  // Lo reciente pesa más: tres tareas recientes al ritmo 1 bajan el factor más que si fueran antiguas.
+  const T = load('Fluidos'), c = T.app.order[0];
+  for (let i = 0; i < 3; i++) {const k = c + '/e' + i; T.subs[c].done[k] = '2026-09-01'; T.subs[c].real[k] = 80}
+  for (let i = 3; i < 6; i++) {const k = c + '/e' + i; T.subs[c].done[k] = '2026-12-01'; T.subs[c].real[k] = 40}
+  assert.ok(L.rhythm(T).f(c, 'ejercicios') < 1.2, 'domina lo reciente');
+});
+
+test('tarea con tramos de la antigua revisión: el ritmo solo usa hacer y todo cuenta como estudiado', () => {
+  const S = load('Fluidos'), a = S.app.order[0], k = a + '/e0';
+  seg(S, a, k, '2026-12-01', 40); seg(S, a, k, '2026-12-01', 20, 'r');
+  S.subs[a].done[k] = '2026-12-01'; S.subs[a].real[k] = 60;
+  assert.equal(L.rhythm(S).samples[0].real, 40);
+  // Una tarea empezada: lo de revisar también resta de lo que queda.
+  const k2 = a + '/e1';
+  seg(S, a, k2, '2026-12-02', 20); seg(S, a, k2, '2026-12-02', 10, 'r');
+  const it = L.buildItems(S, '2026-12-03').find(i => i.key === k2);
+  assert.equal(it.spent, 30); assert.equal(it.left, it.m - 30);
+});
+
+test('un solo tiempo: asignatura, plan, sesión y aviso dicen lo mismo', () => {
+  const S = load('Fluidos'), a = S.app.order[0], d = '2026-12-10', t0 = Date.UTC(2026, 11, 10, 15), min = 60000;
+  for (let i = 0; i < 4; i++) {const k = a + '/e' + i; S.subs[a].done[k] = '2026-12-0' + (i + 1); S.subs[a].real[k] = 50}
+  S.app.days = [{d, h: 5}];
+  const k = a + '/e4';
+  seg(S, a, k, '2026-12-09', 15);
+  const it = L.buildItems(S, d).find(i => i.key === k);
+  assert.ok(it.m > it.est, 'corregido con el ritmo: ' + it.est + ' → ' + it.m);
+  const al = L.allocate(S, d), row = al.plan[d].find(r => r.it.key === k);
+  assert.equal(row.m, it.left, 'el plan reparte lo que queda');
+  assert.equal(al.pend.find(p => p.it.key === k).total, it.left);
+  S.app.run = {day: d, phase: 'do', key: k, sid: a, since: t0, back: null};
+  assert.equal(L.clock(S, t0, d).left, it.left * min, 'la sesión cuenta atrás lo mismo');
+  assert.equal(L.alerts(S).find(x => x.kind === 'tarea').at, t0 + it.left * min);
+});
+
+test('migrateApp v4: sin fase de revisión ni interruptor de ritmo, y repetible', () => {
+  const a = L.migrateApp({v: 3, sched: {}, days: [], useRitmo: true, run: {day: '2026-12-09', phase: 'review', key: 'x/y', sid: 'x', since: 1, back: null}});
+  assert.equal(a.v, 4); assert.equal(a.run.phase, 'do'); assert.ok(!('useRitmo' in a));
+  const b = L.migrateApp({v: 3, sched: {}, days: [], run: {day: 'd', phase: 'pause', pb: {phase: 'review', back: null}, back: null}});
+  assert.equal(b.run.pb.phase, 'do');
+  const c = L.migrateApp({v: 3, sched: {}, days: [], run: {day: 'd', phase: 'break', back: 'review'}});
+  assert.equal(c.run.back, 'do');
+  assert.deepEqual(L.migrateApp(JSON.parse(JSON.stringify(a))), a);
+});
+
+test('contar tareas: las de cada día una vez, sin bloques de la semana ni las de fuera del plan', () => {
+  const S = load('Fluidos'), a = S.app.order[0], d = '2026-12-10';
+  S.app.days = [{d, h: 4}, {d: L.addDays(d, 1), h: 4}];
+  L.addManual(S, a, {nombre: 'Leer', minDia: 30, desde: d}, 1);
+  L.addManual(S, a, {nombre: 'Extra', extra: true}, 2);
+  assert.equal(L.taskList(S, a).length, 10, '8 ejercicios + 1 bloque + 1 de cada día');
 });
