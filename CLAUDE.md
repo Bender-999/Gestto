@@ -8,6 +8,7 @@ La Hoja (antes «Hoja de carga de estudio») es un planificador personal de un �
 
 ## Cómo trabajar
 
+- **Remodelación en curso (versión 3):** el plan y lo ya decidido están en `docs/remodelacion.md`. Léelo antes de tocar tiempos de tareas, asignaturas, pruebas o pesos.
 - **Pregunta antes de construir** si algo no está claro o toca una decisión de `docs/decisiones.md`. El usuario prefiere responder preguntas antes que rehacer trabajo.
 - Prueba los cambios: `npm test` para la lógica y `npm start` para verla en `http://localhost:5173`.
 - **Subir a `main` publica la app** en https://la-hoja-15712.web.app (GitHub Actions + Firebase Hosting). La versión de `sw.js` se pone sola en cada publicación. Trabaja en una rama y abre una solicitud de cambios: tendrá su propia dirección de pruebas. Detalles en `docs/despliegue.md`.
@@ -18,6 +19,8 @@ La Hoja (antes «Hoja de carga de estudio») es un planificador personal de un �
 ## Arquitectura
 
 - `js/logic.js` es lógica pura, sin DOM ni `window`: parseo del JSON de la IA (`parseText`), reparto (`allocate`), objetivos (`objectives`, `ladder`), propuestas (`proposeStretch`, `proposeNew`), sesión (`startDay`, `nextStep`, `goBreak`…) y estadísticas (`stats`). Todo lo nuevo de este tipo va aquí y con prueba en `tests/`.
+  - **Tiempo de las tareas:** hay uno solo. `buildItems` da a cada tarea `est` (estimado), `m` (corregido con el ritmo), `spent` (lo estudiado) y `left` (lo que queda), todo con `times()`. El ritmo por tipo sale de `rhythm()`. Cualquier pantalla que enseñe un tiempo de tarea usa esos campos; no hagas cuentas propias.
+  - Para contar tareas, `taskList()`.
 - `js/ui.js` pinta con `render()` desde el estado `S` usando plantillas de texto y gestiona los eventos por delegación en `document`.
   - Un control que cambia un valor lleva `data-set="<clave>"`, `data-id` opcional y `data-val` ya calculado. Lo procesa `applySet(key, id, val, el)`. Para un ajuste nuevo, añade un `case` ahí.
   - `touch()` pinta y guarda con un pequeño retardo. `commit()` pinta y guarda al momento.
@@ -27,7 +30,7 @@ La Hoja (antes «Hoja de carga de estudio») es un planificador personal de un �
 
 ## Datos
 
-Estado en memoria: `S = {app, subs, log}`. Se guarda en documentos:
+Estado en memoria: `S = {app, subs, log}` (`app.v` = 4). Se guarda en documentos:
 
 | Ruta | Contenido |
 |---|---|
@@ -64,7 +67,7 @@ Horario (versión 2 de `app`):
 - Un día del calendario es `{d, h, slots?, auto?}`. Si tiene franjas, `h` se calcula de ellas.
 - Las horas de estudio descuentan `app.brkH` minutos de descanso por hora: `studyHours`.
 
-**Si cambias la forma de los datos guardados**, sube `app.v`, añade la conversión en `migrateApp` (que debe poder ejecutarse dos veces sin cambiar nada) y una prueba. La v1 tenía una sola franja por día (`sched[i] = {on, ini, fin}` y `day.ini/fin`).
+**Si cambias la forma de los datos guardados**, sube `app.v`, añade la conversión en `migrateApp` (que debe poder ejecutarse dos veces sin cambiar nada) y una prueba. La v1 tenía una sola franja por día (`sched[i] = {on, ini, fin}` y `day.ini/fin`). La v4 quitó la fase de revisión (`review`) y `useRitmo`; los tramos `t: 'r'` del registro siguen contando como estudio de su tarea.
 
 ## Estilo
 

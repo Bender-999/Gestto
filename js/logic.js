@@ -3,7 +3,7 @@
 const LV={1:'Alta',2:'Media',3:'Baja',0:'Fuera'},LVIN={alta:1,media:2,baja:3,fuera:0};
 const MIN_CHUNK=15,FAR='9999-12-31',FORMATO='hoja-carga/1';
 function slug(x){return String(x||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,50)}
-function newState(){return {app:{v:3,days:[],dord:{},mode:'prio',defH:4,maxH:8,useRitmo:false,order:[],run:null,lastDay:'',closed:{},sched:{},brkH:10,standby:30},subs:{},log:{}}}
+function newState(){return {app:{v:4,days:[],dord:{},mode:'prio',defH:4,maxH:8,order:[],run:null,lastDay:'',closed:{},sched:{},brkH:10,standby:30},subs:{},log:{}}}
 function addDays(d,n){const x=new Date(d+'T00:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)}
 function monday(d){const x=new Date(d+'T00:00:00Z');return addDays(d,-((x.getUTCDay()+6)%7))}
 function minDate(...l){const v=l.filter(Boolean).sort();return v[0]||''}
@@ -65,7 +65,9 @@ function dayBlocks(app,day,rows){
   }
   return out;
 }
-/* Datos guardados con la versión 1 (una franja por día con on/ini/fin) pasan a franjas. */
+/* Conversión de datos antiguos. Se puede ejecutar varias veces sin cambiar nada.
+   v1 → franjas: una franja por día con on/ini/fin pasa a {slots}.
+   v4: sin fase de revisión ni interruptor de ritmo (la corrección es automática). */
 function migrateApp(app){
   if(!app)return app;
   const sc=app.sched||{},ns={};
@@ -83,7 +85,10 @@ function migrateApp(app){
     return o;
   });
   app.dord=app.dord&&typeof app.dord==='object'?app.dord:{};
-  app.v=3;
+  delete app.useRitmo;
+  const r=app.run;
+  if(r){if(r.phase==='review')r.phase='do';if(r.back==='review')r.back='do';if(r.pb&&r.pb.phase==='review')r.pb.phase='do'}
+  app.v=4;
   return app;
 }
 
@@ -107,7 +112,7 @@ function normalize(o){
   const limArr=Array.isArray(a.fechas_limite)&&a.fechas_limite.length?a.fechas_limite.map((l,i)=>({id:slug(l.id||l.nombre||String(i+1)),nombre:String(l.nombre||l.id||('Fecha '+(i+1))),fecha:dt(l.fecha,'fechas_limite['+i+'].fecha'),empezarAntes:Math.max(0,+l.empezar_antes||0)})).filter(l=>l.fecha):[];
   const limFallback=dt(a.fecha_limite,'Fecha límite general');
   if(!limArr.length&&limFallback)limArr.push({id:'examen',nombre:'Fecha límite',fecha:limFallback,empezarAntes:Math.max(0,+a.empezar_antes||0)});
-  const s={id,nombre:String(a.nombre||''),tipo:a.tipo==='proyecto'?'proyecto':'asignatura',limite:limArr[0]?.fecha||'',limites:limArr,prio:lv(a.prioridad,2),revDef:a.revision!==false,revPct:Math.max(0,+a.revision_reservada_pct||0),minDia:Math.max(0,+a.minimo_horas_dia||0),notas:String(a.notas||''),grupos:[]};
+  const s={id,nombre:String(a.nombre||''),tipo:a.tipo==='proyecto'?'proyecto':'asignatura',limite:limArr[0]?.fecha||'',limites:limArr,prio:lv(a.prioridad,2),minDia:Math.max(0,+a.minimo_horas_dia||0),notas:String(a.notas||''),grupos:[]};
   if(a.grupos!==undefined&&!Array.isArray(a.grupos))e.push('«grupos» debe ser una lista.');
   const gids=new Set(),tids=new Set(),deps=[];
   (a.grupos||[]).forEach((g,gi)=>{
@@ -116,7 +121,7 @@ function normalize(o){
     const tipo=['ejercicios','examen','bloque','recurrente','diaria'].includes(g.tipo)?g.tipo:'bloque';
     const G={id:gid,nombre:String(gn),tipo,prio:lv(g.prioridad,s.prio),freq:String(g.frecuencia||''),sim:!!g.simulacro,limite:dt(g.fecha_limite,`Grupo «${gn}»`),limiteId:g.limite_id?slug(g.limite_id):'',tareas:[]};
     if(tipo==='recurrente'){
-      G.minSem=+g.minutos_por_semana||0;G.bloque=+g.minutos_por_bloque||60;G.det=String(g.detalle||'');G.rev=g.revision;
+      G.minSem=+g.minutos_por_semana||0;G.bloque=+g.minutos_por_bloque||60;G.det=String(g.detalle||'');
       if(G.minSem<=0)e.push(`Grupo recurrente «${gn}»: falta «minutos_por_semana».`);
       if(tids.has(gid))e.push(`Identificador repetido: «${gid}».`);tids.add(gid);
     }else if(tipo==='diaria'){
@@ -133,7 +138,6 @@ function normalize(o){
         const T={id:tid,nombre:String(tn),det:String(t.detalle||''),min:min||0,limite:dt(t.fecha_limite,`Tarea «${tn}»`),limiteId:t.limite_id?slug(t.limite_id):'',dep:(Array.isArray(t.depende_de)?t.depende_de:[]).map(slug)};
         if(pd>0){T.minDia=pd;const de=dt(t.desde,`Tarea «${tn}»`);if(de)T.desde=de}
         if(t.prioridad!==undefined)T.prio=lv(t.prioridad,G.prio);
-        if(t.revision===true||t.revision===false)T.rev=t.revision;
         if(t.dep_ok)T.dep_ok=true;
         G.tareas.push(T);T.dep.forEach(x=>deps.push([tid,x,tn]));
       });
@@ -147,7 +151,7 @@ function normalize(o){
   return e.length?{ok:false,errors:e}:{ok:true,sub:s};
 }
 function emptyProgress(){return {lvl:{},mins:{},done:{},real:{},pin:{},target:'',pct:0,activa:true}}
-function emptySub(nombre,limite){const f=isDate(limite)?limite:'';return {id:slug(nombre),nombre:String(nombre).trim(),tipo:'asignatura',limite:f,limites:f?[{id:'examen',nombre:'Fecha límite',fecha:f,empezarAntes:0}]:[],prio:2,revDef:true,revPct:0,minDia:0,notas:'',grupos:[]}}
+function emptySub(nombre,limite){const f=isDate(limite)?limite:'';return {id:slug(nombre),nombre:String(nombre).trim(),tipo:'asignatura',limite:f,limites:f?[{id:'examen',nombre:'Fecha límite',fecha:f,empezarAntes:0}]:[],prio:2,minDia:0,notas:'',grupos:[]}}
 function taskCount(s){return s.grupos.reduce((a,g)=>a+(g.tipo==='recurrente'||g.tipo==='diaria'?1:(g.tareas||[]).length),0)}
 function subState(S,s,today){
   if(s.activa===false)return 'pausa';
@@ -159,8 +163,8 @@ function addManual(S,sid,o,now){
   const s=S.subs[sid];let g=s.grupos.find(x=>x.manual);
   if(!g){g={id:'manuales',nombre:'Añadidas a mano',tipo:'bloque',prio:s.prio,freq:'',sim:false,limite:'',tareas:[],manual:true};s.grupos.push(g)}
   const id='m-'+now.toString(36),t={id,nombre:String(o.nombre||'Tarea').trim(),det:o.det||'',min:+o.min||0,limite:'',dep:[],prio:o.prio??s.prio,manual:true};
-  if(o.extra){t.extra=true;t.rev=false}
-  if(+o.minDia>0){t.min=0;t.minDia=+o.minDia;t.rev=false;if(isDate(o.desde))t.desde=o.desde}
+  if(o.extra)t.extra=true;
+  if(+o.minDia>0){t.min=0;t.minDia=+o.minDia;if(isDate(o.desde))t.desde=o.desde}
   g.tareas.push(t);return sid+'/'+id;
 }
 function removeManual(S,key){
@@ -186,14 +190,75 @@ function applySub(S,nw){
 function exportSub(s){
   const lv=l=>({1:'alta',2:'media',3:'baja',0:'fuera'})[l];
   const lims=s.limites&&s.limites.length>1?{fechas_limite:s.limites.map(l=>({id:l.id,nombre:l.nombre,fecha:l.fecha,...(l.empezarAntes?{empezar_antes:l.empezarAntes}:{})}))}:{fecha_limite:s.limite||null,...(s.limites&&s.limites[0]&&s.limites[0].empezarAntes?{empezar_antes:s.limites[0].empezarAntes}:{})};
-  return {formato:FORMATO,asignatura:{id:s.id,nombre:s.nombre,tipo:s.tipo,prioridad:lv(s.prio),...lims,revision:s.revDef,revision_reservada_pct:s.revPct||0,notas:s.notas||undefined,minimo_horas_dia:s.minDia||undefined,grupos:s.grupos.filter(g=>!g.manual).map(g=>{const gb={id:g.id,nombre:g.nombre,tipo:g.tipo,prioridad:lv(g.prio),...(g.limiteId?{limite_id:g.limiteId}:{})};if(g.tipo==='recurrente')return{...gb,minutos_por_semana:g.minSem,minutos_por_bloque:g.bloque,detalle:g.det||undefined};if(g.tipo==='diaria')return{...gb,minutos_por_dia:g.minDia,detalle:g.det||undefined};return{...gb,frecuencia:g.freq||undefined,simulacro:g.sim||undefined,fecha_limite:g.limite||undefined,tareas:(g.tareas||[]).map(t=>({id:t.id,nombre:t.nombre,detalle:t.det||undefined,...(t.minDia?{minutos_por_dia:+s.mins[s.id+'/'+t.id]||t.minDia,desde:t.desde||undefined}:{minutos:+s.mins[s.id+'/'+t.id]||t.min}),prioridad:t.prio===undefined?undefined:lv(t.prio),fecha_limite:t.limite||undefined,...(t.limiteId?{limite_id:t.limiteId}:{}),depende_de:t.dep.length?t.dep:undefined,revision:t.rev}))}})}};
+  return {formato:FORMATO,asignatura:{id:s.id,nombre:s.nombre,tipo:s.tipo,prioridad:lv(s.prio),...lims,notas:s.notas||undefined,minimo_horas_dia:s.minDia||undefined,grupos:s.grupos.filter(g=>!g.manual).map(g=>{const gb={id:g.id,nombre:g.nombre,tipo:g.tipo,prioridad:lv(g.prio),...(g.limiteId?{limite_id:g.limiteId}:{})};if(g.tipo==='recurrente')return{...gb,minutos_por_semana:g.minSem,minutos_por_bloque:g.bloque,detalle:g.det||undefined};if(g.tipo==='diaria')return{...gb,minutos_por_dia:g.minDia,detalle:g.det||undefined};return{...gb,frecuencia:g.freq||undefined,simulacro:g.sim||undefined,fecha_limite:g.limite||undefined,tareas:(g.tareas||[]).map(t=>({id:t.id,nombre:t.nombre,detalle:t.det||undefined,...(t.minDia?{minutos_por_dia:+s.mins[s.id+'/'+t.id]||t.minDia,desde:t.desde||undefined}:{minutos:+s.mins[s.id+'/'+t.id]||t.min}),prioridad:t.prio===undefined?undefined:lv(t.prio),fecha_limite:t.limite||undefined,...(t.limiteId?{limite_id:t.limiteId}:{}),depende_de:t.dep.length?t.dep:undefined}))}})}};
 }
 
 /* Tareas */
 function allSegs(S){return Object.keys(S.log).sort().flatMap(k=>S.log[k])}
 function weeksOf(S){return [...new Set(S.app.days.map(x=>monday(x.d)))].sort()}
+/* Minutos de estudio de cada tarea según el temporizador: {clave: {d, r}}. Los tramos «r» son
+   de la antigua fase de revisión y cuentan como estudio de la tarea. */
+function segsByKey(S){
+  const o={};
+  for(const x of allSegs(S)){if(x.t!=='d'&&x.t!=='r')continue;const v=o[x.k]||(o[x.k]={d:0,r:0});v[x.t]+=(x.e-x.s)/60000}
+  return o;
+}
+
+/* Tiempo de las tareas
+   Hay un solo tiempo por tarea en toda la app: el corregido con tu ritmo. Si está empezada,
+   en todas partes se ve lo que le queda. Todo sale de times(), que usa buildItems:
+   - est: el estimado (el de la IA o el que pusiste en la asignatura).
+   - m: el corregido. Igual al estimado en tareas de tiempo fijo (bloques de la semana, tareas
+     de cada día y diarias) y en las de fuera del plan.
+   - spent: lo ya estudiado (todas las veces que la empezaste).
+   - left: lo que queda. Si ya te pasaste del corregido y no está hecha, quedan OVER_LEFT. */
+const OVER_LEFT=15;
+function times(est,f,spent){
+  est=Math.max(0,Math.round(+est||0));
+  const m=!est||f===1?est:Math.max(5,Math.round(est*f/5)*5),q=Math.max(0,spent||0);
+  const left=!q?m:q>=m?OVER_LEFT:Math.max(5,Math.round(m-q));
+  return {est,m,spent:Math.round(q),left};
+}
+/* Ritmo por tipo de tarea (ejercicios, examen, bloque y «mano» para las añadidas a mano):
+   cuánto tardas de verdad frente al estimado. Siempre activo.
+   - Cuentan las tareas de una vez acabadas con tiempo real. Se descartan las raras: menos de
+     3 min reales, o un real menor que 0,3 o mayor que 3,5 veces el estimado (dejada en marcha…).
+   - Lo reciente pesa más: el peso se reduce a la mitad cada RIT_HALF días antes de la última
+     tarea acabada.
+   - Con pocos datos se queda cerca de 1: el ritmo de un tipo en todas las asignaturas tira
+     hacia 1 como si hubiera RIT_K0 tareas exactas, y el de una asignatura tira hacia el de su
+     tipo como si hubiera RIT_K1 tareas a ese ritmo. Se trabaja con logaritmos (×2 y ×0,5 se
+     compensan).
+   - En tareas con tramos de la antigua revisión, solo cuenta el tiempo de hacer, porque su
+     estimado no la incluía.
+   Devuelve f(sid, tipo) → factor entre RIT_LO y RIT_HI, y la lista de muestras. */
+const RIT_HALF=30,RIT_K0=2,RIT_K1=3,RIT_LO=0.5,RIT_HI=2.5;
+function rhythm(S,segs){
+  segs=segs||segsByKey(S);const smp=[];
+  const realOf=(s,k)=>{const g=segs[k];if(g&&g.r>0)return g.d;return +(s.real||{})[k]||(g?g.d:0)};
+  const add=(sid,tipo,k,est,real,day)=>{if(!(est>0)||!(real>=3))return;const r=real/est;if(r<0.3||r>3.5)return;smp.push({sid,tipo,k,est,real,r,day:isDate(day)?day:''})};
+  for(const sid of Object.keys(S.subs)){
+    const s=S.subs[sid];if(!s||!s.grupos)continue;const dn=s.done||{},mins=s.mins||{};
+    for(const g of s.grupos){
+      if(g.tipo==='recurrente'||g.tipo==='diaria')continue;
+      const tipo=g.manual?'mano':g.tipo,ts=g.tareas||[];
+      if(g.sim){const gk=sid+'/g:'+g.id,one=ts.filter(t=>!t.minDia);if(one.length&&one.every(t=>dn[sid+'/'+t.id]))add(sid,tipo,gk,one.reduce((a,t)=>a+(+mins[sid+'/'+t.id]||t.min),0),realOf(s,gk),dn[sid+'/'+one[0].id]);continue}
+      for(const t of ts){const k=sid+'/'+t.id;if(t.minDia||t.extra||!dn[k])continue;add(sid,tipo,k,+mins[k]||t.min,realOf(s,k),dn[k])}
+    }
+  }
+  const last=smp.reduce((a,x)=>x.day>a?x.day:a,''),age=d=>last&&d?Math.max(0,(Date.parse(last)-Date.parse(d))/864e5):0;
+  smp.forEach(x=>{x.w=Math.pow(0.5,age(x.day)/RIT_HALF)});
+  const G={},L={};
+  for(const x of smp){const g=G[x.tipo]||(G[x.tipo]={w:0,l:0});g.w+=x.w;g.l+=x.w*Math.log(x.r);const k=x.sid+'|'+x.tipo,l=L[k]||(L[k]={w:0,l:0});l.w+=x.w;l.l+=x.w*Math.log(x.r)}
+  const gl=t=>G[t]?G[t].l/(G[t].w+RIT_K0):0;
+  const f=(sid,tipo)=>{if(!G[tipo])return 1;const l=L[sid+'|'+tipo],v=l?(l.l+RIT_K1*gl(tipo))/(l.w+RIT_K1):gl(tipo);return Math.min(RIT_HI,Math.max(RIT_LO,Math.exp(v)))};
+  return {f,samples:smp};
+}
 function buildItems(S,today){
   const out=[],active=S.app.order.filter(id=>S.subs[id]&&S.subs[id].activa!==false);
+  const segs=segsByKey(S),rit=rhythm(S,segs),sp=k=>segs[k]?segs[k].d+segs[k].r:0;
+  /* tm: tiempos de la tarea; f = 1 para las de tiempo fijo. */
+  const tm=(k,est,f)=>times(est,f,sp(k));
   const rank=[...active].sort((a,b)=>S.subs[a].prio-S.subs[b].prio||S.app.order.indexOf(a)-S.app.order.indexOf(b));
   for(const sid of active){
     const s=S.subs[sid],sr=rank.indexOf(sid);
@@ -209,7 +274,7 @@ function buildItems(S,today){
             const key=`${sid}/${g.id}@${w}#${k+1}`,m=k<n-1?g.bloque:g.minSem-g.bloque*(n-1),done=s.done[key];
             const limit=minDate(addDays(w,7),lim);
             if(!done&&limit<=today)continue;
-            out.push({...base,key,ti:k,name:`${g.nombre} · ${k+1} de ${n}`,det:g.det||'Bloque de la semana del '+w.slice(8)+'/'+w.slice(5,7),m:+s.mins[key]||m,base:m,lvl:s.lvl[gk]??g.prio,limit,notBefore:w,deps:[],rev:g.rev??s.revDef,done:done||''});
+            out.push({...base,key,ti:k,tipo:'recurrente',name:`${g.nombre} · ${k+1} de ${n}`,det:g.det||'Bloque de la semana del '+w.slice(8)+'/'+w.slice(5,7),...tm(key,+s.mins[key]||m,1),base:m,lvl:s.lvl[gk]??g.prio,limit,notBefore:w,deps:[],done:done||''});
           }
         }
       }else if(g.tipo==='diaria'){
@@ -223,11 +288,11 @@ function buildItems(S,today){
           if(notBef&&d<notBef)continue;
           const key=`${sid}/${g.id}@${d}`;
           const dayLim=lim?minDate(addDays(d,1),lim):addDays(d,1);
-          out.push({...base,key,ti:0,name:g.nombre,det:g.det||'',m:g.minDia,base:g.minDia,lvl:s.lvl[gk]??g.prio,limit:dayLim,notBefore:d,deps:[],rev:false,done:s.done&&s.done[key]?s.done[key]:'',mandatory:true});
+          out.push({...base,key,ti:0,tipo:'diaria',name:g.nombre,det:g.det||'',...tm(key,g.minDia,1),base:g.minDia,lvl:s.lvl[gk]??g.prio,limit:dayLim,notBefore:d,deps:[],done:s.done&&s.done[key]?s.done[key]:'',mandatory:true});
         }
       }else if(g.sim){
-        const pend=g.tareas.filter(t=>!s.done[sid+'/'+t.id]),list=pend.length?pend:g.tareas,m=list.reduce((a,t)=>a+(+s.mins[sid+'/'+t.id]||t.min),0);
-        out.push({...base,key:gk,ti:0,unit:true,children:list.map(t=>sid+'/'+t.id),name:g.nombre+' · simulacro',det:list.length+' partes con un solo temporizador',m,base:m,lvl:s.lvl[gk]??g.prio,limit:lim,notBefore:'',deps:[],rev:s.revDef,done:pend.length?'':(s.done[sid+'/'+g.tareas[0].id]||'x')});
+        const pend=g.tareas.filter(t=>!s.done[sid+'/'+t.id]),list=pend.length?pend:g.tareas,m=list.reduce((a,t)=>a+(+s.mins[sid+'/'+t.id]||t.min),0),tipo=g.manual?'mano':g.tipo;
+        out.push({...base,key:gk,ti:0,tipo,unit:true,children:list.map(t=>sid+'/'+t.id),name:g.nombre+' · simulacro',det:list.length+' partes con un solo temporizador',...tm(gk,m,rit.f(sid,tipo)),base:m,lvl:s.lvl[gk]??g.prio,limit:lim,notBefore:'',deps:[],done:pend.length?'':(s.done[sid+'/'+g.tareas[0].id]||'x')});
       }else(g.tareas||[]).forEach((t,ti)=>{
         const key=sid+'/'+t.id;
         /* Tarea abierta: un rato cada día de estudio hasta que se marque acabada (s.done[key]).
@@ -237,14 +302,15 @@ function buildItems(S,today){
           const tLim=minDate(t.limite,getLimitDate(s,t.limiteId||g.limiteId)),from=t.desde||'';
           for(const {d} of S.app.days){
             if(d<today||(from&&d<from)||(tLim&&d>=tLim))continue;
-            const k=key+'@'+d,m=+s.mins[key]||t.minDia;
-            out.push({...base,key:k,taskKey:key,open:true,ti,name:g.manual?t.nombre:g.nombre+' · '+t.nombre,det:t.det,m,base:t.minDia,lvl:s.lvl[key]??t.prio??g.prio,limit:addDays(d,1),notBefore:d,deps:[],rev:false,done:s.done[k]||'',manual:!!t.manual});
+            const k=key+'@'+d;
+            out.push({...base,key:k,taskKey:key,open:true,ti,tipo:'abierta',name:g.manual?t.nombre:g.nombre+' · '+t.nombre,det:t.det,...tm(k,+s.mins[key]||t.minDia,1),base:t.minDia,lvl:s.lvl[key]??t.prio??g.prio,limit:addDays(d,1),notBefore:d,deps:[],done:s.done[k]||'',manual:!!t.manual});
           }
           return;
         }
         const tLim=minDate(t.limite,getLimitDate(s,t.limiteId||g.limiteId));
         const notBef=getNotBefore(s,t.limiteId||g.limiteId);
-        out.push({...base,key,ti,whole:g.tipo==='examen',name:g.manual?t.nombre:g.nombre+' · '+t.nombre,det:t.det,m:+s.mins[key]||t.min,base:t.min,lvl:s.lvl[key]??t.prio??g.prio,limit:tLim,notBefore:notBef,deps:t.dep.map(x=>sid+'/'+x),rev:t.rev??s.revDef,done:s.done[key]||'',libre:!!t.extra&&!t.min,extra:!!t.extra,manual:!!t.manual});
+        const tipo=g.manual?'mano':g.tipo;
+        out.push({...base,key,ti,tipo,whole:g.tipo==='examen',name:g.manual?t.nombre:g.nombre+' · '+t.nombre,det:t.det,...tm(key,+s.mins[key]||t.min,t.extra?1:rit.f(sid,tipo)),base:t.min,lvl:s.lvl[key]??t.prio??g.prio,limit:tLim,notBefore:notBef,deps:t.dep.map(x=>sid+'/'+x),done:s.done[key]||'',libre:!!t.extra&&!t.min,extra:!!t.extra,manual:!!t.manual});
       });
     });
   }
@@ -253,34 +319,23 @@ function buildItems(S,today){
 function cmpItems(a,b){return a.lvl-b.lvl||(a.limit||FAR).localeCompare(b.limit||FAR)||a.sr-b.sr||a.gi-b.gi||a.ti-b.ti}
 function getLimitDate(s,limiteId){if(!limiteId)return s.limite||'';const l=(s.limites||[]).find(x=>x.id===limiteId);return l?l.fecha:(s.limite||'')}
 function getNotBefore(s,limiteId){const l=s.limites&&s.limites.find(x=>x.id===limiteId);if(!l||!l.fecha||!l.empezarAntes)return '';return addDays(l.fecha,-l.empezarAntes)}
-function pace(S,sid){
-  let e=0,r=0;const s=S.subs[sid];if(!s)return {ritmo:1,logged:false};
-  for(const it of buildItems(S,'0000-00-00'))if(it.sid===sid&&it.done&&s.real[it.key]){e+=it.m;r+=s.real[it.key]}
-  return {ritmo:e?r/e:1,logged:e>0};
-}
 function allocate(S,today,opt){
   opt=opt||{};
   const app=S.app,src=opt.days||app.days,days=[...src].sort((a,b)=>a.d<b.d?-1:1).map(x=>({d:x.d,h:+x.h||0,closed:!!app.closed[x.d]||x.d<today}));
-  const segs=allSegs(S),study={},spent={};
+  const segs=allSegs(S),study={},studyBy={};
   const subDay={};
-  for(const x of segs){if(x.t!=='d'&&x.t!=='r')continue;const m=(x.e-x.s)/60000;study[x.d]=(study[x.d]||0)+m;spent[x.k]=(spent[x.k]||0)+m;subDay[x.d+'|'+x.a]=(subDay[x.d+'|'+x.a]||0)+m}
-  const rem={},plan={},orphan=[];
+  for(const x of segs){if(x.t!=='d'&&x.t!=='r')continue;const m=(x.e-x.s)/60000;study[x.d]=(study[x.d]||0)+m;subDay[x.d+'|'+x.a]=(subDay[x.d+'|'+x.a]||0)+m;const b=studyBy[x.d]||(studyBy[x.d]={});b[x.a]=(b[x.a]||0)+m}
+  const rem={},plan={};
   days.forEach(x=>{rem[x.d]=x.closed?0:Math.max(0,x.h*60-Math.round(study[x.d]||0));plan[x.d]=[]});
-  const items=buildItems(S,today),factor={};
-  for(const sid of app.order)factor[sid]=app.useRitmo?pace(S,sid).ritmo:1;
-  const doneKeys=new Set();
+  const items=buildItems(S,today);
   for(const it of items){
-    if(!it.done)continue;doneKeys.add(it.key);
+    if(!it.done||!plan[it.done])continue;
     const s=S.subs[it.sid],m=+s.real[it.key]||it.m,row={it,m,part:0,parts:1,done:true};
-    if(plan[it.done]){plan[it.done].push(row);const dd=days.find(x=>x.d===it.done);if(!dd.closed&&!study[it.done])rem[it.done]=Math.max(0,rem[it.done]-m)}else orphan.push(row);
+    plan[it.done].push(row);const dd=days.find(x=>x.d===it.done);if(!dd.closed&&!study[it.done])rem[it.done]=Math.max(0,rem[it.done]-m);
   }
   const cap=Object.values(rem).reduce((a,b)=>a+b,0);
-  const pend=items.filter(i=>!i.done&&i.lvl>0&&!i.libre).sort(cmpItems).map(it=>{
-    const s=S.subs[it.sid],b=Math.round(it.m*(1+(s.revPct||0)/100)*factor[it.sid]);
-    let q=spent[it.key]||0;
-    const left=q?Math.max(5,Math.round(b-q)):b;
-    return {it:{...it},total:left,left};
-  });
+  /* Lo que queda de cada tarea sale de buildItems (tiempo corregido menos lo estudiado). */
+  const pend=items.filter(i=>!i.done&&i.lvl>0&&!i.libre).sort(cmpItems).map(it=>({it:{...it},total:it.left,left:it.left}));
   const byKey=new Map(pend.map(p=>[p.it.key,p]));
   for(let i=0,ch=true;ch&&i<pend.length;i++){ch=false;for(const p of pend)for(const k of p.it.deps){const q=byKey.get(k);if(q&&p.it.limit&&(!q.it.limit||p.it.limit<q.it.limit)){q.it.limit=p.it.limit;ch=true}}}
   pend.sort((a,b)=>cmpItems(a.it,b.it));
@@ -367,7 +422,7 @@ function allocate(S,today,opt){
   for(const d of dayList)for(const r of plan[d])if(r.part&&r.part<r.parts){const c=chunks.get(r.it.key),nx=c[r.part];r.nextDay=dayList.find(x=>plan[x].includes(nx))}
   const lost=pend.filter(p=>p.left>0).map(p=>({it:p.it,left:p.left,late:!!p.it.limit&&open.some(d=>d>=p.it.limit)}));
   const late=lost.filter(l=>l.late);
-  return {days,plan,rem,cap,pend,lost,late,orphan,items,spent,study,byKey,warn};
+  return {days,plan,rem,cap,pend,lost,late,items,study,studyBy,byKey,warn};
 }
 
 /* Objetivos */
@@ -430,9 +485,9 @@ function nextKey(S,today,prev,skip){
 }
 function pushSeg(S,seg){const k=seg.d.slice(0,7);(S.log[k]=S.log[k]||[]).push(seg)}
 function closeSeg(S,now){
-  const r=S.app.run;if(!r||!['do','review','break','pause'].includes(r.phase))return;
+  const r=S.app.run;if(!r||!['do','break','pause'].includes(r.phase))return;
   const e=Math.max(now,r.since);
-  if(e>r.since)pushSeg(S,{t:{do:'d',review:'r',break:'b',pause:'p'}[r.phase],k:r.key,a:r.sid,d:r.day,s:r.since,e});
+  if(e>r.since)pushSeg(S,{t:{do:'d',break:'b',pause:'p'}[r.phase],k:r.key,a:r.sid,d:r.day,s:r.since,e});
 }
 function startDay(S,day,now){
   if(S.app.run)return;
@@ -489,24 +544,25 @@ function finishTask(S,now){
 function nextStep(S,now){
   const r=S.app.run;if(!r)return;
   if(r.phase==='break'){closeSeg(S,now);r.phase=r.back;r.back=null;r.since=now}
-  const it=findItem(S,r.key,r.day);
-  if(r.phase==='do'){closeSeg(S,now);if(it&&it.rev){r.phase='review';r.since=now}else finishTask(S,now)}
-  else if(r.phase==='review'){closeSeg(S,now);finishTask(S,now)}
+  if(r.phase==='do'){closeSeg(S,now);finishTask(S,now)}
 }
 function endDay(S,now){const r=S.app.run;if(!r)return;closeSeg(S,now);closeLibre(S);S.app.closed[r.day]=true;S.app.lastDay=r.day;S.app.run=null}
 function discardRun(S){const r=S.app.run;if(!r)return;closeLibre(S);S.app.closed[r.day]=true;S.app.lastDay=r.day;S.app.run=null}
 function switchTask(S,key,now){const r=S.app.run;if(!r)return;closeSeg(S,now);closeLibre(S);r.pb=null;r.key=key;r.sid=key.split('/')[0];r.phase='do';r.back=null;r.since=now}
 function trimRun(S,mins,now){const r=S.app.run;if(r)r.since=Math.min(now,r.since+mins*60000)}
-function clock(S,now,today){
-  const r=S.app.run,cur=r?Math.max(0,now-r.since):0;let doM=0,rev=0,sDay=0,bDay=0;
+/* Reloj de la sesión. doM: todo lo estudiado en la tarea (cualquier día). left: lo que queda
+   del tiempo corregido (negativo si te pasas). La tarea en curso se puede pasar ya buscada
+   (it) para no rehacer la lista de tareas en cada tic. */
+function clock(S,now,today,it){
+  const r=S.app.run,cur=r?Math.max(0,now-r.since):0;let doM=0,sDay=0,bDay=0;
   for(const x of allSegs(S)){
     const ms=x.e-x.s;
-    if(r&&x.k===r.key){if(x.t==='d')doM+=ms;if(x.t==='r')rev+=ms}
+    if(r&&x.k===r.key&&(x.t==='d'||x.t==='r'))doM+=ms;
     if(r&&x.d===r.day){if(x.t==='b')bDay+=ms;else if(x.t!=='p')sDay+=ms}
   }
-  if(r){if(r.phase==='do'){doM+=cur;sDay+=cur}if(r.phase==='review'){rev+=cur;sDay+=cur}if(r.phase==='break')bDay+=cur}
-  const it=r&&r.key?findItem(S,r.key,r.day):null;
-  return {cur,doM,rev,sDay,bDay,left:it?it.m*60000-doM:0,it};
+  if(r){if(r.phase==='do'){doM+=cur;sDay+=cur}if(r.phase==='break')bDay+=cur}
+  if(it===undefined)it=r&&r.key?findItem(S,r.key,r.day):null;
+  return {cur,doM,sDay,bDay,left:it?it.m*60000-doM:0,it};
 }
 /* Avisos de la sesión para la pantalla de bloqueo. Cada 50 min de estudio seguido toca un
    descanso de 10. Una pausa o un hueco de 10 min o más cuenta como descanso. Devuelve los
@@ -526,12 +582,12 @@ function alerts(S){
   const r=S.app.run;if(!r)return [];
   const out=[],it=r.key?findItem(S,r.key,r.day):null,add=(kind,at,title,body)=>out.push({id:kind+'-'+Math.round(at/1000),kind,at,title,body});
   const what=it?it.subName+' · '+it.name:'';
-  if(r.phase==='do'||r.phase==='review'){
+  if(r.phase==='do'){
     const st=stint(S);
     if(st<BRK_EVERY*60000)add('brk',r.since+BRK_EVERY*60000-st,'Toca descanso','Llevas '+BRK_EVERY+' min estudiando sin parar. Descansa '+BRK_LEN+' min.');
   }
   if(r.phase==='do'&&it&&!it.libre&&it.m>0){
-    const left=clock(S,r.since).left;
+    const left=clock(S,r.since,r.day,it).left;
     if(left>0)add('tarea',r.since+left,'Tiempo cumplido',what+': ya llevas los '+fmt(it.m)+' previstos.');
   }
   if(r.phase==='break')add('fin',r.since+BRK_LEN*60000,'Se acabó el descanso',what?'Vuelve a '+what+'.':'Vuelve al estudio.');
@@ -542,7 +598,7 @@ function fmtClock(ms){
   return (ms<0&&a>0?'−':'')+(h?h+':'+p(m):p(m))+':'+p(x);
 }
 
-/* Resumen de un día: estudio real (hacer + revisar), previsto, descansos, pausas, bloque más
+/* Resumen de un día: estudio real, previsto, descansos, pausas, bloque más
    largo sin parar, reparto por asignatura y tareas hechas ese día con lo que tardaste. */
 function dayStats(S,d,now){
   const c={log:{},app:{run:S.app.run&&{...S.app.run}}};
@@ -557,13 +613,28 @@ function dayStats(S,d,now){
   }
   maxStint=Math.max(maxStint,cur);
   const day=S.app.days.find(y=>y.d===d),plan=day?(+day.h||0)*60:0;
-  const tasks=buildItems(S,'0000-00-00').filter(i=>i.done===d).map(i=>({key:i.key,sid:i.sid,name:i.name,subName:i.subName,est:i.m,real:byKey[i.key]||+(S.subs[i.sid].real||{})[i.key]||0}));
+  const tasks=buildItems(S,'0000-00-00').filter(i=>i.done===d).map(i=>({key:i.key,sid:i.sid,name:i.name,subName:i.subName,est:i.est,m:i.m,real:byKey[i.key]||+(S.subs[i.sid].real||{})[i.key]||0}));
   return {d,plan,study,brk,nBreaks,paus,maxStint,bySub,tasks};
 }
 
 /* Datos */
+/* Lista de tareas para contarlas: las de una vez (cada parte de un simulacro cuenta) y las de
+   cada día una sola vez, hechas el día que se acaban. No cuentan los bloques de la semana, las
+   diarias ni las de fuera del plan. lvl 0 es «fuera». */
+function taskList(S,scope){
+  const out=[],ids=scope?[scope]:Object.keys(S.subs);
+  for(const sid of ids){
+    const s=S.subs[sid];if(!s||!s.grupos)continue;const dn=s.done||{},lv=s.lvl||{};
+    for(const g of s.grupos){
+      if(g.tipo==='recurrente'||g.tipo==='diaria')continue;
+      for(const t of g.tareas||[]){const k=sid+'/'+t.id;if(t.extra)continue;out.push({key:k,sid,active:s.activa!==false,lvl:g.sim?lv[sid+'/g:'+g.id]??g.prio:lv[k]??t.prio??g.prio,done:dn[k]||''})}
+    }
+  }
+  return out;
+}
 /* Estadísticas. rng = {from, to} (AAAA-MM-DD, ambos incluidos) limita a ese periodo:
-   tramos del temporizador, días con su previsto y tareas acabadas en él. */
+   tramos del temporizador, días con su previsto y tareas acabadas en él.
+   Estudio = tramos de hacer (y los de la antigua revisión). */
 function stats(S,today,now,scope,rng){
   const inR=d=>!rng||(d>=rng.from&&d<=rng.to);
   const c={log:{},app:{run:S.app.run&&{...S.app.run}}};
@@ -572,32 +643,33 @@ function stats(S,today,now,scope,rng){
   let log=allSegs(c).sort((a,b)=>a.s-b.s);
   if(scope)log=log.filter(x=>x.a===scope);
   if(rng)log=log.filter(x=>inR(x.d));
-  const dmap={},day=d=>dmap[d]||(dmap[d]={d,plan:0,dom:0,rev:0,brk:0,tasks:0,logged:false,bySub:{},tasksBy:{}});
+  const dmap={},day=d=>dmap[d]||(dmap[d]={d,plan:0,study:0,brk:0,tasks:0,logged:false,bySub:{},tasksBy:{}});
   if(!scope)for(const x of S.app.days)if(inR(x.d))day(x.d).plan=(+x.h||0)*60;
   const stints=[],breaks=[];let cur=0,pd=null,paus=0;const m=x=>(x.e-x.s)/60000;
   for(const x of log){
     const o=day(x.d);o.logged=true;
     if(x.t==='p'){paus+=m(x);continue}
     if(x.t==='b'){o.brk+=m(x);breaks.push(m(x));if(cur)stints.push(cur);cur=0}
-    else{if(pd&&pd!==x.d&&cur){stints.push(cur);cur=0}cur+=m(x);if(x.t==='d')o.dom+=m(x);else o.rev+=m(x);o.bySub[x.a]=(o.bySub[x.a]||0)+m(x)}
+    else{if(pd&&pd!==x.d&&cur){stints.push(cur);cur=0}cur+=m(x);o.study+=m(x);o.bySub[x.a]=(o.bySub[x.a]||0)+m(x)}
     pd=x.d;
   }
   if(cur)stints.push(cur);
+  for(const t of taskList(S,scope))if(isDate(t.done)&&inR(t.done)){const o=day(t.done);o.tasks++;o.tasksBy[t.sid]=(o.tasksBy[t.sid]||0)+1}
   const items=buildItems(S,'0000-00-00').filter(i=>!scope||i.sid===scope);
-  const sum=(l,f)=>l.reduce((a,x)=>a+f(x),0),rows={};let over=0,nt=0,estT=0,domT=0,extraMin=0,extraN=0;
+  const sum=(l,f)=>l.reduce((a,x)=>a+f(x),0),rows={},byK={};let over=0,nt=0,estT=0,realT=0,extraMin=0,extraN=0;
+  for(const x of log)if(x.t==='d'||x.t==='r')byK[x.k]=(byK[x.k]||0)+m(x);
   for(const it of items){
-    if(!it.done||!inR(it.done))continue;if(dmap[it.done]||it.done!=='x'){const o=day(it.done);o.tasks++;o.tasksBy[it.sid]=(o.tasksBy[it.sid]||0)+1}
-    const l=log.filter(x=>x.k===it.key&&(x.t==='d'||x.t==='r'));if(!l.length)continue;
-    const d=sum(l.filter(x=>x.t==='d'),m),r=sum(l.filter(x=>x.t==='r'),m);
-    if(it.extra){extraMin+=d+r;extraN++;continue}
-    const nm=scope?it.gName:it.subName,o=rows[nm]||(rows[nm]={name:nm,n:0,est:0,dom:0,rev:0});
-    o.n++;o.est+=it.m;o.dom+=d;o.rev+=r;nt++;estT+=it.m;domT+=d;if(d>it.m)over++;
+    if(!it.done||!inR(it.done)||it.open||!byK[it.key])continue;
+    const real=byK[it.key];
+    if(it.extra){extraMin+=real;extraN++;continue}
+    const nm=scope?it.gName:it.subName,o=rows[nm]||(rows[nm]={name:nm,n:0,est:0,real:0});
+    o.n++;o.est+=it.est;o.real+=real;nt++;estT+=it.est;realT+=real;if(real>it.est)over++;
   }
   const days=Object.values(dmap).sort((a,b)=>a.d<b.d?-1:1),counted=days.filter(o=>o.d<today||S.app.closed[o.d]||o.logged);
-  const dom=sum(days,o=>o.dom),rev=sum(days,o=>o.rev),brk=sum(days,o=>o.brk),bySub={},tasksBy={};
+  const study=sum(days,o=>o.study),brk=sum(days,o=>o.brk),bySub={},tasksBy={};
   for(const x of log)if(x.t==='d'||x.t==='r')bySub[x.a]=(bySub[x.a]||0)+m(x);
   for(const o of days)for(const k in o.tasksBy)tasksBy[k]=(tasksBy[k]||0)+o.tasksBy[k];
-  return {days,dom,rev,brk,paus,extraMin,extraN,study:dom+rev,planned:sum(counted,o=>o.plan),stints,breaks,rows:Object.values(rows),over,nt,estT,domT,bySub,tasksBy,tasks:sum(days,o=>o.tasks),
+  return {days,brk,paus,extraMin,extraN,study,planned:sum(counted,o=>o.plan),stints,breaks,rows:Object.values(rows),over,nt,estT,realT,bySub,tasksBy,tasks:sum(days,o=>o.tasks),
     meanStint:stints.length?sum(stints,x=>x)/stints.length:0,maxStint:stints.length?Math.max(...stints):0,meanBreak:breaks.length?sum(breaks,x=>x)/breaks.length:0};
 }
 /* Minutos por hora de un día (hora local), por asignatura y de descanso, para la gráfica diaria.
@@ -623,4 +695,4 @@ function nh(x){return x%1?dec(x,2).replace(/0$/,''):String(x)}
 function hh(x){return nh(x)+' h'}
 
 
-export {hourly,closeOpen,finishOpen,startOpen,alerts,BRK_EVERY,BRK_LEN,dayStats,pinTask,setDayOrder,DAY_START,DAY_END,FAR,FORMATO,LVIN,LV,MIN_CHUNK,addDays,addManual,allSegs,allocate,applySub,brkK,buildItems,carryOver,changes,cleanSlots,clock,clockAt,closeLibre,closeSeg,cmpItems,dayBlocks,dec,diffSub,discardRun,emptyProgress,emptySub,endDay,exportSub,findItem,finishTask,fmt,fmtClock,freeLog,getLimitDate,getNotBefore,goBreak,goPause,hh,isDate,ladder,makeDay,markDone,migrateApp,minDate,monday,newState,nextKey,nextStep,nh,normalize,objectives,okWith,pace,parseText,proposeNew,proposeStretch,pushSeg,removeManual,resumeWork,schedSlots,slotsHours,slug,startDay,startExtra,stats,studyHours,subState,switchTask,targetRow,taskCount,taskIndex,toClock,toMin,toTime,trimRun,unmarkDone,unpause,weekIdx,weeksOf,withHours};
+export {OVER_LEFT,times,rhythm,segsByKey,taskList,hourly,closeOpen,finishOpen,startOpen,alerts,BRK_EVERY,BRK_LEN,dayStats,pinTask,setDayOrder,DAY_START,DAY_END,FAR,FORMATO,LVIN,LV,MIN_CHUNK,addDays,addManual,allSegs,allocate,applySub,brkK,buildItems,carryOver,changes,cleanSlots,clock,clockAt,closeLibre,closeSeg,cmpItems,dayBlocks,dec,diffSub,discardRun,emptyProgress,emptySub,endDay,exportSub,findItem,finishTask,fmt,fmtClock,freeLog,getLimitDate,getNotBefore,goBreak,goPause,hh,isDate,ladder,makeDay,markDone,migrateApp,minDate,monday,newState,nextKey,nextStep,nh,normalize,objectives,okWith,parseText,proposeNew,proposeStretch,pushSeg,removeManual,resumeWork,schedSlots,slotsHours,slug,startDay,startExtra,stats,studyHours,subState,switchTask,targetRow,taskCount,taskIndex,toClock,toMin,toTime,trimRun,unmarkDone,unpause,weekIdx,weeksOf,withHours};
