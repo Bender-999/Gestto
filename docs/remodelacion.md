@@ -2,7 +2,7 @@
 
 Plan acordado con el usuario el 9 de diciembre de 2026. Primero se concretan todos los puntos; después se construye por partes, cada una en su rama y con su solicitud de cambios. Cuando una parte se construya, sus decisiones pasan a `decisiones.md`.
 
-Estado: puntos 1 a 6 concretados (quedan detalles abajo); punto 7 (estilo) se hará al final. Construido: partes 1 y 2 (puntos 1 a 4).
+Estado: puntos 1 a 6 concretados (quedan detalles abajo); punto 7 (estilo) se hará al final. Construido: partes 1 a 3 (puntos 1 a 5, salvo clases y asistencia).
 
 ## 1. Revisión: incoherencias encontradas
 
@@ -106,8 +106,7 @@ Documentos de ejemplo ya revisados:
 - Diseño Gráfico 2026-27: dos partes (Diseño 65 %, Información Técnica 35 %) con mínimo de 3 para hacer media, PEI que solo libera Información Técnica (semana 13) y trabajos voluntarios que suman hasta 1,5 puntos.
 - Calendario escolar 2026-27 de la ETSIAE y horarios del primer cuatrimestre de tercero (hasta el 23 de octubre y desde el 26), con una columna por especialidad.
 
-Por concretar:
-- El identificador del formato nuevo (propuesta: `hoja-carga/2`, y la app sigue leyendo `hoja-carga/1`).
+Decidido: el formato nuevo es `hoja-carga/2`, y la app sigue leyendo `hoja-carga/1`.
 
 ## 6. Créditos y pesos
 
@@ -133,7 +132,7 @@ Se hará al terminar lo demás. Propuesta de proceso: cuando lo demás esté con
 
 1. Tiempo único de las tareas, sin revisión, corrección por tipo (puntos 1 y 2) y arreglos de la revisión. **Hecho.** Quedan para la parte 3, porque el modelo nuevo los sustituye: editar varias fechas límite, la «fecha cercana» (`standby`) y los dos `minDia`.
 2. Tareas flexibles en la sesión (punto 3) y sesión en horizontal (punto 4). **Hecho.**
-3. Modelo nuevo: cuatrimestres, asignaturas con pruebas, proyectos, migración de datos (punto 5). Sube `app.v`.
+3. Modelo nuevo: cuatrimestres, asignaturas con pruebas, proyectos, migración de datos (punto 5). Sube `app.v`. **Hecho** (`app.v` 5).
 4. Clases y asistencia (punto 5) y créditos (punto 6).
 5. Peso de las tareas (punto 6).
 6. Estilo nuevo (punto 7).

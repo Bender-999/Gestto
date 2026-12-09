@@ -80,3 +80,17 @@ Estas respuestas las dio el usuario. No se cambian sin preguntarle.
 | Deshacer en la sesión | «Tarea hecha», «Acabada», «Dar por hecha», «Dejar a medias» y «Saltar» llevan aviso con «Deshacer», que vuelve a la misma tarea con el cronómetro como estaba |
 | Móvil en horizontal | Solo la sesión de la versión simplificada: a la izquierda la tarea y el cronómetro; a la derecha los botones uno encima de otro. Todo sin bajar, también a pantalla completa |
 
+## Remodelación, parte 3 (9 de diciembre de 2026)
+
+| Tema | Decisión |
+|---|---|
+| Formato de los textos nuevos | `hoja-carga/2`, con `tipo`: calendario, asignatura, tareas o proyecto. La app sigue leyendo `hoja-carga/1` |
+| A qué prueba va una tarea | A la siguiente prueba de tu camino que evalúe su tema. Una prueba aprobada (o compensada) libera el bloque y sus tareas salen del plan. Pasada sin nota, la app la pide y mientras las tareas van a la siguiente |
+| Margen | El temario de un examen (parcial, final, test, oral) debe estar hecho 3 días antes. Los simulacros van en esos 3 días. Las entregas y los hitos no llevan margen |
+| Sin créditos | El plan cuenta la asignatura como de 6 ECTS y lo avisa en su ficha |
+| Fechas aproximadas | Si la guía solo da la semana, el viernes de esa semana. Un final sin fecha, el primer día de su periodo de exámenes. Se cambian a mano en la ficha |
+| Sin nota | «No lleva nota» cierra una prueba (entregas o fechas límite antiguas) como superada |
+| Datos antiguos | Las fechas límite pasan a pruebas. «Unir asignaturas» propone las que parecen la misma por el nombre; al unir, descarga antes una copia de todos los datos |
+| Terminada | Pasado su cuatrimestre (hasta la extraordinaria si no está aprobada) o a mano. Sale del plan y conserva sus datos |
+| Proyectos | Horas por semana repartidas entre los días de estudio de cada semana, como una tarea de cada día. Hitos con fecha |
+

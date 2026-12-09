@@ -4,7 +4,7 @@
    - data-act, data-view, data-scope, etc.: acciones concretas (ver el manejador de click). */
 import * as L from './logic.js';
 import {SAMPLE} from './sample.js';
-import {PROMPT} from './prompt.js';
+import {PROMPT, PROMPT_CAL, PROMPT_FICHA, PROMPT_TAREAS} from './prompt.js';
 import {openStore} from './storage.js';
 import {esc, stepper, seg, chips, blocks, toggle, datePick, menu, slotsTrack, axis, bindSlots, parseHM, hm, slotWithHours, longDate} from './controls.js';
 
@@ -46,7 +46,7 @@ function fsExit() {
 }
 document.addEventListener('fullscreenchange', () => {if (fsOn && !document.fullscreenElement) fsExit()});
 let alertList = [], alertShown = new Set(), toastT = null, undoSnap = null;
-let runItC = null;
+let runItC = null, pKind = 'ficha', pSub = '', pjH = 4;
 const hOpen = new Set(); /* Días con la sección «Hechas» abierta. */
 const LOADED = Date.now();
 let chartN = [3, 7, 10, 14].includes(uiPref.n) ? uiPref.n : (innerWidth < 640 ? 7 : 14), chartStart = TODAY, chartAnim = '';
@@ -93,7 +93,7 @@ function render() {
 function renderScopes() {
   const n = S.app.order.length;
   $('scopes').innerHTML = `<button class="scope" data-scope="general" aria-pressed="${scope === 'general'}">General</button>` +
-    S.app.order.map(id => {const w = subState(S, S.subs[id], TODAY); return `<button class="scope ${w === 'espera' || w === 'pausa' ? 'wait' : ''}" data-scope="${esc(id)}" aria-pressed="${scope === id}">${sw(id)}${esc(S.subs[id].nombre)}</button>`}).join('') +
+    S.app.order.map(id => {const w = subState(S, S.subs[id], TODAY); return `<button class="scope ${w === 'terminada' || w === 'pausa' ? 'wait' : ''}" data-scope="${esc(id)}" aria-pressed="${scope === id}">${sw(id)}${esc(S.subs[id].nombre)}</button>`}).join('') +
     `<button class="scope add" data-scope="nueva" aria-pressed="${scope === 'nueva'}">+ Añadir</button>`;
   if (!n) $('scopes').querySelector('[data-scope=general]').hidden = false;
 }
@@ -200,10 +200,10 @@ function renderHead(al, ob) {
     $('lead').textContent = `Tienes ${fmt(cap)} en ${n} ${n === 1 ? 'día' : 'días'} y tus objetivos piden ${fmt(ob.need)}. Modo: ${S.app.mode === 'pct' ? 'porcentajes' : 'prioridad y fecha'}.`;
   } else {
     const o = ob.list.find(x => x.sid === scope), s = S.subs[scope];
-    if (!o || !o.t) {const w = subState(S, s, TODAY); $('verdict').textContent = w === 'pausa' ? s.nombre + ' está en pausa.' : w === 'espera' ? s.nombre + ' está en espera.' : w === 'sin-tareas' ? s.nombre + ' necesita tareas.' : 'No queda nada pendiente en ' + s.nombre + '.'; $('lead').textContent = w === 'espera' ? 'Entrará en el plan cuando tenga tareas o una fecha cercana.' : w === 'sin-tareas' ? 'Su fecha se acerca. Añade tareas abajo o con un texto de la IA.' : ''}
+    if (!o || !o.t) {const w = subState(S, s, TODAY); $('verdict').textContent = w === 'pausa' ? s.nombre + ' está en pausa.' : w === 'terminada' ? s.nombre + ' está terminada.' : w === 'sin-tareas' ? s.nombre + ' necesita tareas.' : 'No queda nada pendiente en ' + s.nombre + '.'; $('lead').textContent = w === 'terminada' ? 'Su cuatrimestre acabó. Sus datos siguen aquí, fuera del plan.' : w === 'sin-tareas' ? 'Añade tareas abajo o con un texto de la IA.' : nextTestTxt(s)}
     else {
       $('verdict').textContent = o.miss > 0 ? `A ${s.nombre} le faltan ${fmt(o.miss)} para tu objetivo.` : `${s.nombre} llega a tu objetivo.`;
-      $('lead').textContent = `Tu objetivo llega hasta ${o.t.name} y pide ${fmt(o.need)}.` + (s.limites&&s.limites.length>1?' Fechas: '+s.limites.map(l=>l.nombre+' '+dayLabel(l.fecha)).join(', ')+'.' : s.limite?` Fecha límite: ${dayLabel(s.limite)}.`:'');
+      $('lead').textContent = `Tu objetivo llega hasta ${o.t.name} y pide ${fmt(o.need)}. ` + nextTestTxt(s);
     }
   }
   renderChart(al, ob);
@@ -402,7 +402,7 @@ function renderSimpleDay(al) {
   else if (d < TODAY) cta = `<button type="button" class="sp-cta alt" data-sp="resumen" data-day="${d}">Ver el resumen del día</button>`;
   const list = p.rows.length ? `<div class="sp-listh"><b>Tareas</b>${p.open.length && !selMode ? '<button type="button" class="btn ghost sm" data-dvbulk="enter">Seleccionar</button>' : ''}</div><ul class="dv-list" data-dvday="${d}">${p.list}</ul>${p.hechas}${p.addF}${selMode ? '' : '<p class="sub dv-help">Toca el círculo para marcarla hecha. Arrastra los puntos para ordenarlas. Mantén pulsada una tarea para elegir varias.</p>'}`
     : `<div class="empty">${p.x ? 'No hay tareas este día.' : d < TODAY ? 'Día pasado sin estudio.' : 'No es uno de tus días de estudio.'}</div>${p.x ? p.addF : ''}${!p.x && d >= TODAY ? `<button type="button" class="btn ghost sp-wide" data-dvadd="${d}">Añadir este día</button>` : ''}`;
-  $('main').innerHTML = `<div class="sp ${spAnim}" data-swipe="1">
+  $('main').innerHTML = `<div class="sp ${spAnim}" data-swipe="1">${isToday ? gradesCard() : ''}
     <div class="sp-head"><button type="button" class="icon round" data-spgo="-1" aria-label="Día anterior">‹</button>
       <div class="sp-date"><b>${isToday ? 'Hoy' : wd[0].toUpperCase() + wd.slice(1)}</b><span>${dayLabel(d, {weekday: isToday ? 'long' : undefined, month: 'long'})}</span></div>
       <button type="button" class="icon round" data-spgo="1" aria-label="Día siguiente">›</button></div>
@@ -452,30 +452,128 @@ function renderWelcome() {
    <div class="row-btns"><button class="btn" data-goadd="1">Añadir la primera</button><button class="btn ghost" data-sample="1">Probar con Estructuras de ejemplo</button></div></section>`;
 }
 
+/* ---------- Pruebas (modelo nuevo) ---------- */
+/* Fechas de las pruebas de las asignaturas activas: [{sid, p, d, aprox}]. */
+function testDates() {
+  const out = [];
+  for (const id of S.app.order) {const s = S.subs[id]; if (!s || s.activa === false) continue; for (const p of s.pruebas || []) {const r = L.pDate(S, s, p); if (r.d) out.push({sid: id, p, d: r.d, aprox: r.aprox})}}
+  return out;
+}
+/* Siguiente prueba de tu camino que aún no ha pasado. */
+function nextTest(s) {
+  for (const id of L.pathOf(s)) {const p = (s.pruebas || []).find(x => x.id === id); if (!p || L.passes(s, p) === true) continue; const r = L.pDate(S, s, p); if (r.d && r.d >= TODAY) return {p, d: r.d, aprox: r.aprox}}
+  const h = (s.pruebas || []).filter(p => p.tipo === 'hito').map(p => ({p, ...L.pDate(S, s, p)})).filter(x => x.d && x.d >= TODAY).sort((a, b) => a.d < b.d ? -1 : 1)[0];
+  return h ? {p: h.p, d: h.d, aprox: h.aprox} : null;
+}
+function nextTestTxt(s) {const n = nextTest(s); return n ? `Siguiente: ${n.p.nombre}, ${dayLabel(n.d)}${n.aprox ? ' (fecha aproximada)' : ''}.` : ''}
+function notaIn(sid, p) {
+  const v = (S.subs[sid].notasP || {})[p.id];
+  return `<input id="${esc('nota-' + sid + '-' + p.id)}" class="nota-in" type="text" inputmode="decimal" placeholder="Nota" value="${v === 'x' ? '' : v ?? ''}" aria-label="Nota de ${esc(p.nombre)}"><button class="btn sm ghost" data-nota="${esc(p.id)}" data-sid="${esc(sid)}">Guardar</button>${v === undefined ? `<button class="btn sm ghost" data-nonota="${esc(p.id)}" data-sid="${esc(sid)}">No lleva nota</button>` : ''}`;
+}
+/* Al pasar una prueba sin nota, la app la pide (en el plan y en el día del móvil). */
+function gradesCard() {
+  const g = L.pendingGrades(S, TODAY); if (!g.length) return '';
+  return `<section class="card grades"><h2>¿Qué nota sacaste?</h2><p class="sub">Con la nota, la app sabe qué bloques liberas y qué tareas siguen para la siguiente prueba.</p>${g.map(x => `<div class="nota-row"><div class="w"><b>${sw(x.sid)}${esc(S.subs[x.sid].nombre)} · ${esc(x.p.nombre)}</b><small>${x.d ? dayLabel(x.d) : ''}</small></div><div class="pr-ctl">${notaIn(x.sid, x.p)}</div></div>`).join('')}</section>`;
+}
+function pruebaRow(s, p) {
+  const r = L.pDate(S, s, p), inPath = L.pathOf(s).includes(p.id), past = r.d && r.d < TODAY, n = (s.notasP || {})[p.id], hito = p.tipo === 'hito';
+  const bl = [...(p.bloques || []), ...(p.partes || []).flatMap(x => x.bloques)].map(b => ((s.bloques || []).find(x => x.id === b) || {nombre: b}).nombre);
+  const info = [p.voluntario ? '+' + dec(p.puntos || 0, 1) + ' puntos' : hito ? '' : (p.peso ?? 100) + ' % de la nota', bl.join(', '), r.aprox && r.d ? 'fecha aproximada: pon la real' : '', !r.d ? 'sin fecha' : ''].filter(Boolean).join(' · ');
+  return `<div class="pr prueba ${inPath || hito || p.voluntario ? '' : 'off'}"><div class="w"><b>${esc(p.nombre)}${n !== undefined ? ` <span class="tagst">${n === 'x' ? 'Sin nota' : dec(+n, 2)}</span>` : ''}</b><small>${esc(info)}</small></div>
+   <div class="pr-ctl">${datePick({key: 'pFecha', id: p.id, value: r.d, open: pick === 'pFecha|' + p.id, month: pickMonth, today: TODAY, label: 'Fecha de ' + p.nombre, foot: ''})}${p.voluntario ? toggle({key: 'hago', id: p.id, value: !!(s.hago || {})[p.id], label: 'Lo hago'}) : ''}${(past || n !== undefined) && !p.voluntario && !hito ? notaIn(scope, p) : ''}<button class="icon round" data-pdel="${esc(p.id)}" aria-label="Quitar ${esc(p.nombre)}">×</button></div></div>`;
+}
+function addPrueba(tipo) {return `<div class="addp"><input id="p-nom" type="text" placeholder="${tipo === 'hito' ? 'Nuevo hito' : 'Nueva prueba, p. ej. Parcial 2'}" aria-label="${tipo === 'hito' ? 'Nombre del hito' : 'Nombre de la prueba'}"><button class="btn sm" data-padd="${tipo}">Añadir</button></div>`}
+/* Ficha, camino, pruebas y temario de la asignatura; horas e hitos del proyecto. */
+function fichaCards(s) {
+  if (s.tipo === 'proyecto') return `<section class="card"><h2>Proyecto</h2><div class="fields"><div class="field"><span class="lbl">Horas por semana</span>${stepper({key: 'horasSem', value: +s.horasSem || 0, step: .5, min: 0, max: 60, fmt: hTxt, label: 'Horas por semana'})}</div></div><p class="sub">Se reservan antes que nada, repartidas entre tus días de estudio de cada semana.</p>
+    <h3 class="h3">Hitos</h3><div class="ptable">${(s.pruebas || []).map(p => pruebaRow(s, p)).join('') || '<p class="sub">Sin hitos.</p>'}</div>${addPrueba('hito')}</section>`;
+  const cuats = S.app.cuats || [], cam = L.caminoOf(s), c = L.cuatOf(S, s);
+  const ord = [...(s.pruebas || [])].sort((a, b) => (L.pDate(S, s, a).d || 'z').localeCompare(L.pDate(S, s, b).d || 'z'));
+  const wk = c && c.semana1 ? Math.floor((Date.parse(TODAY) - Date.parse(L.monday(c.semana1))) / 6048e5) + 1 : 0;
+  const tem = (s.bloques || []).map(b => `<div class="tm-b"><b>${esc(b.nombre)}</b>${(b.temas || []).map(t => {const sm = t.semanas || [], now = sm.includes(wk); return `<div class="tm-t ${now ? 'now' : ''}"><span>${esc(t.id)} · ${esc(t.nombre)}</span><small>${sm.length ? (sm.length > 1 ? 'semanas ' + sm[0] + '–' + sm[sm.length - 1] : 'semana ' + sm[0]) : ''}${now ? ' · esta semana' : ''}</small></div>`}).join('')}</div>`).join('');
+  const prof = (s.profesores || []).map(x => esc(x.nombre) + (x.correo ? ` (<a href="mailto:${esc(x.correo)}">${esc(x.correo)}</a>)` : '')).join(', ');
+  return `<section class="card"><h2>Ficha y pruebas</h2><div class="fields">
+    <div class="field"><span class="lbl">Créditos</span>${stepper({key: 'creditos', value: +s.creditos || 0, step: .5, min: 0, max: 30, fmt: v => v ? dec(v, 1) + ' ECTS' : 'Sin créditos', label: 'Créditos ECTS'})}</div>
+    <div class="field wide"><span class="lbl">Cuatrimestre</span>${chips({key: 'cuat', value: s.cuat || '', label: 'Cuatrimestre', options: [{v: '', label: 'Sin cuatrimestre'}, ...cuats.map(x => ({v: x.id, label: x.nombre + ' · ' + x.id.split('-').slice(0, 2).join('-')})), {v: 'anual', label: 'Anual'}]})}</div>
+    ${(s.caminos || []).length > 1 ? `<div class="field wide"><span class="lbl">Tu camino</span>${seg({key: 'camino', value: cam ? cam.id : '', options: s.caminos.map(x => ({v: x.id, label: x.nombre})), label: 'Forma de aprobar'})}</div>` : ''}</div>
+    ${!+s.creditos ? '<p class="sub">Sin créditos, el plan la cuenta como de 6 ECTS.</p>' : ''}
+    ${cam && cam.nota ? `<p class="sub">Nota: ${esc(cam.nota)}</p>` : ''}${prof ? `<p class="sub">Profesores: ${prof}</p>` : ''}
+    <h3 class="h3">Pruebas</h3><p class="sub">Las tareas de cada tema van a la siguiente prueba de tu camino que lo evalúa, y deben estar hechas 3 días antes de un examen. Al pasar la fecha, pon tu nota.</p>
+    <div class="ptable">${ord.map(p => pruebaRow(s, p)).join('') || '<p class="sub">Sin pruebas. Añádelas aquí o con la ficha de la IA.</p>'}</div>${addPrueba('final')}
+    ${tem ? `<h3 class="h3">Temario</h3><div class="tm">${tem}</div>` : ''}</section>`;
+}
+/* Unir asignaturas que parecen la misma (p. ej. «Diseño Gráfico Parcial 1» y «… Final»). */
+function mergeCard() {
+  const pr = L.mergeProposal(S); if (!pr.length) return '';
+  return `<section class="card"><h2>Unir asignaturas</h2><p class="sub">Estas parecen la misma asignatura con varias pruebas. Al unirlas, cada una pasa a ser una prueba, con sus tareas, su progreso y su tiempo. Antes se descarga una copia de todos tus datos.</p>${pr.map((x, i) => `<div class="prev"><b>${esc(x.nombre)}</b><span>${x.ids.map(id => esc(S.subs[id].nombre)).join(' + ')} → ${esc(x.nombre)}, con ${x.ids.length} pruebas.</span><div class="row-btns"><button class="btn" data-merge="${i}">Unir</button></div></div>`).join('')}</section>`;
+}
+/* Cuatrimestres que vienen del calendario (texto de la IA). */
+function cuatsCard() {
+  const cs = S.app.cuats || [];
+  return `<section class="card"><h2>Cuatrimestres</h2>${cs.length ? `<div class="ptable">${cs.map(c => {const n = S.app.order.filter(id => S.subs[id] && S.subs[id].cuat === c.id).length; return `<div class="pr"><div class="w"><b>${esc(c.nombre)} · ${esc(c.id.split('-').slice(0, 2).join('-'))}</b><small>${c.semana1 ? 'Clases del ' + dayLabel(c.semana1) + ' al ' + dayLabel(c.finClases) : ''}${c.examenes && c.examenes.desde ? ' · exámenes del ' + dayLabel(c.examenes.desde) + ' al ' + dayLabel(c.examenes.hasta) : ''} · ${n} ${n === 1 ? 'asignatura' : 'asignaturas'}</small></div></div>`}).join('')}</div>` : '<p class="sub">Todavía no hay. Vienen con el texto del calendario: + Añadir › Calendario.</p>'}
+   <p class="sub">Al acabar el cuatrimestre, sus asignaturas pasan a terminadas con todos sus datos y salen del plan (si no la apruebas, siguen hasta la extraordinaria).</p></section>`;
+}
+/* Copia de todos los datos: se descarga y queda también en este navegador. */
+function backupNow(tag) {
+  const t = JSON.stringify(S); try {localStorage.setItem('hoja-carga-copia', t)} catch (e) {}
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], {type: 'application/json'})); a.download = `la-hoja-copia-${tag}-${TODAY}.json`; document.body.appendChild(a); a.click(); a.remove();
+}
+
 /* ---------- Añadir ---------- */
 function renderAdd() {
   const r = draft.res, ds = draft.diffs || [];
-  const subs = r && r.ok ? r.subs : [], anyNew = subs.some(x => !S.subs[x.id]);
+  const subs = r && r.ok && r.subs ? r.subs : [], anyNew = subs.some(x => !S.subs[L.matchSub(S, x.id)] && !S.subs[x.id]);
+  const KINDS = [{v: 'cal', label: 'Calendario'}, {v: 'ficha', label: 'Ficha de asignatura'}, {v: 'tareas', label: 'Tareas por tema'}, {v: 'v1', label: 'Formato antiguo'}];
+  const HELP = {cal: 'Adjunta el calendario escolar y los horarios de clase en PDF. Saca cuatrimestres, festivos, días con horario cambiado y tus clases.',
+    ficha: 'Adjunta la guía de aprendizaje en PDF (no el texto copiado: las semanas y las tablas solo se ven en la imagen). Saca créditos, temario, pruebas y formas de aprobar.',
+    tareas: 'Adjunta hojas de problemas, exámenes de otros años o apuntes. Puedes pasar un bloque o la asignatura entera: solo se añade o cambia lo que traiga.',
+    v1: 'El formato de antes: una asignatura con sus tareas y fechas límite. Sigue valiendo.'};
+  const sel = pKind === 'tareas' ? `<div class="field wide"><span class="lbl">Asignatura</span>${chips({key: 'pSub', value: pSub || S.app.order[0] || '', options: subOptions(), label: 'Asignatura de las tareas'})}</div>` : '';
+  let res = '';
+  if (r && r.ok && r.kind === 'cal') {const c = r.cal, n = c.horarios.reduce((a, h) => a + h.clases.length, 0), miss = [...new Set(c.horarios.flatMap(h => h.clases.map(x => x.sid)))].filter(id => !L.matchSub(S, id));
+    res = `<div class="prev"><b>Calendario ${esc(c.curso)}</b><span>${c.cuats.map(x => esc(x.nombre)).join(', ')}. ${c.dias.length} días especiales, ${c.horarios.length} ${c.horarios.length === 1 ? 'horario' : 'horarios'} con ${n} clases a la semana.</span>${miss.length ? `<ul><li>Sin asignatura en la app todavía: ${miss.map(esc).join(', ')}. Sus clases se guardan y se enlazan al añadir su ficha.</li></ul>` : ''}</div>`}
+  else if (r && r.ok && r.kind === 'tareas') {const sid = L.matchSub(S, r.sid), d = ds[0];
+    res = sid ? `<div class="prev"><b>${esc(S.subs[sid].nombre)}: ${r.grupos.length} ${r.grupos.length === 1 ? 'grupo' : 'grupos'} de tareas</b><span>${r.grupos.reduce((a, g) => a + (g.tareas || []).length, 0)} tareas. Los grupos que ya tenía con el mismo id se sustituyen conservando tu progreso; los demás no se tocan.</span>${d ? `<ul>${d.added.length ? `<li>Tareas nuevas: ${d.added.map(esc).join(', ')}</li>` : ''}${d.changed.length ? `<li>Cambian: ${d.changed.map(esc).join(', ')}</li>` : ''}</ul>` : ''}</div>` : `<ul class="errs"><li>No encuentro la asignatura «${esc(r.sid)}». Añade antes su ficha.</li></ul>`}
+  else if (subs.length) res = subs.map((x, i) => {const id = L.matchSub(S, x.id) || x.id, ex = S.subs[id], d = ds[i];
+    if (r.kind === 'ficha') return `<div class="prev"><b>${esc(x.nombre)}: ${ex ? 'nueva ficha, conservando tareas y progreso' : x.tipo === 'proyecto' ? 'proyecto nuevo' : 'asignatura nueva'}</b><span>${x.tipo === 'proyecto' ? hTxt(x.horasSem) + ' por semana, ' + x.pruebas.length + ' hitos.' : `${dec(x.creditos, 1)} ECTS, ${x.bloques.length} bloques, ${x.bloques.reduce((a, b) => a + b.temas.length, 0)} temas, ${x.pruebas.length} pruebas y ${x.caminos.length} ${x.caminos.length === 1 ? 'camino' : 'caminos'}${x.caminos.length ? ' (' + x.caminos.map(c => esc(c.nombre)).join(', ') + ')' : ''}.`}</span></div>`;
+    return `<div class="prev"><b>${esc(x.nombre)}: ${ex ? 'actualización conservando tu progreso' : 'nueva'}</b>
+     <span>${x.grupos.length} grupos, ${x.grupos.reduce((a, g) => a + (g.tareas || []).length, 0)} tareas y ${fmt(x.grupos.reduce((a, g) => a + (g.tareas || []).reduce((b, t) => b + t.min, 0), 0))} estimadas.</span>
+     ${ex && d ? `<ul>${d.added.length ? `<li>Tareas nuevas: ${d.added.map(esc).join(', ')}</li>` : ''}${d.changed.length ? `<li>Cambian: ${d.changed.map(esc).join(', ')}</li>` : ''}${d.removed.length ? `<li>Desaparecen: ${d.removed.map(y => esc(y.nombre) + (y.done ? ' (estaba hecha)' : '')).join(', ')}</li>` : ''}<li>${d.keep} tareas siguen igual, con su progreso.</li></ul>` : ''}</div>`}).join('');
+  const canApply = r && r.ok && (r.kind !== 'tareas' || L.matchSub(S, r.sid));
   $('main').innerHTML = `<div class="steps">
-   <section class="card"><h2>Definir sin tareas</h2><p class="sub">Escribe una por línea. Quedan en espera hasta que tengan tareas o una fecha cercana. Para ponerles fecha, añade punto y coma: Física; 2027-02-01.</p>
-    <textarea id="quick" style="min-height:92px" aria-label="Lista de asignaturas o proyectos" placeholder="Física; 2027-02-01&#10;TFG&#10;Proyecto de control"></textarea>
-    <div class="row-btns"><button class="btn" data-quick="1">Crear en espera</button><span class="status neg">${esc(formErr)}</span></div></section>
-   <section class="card"><h2>Crear con IA: copia el prompt</h2><p class="sub">Pásalo a Claude o a otra IA junto con el temario, los enunciados o la descripción del proyecto. Si actualizas una asignatura, adjunta también su texto actual, que copias desde su Configuración, para que conserve los id.</p>
-    <div class="promptbox" id="promptbox" tabindex="0">${esc(PROMPT)}</div>
-    <div class="row-btns"><button class="btn" data-copy="1">Copiar prompt</button><span class="status" id="copied"></span></div></section>
+   <section class="card"><h2>Crear con IA</h2><p class="sub">Elige qué vas a pasarle a la IA, copia el texto y adjunta los documentos.</p>
+    <div class="field wide">${seg({key: 'pKind', value: pKind, options: KINDS, label: 'Qué texto'})}</div>${sel}
+    <p class="sub">${HELP[pKind]}</p>
+    <div class="promptbox" id="promptbox" tabindex="0">${esc(promptText())}</div>
+    <div class="row-btns"><button class="btn" data-copy="1">Copiar texto para la IA</button><span class="status" id="copied"></span></div></section>
    <section class="card"><h2>Pega el resultado</h2>
-    <textarea id="pasted" aria-label="Resultado de la IA" placeholder='{ "formato": "hoja-carga/1", "asignatura": { ... } }'>${esc(draft.text)}</textarea>
+    <textarea id="pasted" aria-label="Resultado de la IA" placeholder='{ "formato": "hoja-carga/2", "tipo": "asignatura", ... }'>${esc(draft.text)}</textarea>
     <div class="row-btns"><button class="btn" data-check="1">Comprobar</button><button class="btn ghost" data-sample="1">Usar Estructuras de ejemplo</button></div>
     ${r && !r.ok ? `<ul class="errs">${r.errors.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</section>
-   ${subs.length ? `<section class="card"><h2>Revisa y aplica</h2>${subs.map((x, i) => {const d = ds[i], ex = S.subs[x.id]; return `<div class="prev"><b>${esc(x.nombre)}: ${ex ? 'actualización conservando tu progreso' : 'nueva'}</b>
-     <span>${x.grupos.length} grupos, ${x.grupos.reduce((a, g) => a + g.tareas.length, 0)} tareas y ${fmt(x.grupos.reduce((a, g) => a + g.tareas.reduce((b, t) => b + t.min, 0), 0))} estimadas${x.limite ? `. Fecha límite: ${dayLabel(x.limite)}` : ''}.</span>
-     ${ex ? `<ul>${d.added.length ? `<li>Tareas nuevas: ${d.added.map(esc).join(', ')}</li>` : ''}${d.changed.length ? `<li>Cambian: ${d.changed.map(esc).join(', ')}</li>` : ''}${d.removed.length ? `<li>Desaparecen: ${d.removed.map(y => esc(y.nombre) + (y.done ? ' (estaba hecha)' : '')).join(', ')}</li>` : ''}<li>${d.keep} tareas se mantienen con su progreso. Las añadidas a mano no se tocan.</li></ul>` : ''}</div>`}).join('')}
-     <div class="row-btns"><button class="btn" data-apply-sub="1">${anyNew ? 'Añadir' : 'Aplicar cambios'}</button></div></section>` : ''}
+   ${res ? `<section class="card"><h2>Revisa y aplica</h2>${res}${canApply ? `<div class="row-btns"><button class="btn" data-apply-sub="1">${anyNew ? 'Añadir' : 'Aplicar'}</button></div>` : ''}</section>` : ''}
+   <section class="card"><h2>Sin IA</h2><p class="sub">Asignaturas, una por línea. Para ponerle una prueba con fecha, añade punto y coma: Física; 2027-02-01.</p>
+    <textarea id="quick" style="min-height:92px" aria-label="Lista de asignaturas" placeholder="Física; 2027-02-01&#10;Mecánica Analítica"></textarea>
+    <div class="row-btns"><button class="btn" data-quick="1">Crear</button></div>
+    <p class="sub">Un proyecto (TFG, EuRoC…): sin fin, con horas por semana.</p>
+    <div class="fields"><div class="field wide"><label class="lbl" for="pj-nom">Proyecto</label><input id="pj-nom" type="text" placeholder="TFG"></div><div class="field"><span class="lbl">Horas por semana</span>${stepper({key: 'pjH', value: pjH, step: .5, min: .5, max: 60, fmt: hTxt, label: 'Horas por semana'})}</div></div>
+    <div class="row-btns"><button class="btn" data-newproj="1">Crear proyecto</button><span class="status neg">${esc(formErr)}</span></div></section>
   </div>`;
+}
+/* Texto para la IA según lo elegido, con los huecos rellenos. */
+function promptText() {
+  if (pKind === 'v1') return PROMPT;
+  if (pKind === 'ficha') return PROMPT_FICHA;
+  if (pKind === 'cal') {const l = S.app.order.filter(id => S.subs[id] && S.subs[id].tipo !== 'proyecto').map(id => S.subs[id].nombre).join('; '); return l ? PROMPT_CAL.replace(/\{\{LISTA[^}]*\}\}/, l) : PROMPT_CAL}
+  const s = S.subs[pSub] || S.subs[S.app.order[0]];
+  if (!s) return PROMPT_TAREAS;
+  const tem = (s.bloques || []).map(b => `- Bloque ${b.id}: ${b.nombre}\n` + (b.temas || []).map(t => `  - Tema ${t.id}: ${t.nombre}`).join('\n')).join('\n') || '(Sin temario en la app: agrupa por temas con id que tú elijas.)';
+  return PROMPT_TAREAS.replace(/\{\{ASIGNATURA[^}]*\}\}/g, s.nombre).replace(/\{\{TEMAS[^}]*\}\}/g, tem).replace(/\{\{ID[^}]*\}\}/g, s.id);
 }
 function checkDraft() {
   draft.res = L.parseText(draft.text);
-  draft.diffs = draft.res.ok ? draft.res.subs.map(x => L.diffSub(S.subs[x.id] || null, x)) : null;
+  const r = draft.res;
+  if (r.ok && r.kind === 'tareas') {const sid = L.matchSub(S, r.sid), old = S.subs[sid]; draft.diffs = old ? [L.diffSub(old, {...old, grupos: [...old.grupos.filter(g => !r.grupos.some(x => x.id === g.id)), ...r.grupos]})] : null}
+  else draft.diffs = r.ok && r.subs && r.kind !== 'ficha' ? r.subs.map(x => L.diffSub(S.subs[x.id] || null, x)) : null;
 }
 
 /* ---------- General ---------- */
@@ -508,7 +606,7 @@ function scheduleBlock() {
    <div class="row-btns"><button class="btn ghost" data-applysched="1">Aplicar el horario a mis próximos días</button></div></section>`;
 }
 function daysBlock() {
-  const days = [...S.app.days].sort((a, b) => a.d < b.d ? -1 : 1), lims = [...new Set(S.app.order.flatMap(i => {const s=S.subs[i];return s.limites&&s.limites.length?s.limites.map(l=>l.fecha):(s.limite?[s.limite]:[])}).filter(Boolean))];
+  const days = [...S.app.days].sort((a, b) => a.d < b.d ? -1 : 1), lims = [...new Set(testDates().map(x => x.d))];
   const [y, m] = month.split('-').map(Number), first = new Date(Date.UTC(y, m - 1, 1)), lead = (first.getUTCDay() + 6) % 7, len = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const nm = first.toLocaleDateString('es-ES', {timeZone: 'UTC', month: 'long', year: 'numeric'});
   let cells = ['L', 'M', 'X', 'J', 'V', 'S', 'D'].map(d => `<span>${d}</span>`).join('') + '<i></i>'.repeat(lead);
@@ -521,7 +619,7 @@ function daysBlock() {
    <div class="fields">
     <div class="field"><span class="lbl">Horas si el día no tiene horario</span>${stepper({key: 'defH', value: S.app.defH, step: .25, min: .25, max: 16, fmt: hTxt, label: 'Horas si el día no tiene horario'})}</div>
     <div class="field"><span class="lbl">Máximo de horas al día</span>${stepper({key: 'maxH', value: S.app.maxH, step: .5, min: 1, max: 16, fmt: hTxt, label: 'Máximo de horas al día'})}</div>
-    <div class="field"><span class="lbl">Fecha cercana: días antes</span>${chips({key: 'standby', value: S.app.standby ?? 30, label: 'Días de fecha cercana', options: [7, 14, 30, 60, 90].map(v => ({v, label: v + ' días'}))})}</div></div>
+</div>
    <div class="cal big"><div class="cal-head"><button class="icon round" data-month="-1" aria-label="Mes anterior">‹</button><strong>${nm[0].toUpperCase() + nm.slice(1)}</strong><button class="icon round" data-month="1" aria-label="Mes siguiente">›</button></div><div class="cal-grid">${cells}</div>
    <div class="cal-sum"><span>${fut.length ? fut.length + (fut.length === 1 ? ' día por delante' : ' días por delante') : 'Sin días por delante. Toca días en el calendario.'}</span>${fut.length ? `<b class="num">${fmt(sum * 60)}</b>` : ''}</div></div></section>${dayModal()}`;
 }
@@ -529,7 +627,7 @@ const plural = n => n.endsWith('s') ? n : n + 's';
 /* Ficha de un día al dejar el cursor encima (o mantener pulsado en el móvil). */
 function dayTipHTML(d) {
   const x = S.app.days.find(y => y.d === d), past = d < TODAY, wi = L.weekIdx(d), sch = L.schedSlots(S.app, wi);
-  const lims = S.app.order.filter(i => {const s=S.subs[i];return s.limites&&s.limites.length?s.limites.some(l=>l.fecha===d):s.limite===d;}).map(i => S.subs[i].nombre);
+  const lims = testDates().filter(x => x.d === d).map(x => S.subs[x.sid].nombre + ' · ' + x.p.nombre + (x.aprox ? ' (aprox.)' : ''));
   let body = '';
   if (!x) body = `<p>${past ? 'Día pasado sin estudio.' : 'Libre. Pulsa para añadirlo.'}</p>` + (!past && sch.length ? `<p class="mut">Tu horario de los ${plural(DAYS[wi].toLowerCase())}: ${sch.map(y => y.ini + '–' + y.fin).join(' · ')}</p>` : '');
   else {
@@ -569,10 +667,10 @@ function renderGeneral(al, ob) {
   const pct = S.app.mode === 'pct', tw = S.app.order.reduce((a, i) => a + (S.subs[i].activa === false ? 0 : +S.subs[i].pct || 0), 0);
   const rows = S.app.order.map((id, i) => {
     const s = S.subs[id], o = ob.list.find(x => x.sid === id);
-    const w = subState(S, s, TODAY), tag = w === 'espera' ? '<span class="tagst">En espera</span>' : w === 'sin-tareas' ? '<span class="tagst w">Faltan tareas</span>' : w === 'pausa' ? '<span class="tagst">En pausa</span>' : '';
-    const limLabel=s.limites&&s.limites.length>1?' · '+s.limites.map(l=>dayLabel(l.fecha)).join(', '):s.limite?' · hasta '+dayLabel(s.limite):'';
-    return `<div class="pr"><div class="w"><b>${sw(id)}${esc(s.nombre)}${tag}</b><small>${w === 'espera' ? 'Sin tareas todavía' : w === 'sin-tareas' ? 'Su fecha se acerca' : w === 'pausa' ? 'No entra en el plan' : o && o.need ? (o.miss ? 'Faltan ' + fmt(o.miss) + ' de ' + fmt(o.need) : 'Llega · ' + fmt(o.need)) : 'Sin pendientes'}${limLabel}</small></div>
-    <div class="pr-ctl"><div class="field"><span class="lbl">Mín. al día</span>${stepper({key: 'minsub', id, value: s.minDia || 0, step: .25, min: 0, max: 12, fmt: hTxt, label: 'Mínimo diario de ' + s.nombre, size: 'sm'})}</div>
+    const w = subState(S, s, TODAY), tag = w === 'terminada' ? '<span class="tagst">Terminada</span>' : w === 'sin-tareas' ? '<span class="tagst w">Faltan tareas</span>' : w === 'pausa' ? '<span class="tagst">En pausa</span>' : s.tipo === 'proyecto' ? '<span class="tagst">Proyecto</span>' : '';
+    const nx = nextTest(s), limLabel = s.tipo === 'proyecto' ? ' · ' + hTxt(+s.horasSem || 0) + ' por semana' : nx ? ' · ' + nx.p.nombre + ' ' + dayLabel(nx.d) + (nx.aprox ? ' (aprox.)' : '') : '';
+    return `<div class="pr"><div class="w"><b>${sw(id)}${esc(s.nombre)}${tag}</b><small>${w === 'terminada' ? 'Fuera del plan' : w === 'sin-tareas' ? 'Sin tareas todavía' : w === 'pausa' ? 'No entra en el plan' : o && o.need ? (o.miss ? 'Faltan ' + fmt(o.miss) + ' de ' + fmt(o.need) : 'Llega · ' + fmt(o.need)) : 'Sin pendientes'}${esc(limLabel)}</small></div>
+    <div class="pr-ctl"><div class="field"><span class="lbl">Mín. al día</span>${stepper({key: 'minsub', id, value: s.minH || 0, step: .25, min: 0, max: 12, fmt: hTxt, label: 'Mínimo diario de ' + s.nombre, size: 'sm'})}</div>
     ${pct ? `<div class="field"><span class="lbl">Parte</span>${stepper({key: 'pct', id, value: s.pct || 0, step: 5, min: 0, max: 100, fmt: v => v + ' %', label: 'Porcentaje de ' + s.nombre, size: 'sm'})}</div>` : `<div class="field"><span class="lbl">Prioridad</span>${seg({key: 'sprio', id, value: s.prio, options: PRIO, label: 'Prioridad de ' + s.nombre, size: 'sm'})}</div>`}
     ${toggle({key: 'active', id, value: s.activa !== false, label: 'Activa'})}
     <div class="updown"><button class="icon round" data-subup="${esc(id)}" data-d="-1" aria-label="Subir ${esc(s.nombre)}" ${i ? '' : 'disabled'}>↑</button><button class="icon round" data-subup="${esc(id)}" data-d="1" aria-label="Bajar ${esc(s.nombre)}" ${i < S.app.order.length - 1 ? '' : 'disabled'}>↓</button></div></div></div>`;
@@ -584,7 +682,7 @@ function renderGeneral(al, ob) {
     <p class="sub">${pct ? 'Primero se cubren los mínimos. El resto del día se reparte con estos porcentajes.' : 'Primero se cubren los mínimos. El resto va a lo más prioritario, y si una fecha límite corre peligro, lo que vence antes pasa delante.'} Cada asignatura es un solo bloque al día y las más importantes van antes.</p>
     ${pct && tw !== 100 ? `<p class="sub neg">Los porcentajes suman ${tw} %. Se reparte en proporción, aunque no sumen 100.</p>` : ''}
     ${rows ? `<div class="ptable">${rows}</div>` : '<div class="empty">Todavía no hay asignaturas. Añádelas con + Añadir.</div>'}
-    <p class="sub">El tiempo de las tareas se corrige solo con lo que tardas de verdad en cada tipo de tarea.</p></section>${accountBlock()}</div>
+    <p class="sub">El tiempo de las tareas se corrige solo con lo que tardas de verdad en cada tipo de tarea.</p></section>${mergeCard()}${cuatsCard()}${accountBlock()}</div>
    <aside class="side"><h2>Cuántas horas añadir</h2>${propsBlock(ob) || '<p class="sub">Añade asignaturas y días para ver el balance.</p>'}
     ${al.late.length ? `<p class="sub neg">${al.late.length} ${al.late.length === 1 ? 'tarea no llega' : 'tareas no llegan'} antes de su fecha límite.</p>` : ''}${warnList(al)}</aside></div>`;
 }
@@ -623,11 +721,12 @@ function renderSubject(al, ob) {
   $('main').innerHTML = `<div class="cfg"><div>
    <section class="card"><h2>${esc(s.nombre)}</h2><div class="fields">
     <div class="field wide"><label class="lbl" for="f-nombre">Nombre</label><input id="f-nombre" type="text" value="${esc(s.nombre)}"></div>
-    ${s.limites&&s.limites.length>1 ? s.limites.map(l=>`<div class="field"><span class="lbl">${esc(l.nombre)}</span><span class="num" style="font-size:.85em">${l.fecha?dayLabel(l.fecha):'—'}</span><span class="lbl" style="margin-left:8px">Empezar</span>${stepper({key:'limEmpezar',id:l.id,value:l.empezarAntes||0,step:1,min:0,max:365,fmt:v=>v?v+' días antes':'El mismo día',label:'Días antes de '+esc(l.nombre),size:'sm'})}</div>`).join('') : `<div class="field"><span class="lbl">Fecha límite</span>${datePick({key:'limite',value:s.limite,open:pick==='limite|',month:pickMonth,today:TODAY,label:'Fecha límite de '+s.nombre})}</div>${s.limites&&s.limites[0]?`<div class="field"><span class="lbl">Empezar antes</span>${stepper({key:'limEmpezar',id:(s.limites[0]||{id:'examen'}).id,value:(s.limites[0]||{empezarAntes:0}).empezarAntes||0,step:1,min:0,max:365,fmt:v=>v?v+' días antes':'El mismo día',label:'Días antes de la fecha límite',size:'sm'})}</div>`:''}`}
     <div class="field"><span class="lbl">Prioridad</span>${seg({key: 'prio', value: s.prio, options: PRIO, label: 'Prioridad de ' + s.nombre})}</div>
-    <div class="field"><span class="lbl">Mínimo al día</span>${stepper({key: 'minDia', value: s.minDia || 0, step: .25, min: 0, max: 12, fmt: hTxt, label: 'Mínimo de horas al día'})}</div></div>
+    <div class="field"><span class="lbl">Mínimo al día</span>${stepper({key: 'minDia', value: s.minH || 0, step: .25, min: 0, max: 12, fmt: hTxt, label: 'Mínimo de horas al día'})}</div>
+    <div class="field"><span class="lbl">Terminada</span>${toggle({key: 'terminada', value: !!s.terminada, label: 'Darla por terminada'})}</div></div>
     ${s.notas ? `<p class="sub notas">${esc(s.notas)}</p>` : ''}
     <div class="row-btns"><button class="btn ghost" data-update="1">Actualizar con texto nuevo</button><button class="btn ghost" data-export="1">Copiar texto actual</button><span class="status" id="copied"></span>${confirmDel ? `<button class="btn warn" data-del="2">Sí, eliminar ${esc(s.nombre)}</button><button class="btn ghost" data-del="0">Cancelar</button>` : '<button class="btn ghost" data-del="1">Eliminar</button>'}</div></section>
+   ${fichaCards(s)}
    <section class="card"><h2>Prioridades y tiempos</h2><p class="sub">A, M y B son alta, media y baja y deciden el orden. F saca la tarea del plan. El orden de los grupos con ↑ ↓ cuenta dentro de cada prioridad.</p><p class="sub">En negrita, el tiempo de cada tarea corregido con lo que tardas de verdad en las de su tipo. A la derecha, el estimado, que puedes cambiar.</p>${groups ? `<div class="ptable">${groups}</div>` : '<div class="empty">Sin tareas todavía. Añade una aquí o actualiza con un texto de la IA.</div>'}${manualForm(scope)}</section></div>
    <aside class="side"><h2>Hasta dónde llegas</h2><p class="sub">Elige hasta qué fila es tu objetivo en ${esc(s.nombre)}.</p><div class="lad">${lad || '<div class="empty">Nada pendiente.</div>'}</div></aside></div>`;
 }
@@ -670,7 +769,7 @@ function renderPlan(al) {
   }).join('');
   const lost = al.lost.filter(l => scope === 'general' || l.it.sid === scope);
   const its = L.taskList(S, scope === 'general' ? null : scope).filter(t => t.active && t.lvl > 0), de = its.filter(t => t.done).length;
-  $('main').innerHTML = `<section><h2>Plan por días</h2><div class="stats"><div><b class="num">${de}/${its.length}</b><small>tareas hechas</small></div><div><b>${fmt(al.cap)}</b><small>te quedan en días abiertos</small></div><div><b>${fmt(lost.reduce((a, l) => a + l.left, 0))}</b><small>sin sitio en el plan</small></div></div>
+  $('main').innerHTML = gradesCard() + `<section><h2>Plan por días</h2><div class="stats"><div><b class="num">${de}/${its.length}</b><small>tareas hechas</small></div><div><b>${fmt(al.cap)}</b><small>te quedan en días abiertos</small></div><div><b>${fmt(lost.reduce((a, l) => a + l.left, 0))}</b><small>sin sitio en el plan</small></div></div>
     <p class="sub">Marca cada tarea o deja que lo haga la Sesión. Lo pendiente de un día pasado o terminado se mueve solo al siguiente hueco.</p>
     ${planAdd ? manualForm(scope === 'general' ? '' : scope) : '<div class="row-btns"><button class="btn ghost" data-planadd="1">Añadir tarea</button></div>'}
     <div class="sessions">${cards || '<div class="empty">Añade días en General · Configuración.</div>'}</div></section>
@@ -908,19 +1007,26 @@ function applySet(key, id, val, el) {
     case 'brkH': S.app.brkH = n; recalcAuto(); break;
     case 'defH': S.app.defH = n; break;
     case 'maxH': S.app.maxH = n; break;
-    case 'standby': S.app.standby = n; break;
     case 'mode': S.app.mode = val; if (val === 'pct') {const ids = S.app.order, sum = ids.reduce((a, i) => a + (+S.subs[i].pct || 0), 0); if (!sum) ids.forEach(i => {S.subs[i].pct = Math.round(100 / ids.length)})} break;
     case 'dayh': {const x = S.app.days.find(y => y.d === id); if (x) {x.h = n; x.auto = false} break}
-    case 'minsub': S.subs[id].minDia = n; break;
+    case 'minsub': S.subs[id].minH = n; break;
     case 'pct': S.subs[id].pct = n; break;
     case 'sprio': S.subs[id].prio = n; break;
     case 'active': S.subs[id].activa = b; break;
     case 'closed': if (b) S.app.closed[id] = true; else delete S.app.closed[id]; break;
-    case 'limite': {const s=curSub();s.limite=val;if(!s.limites)s.limites=[];if(s.limites.length){s.limites[0].fecha=val}else{s.limites.push({id:'examen',nombre:'Fecha límite',fecha:val,empezarAntes:0})}pick=null;break}
-    case 'limEmpezar': {const s=curSub();if(!s.limites)s.limites=[];const li=s.limites.find(x=>x.id===id);if(li)li.empezarAntes=+val;break}
     case 'diariadone': {const s=curSub();if(val==='true')s.done[scope+'/'+id]=TODAY;else delete s.done[scope+'/'+id];break}
     case 'prio': curSub().prio = n; break;
-    case 'minDia': curSub().minDia = n; break;
+    case 'minDia': curSub().minH = n; break;
+    case 'terminada': curSub().terminada = b; break;
+    case 'creditos': curSub().creditos = n; break;
+    case 'cuat': curSub().cuat = val; break;
+    case 'camino': curSub().camino = val; break;
+    case 'pFecha': {const s = curSub(); s.fechas = s.fechas || {}; if (val) s.fechas[id] = val; else delete s.fechas[id]; pick = ''; break}
+    case 'hago': {const s = curSub(); s.hago = s.hago || {}; s.hago[id] = b; break}
+    case 'horasSem': curSub().horasSem = n; break;
+    case 'pKind': pKind = val; break;
+    case 'pSub': pSub = val; break;
+    case 'pjH': pjH = n; break;
     case 'glvl': {const s = curSub(), g = groupOf(id); s.lvl[scope + '/g:' + g.id] = n; g.tareas.forEach(t => {s.lvl[scope + '/' + t.id] = n}); break}
     case 'ilvl': curSub().lvl[id] = n; break;
     case 'min': {const s = curSub(), base = +(el && el.dataset.base); if (n > 0 && n !== base) s.mins[id] = n; else delete s.mins[id]; break}
@@ -1001,7 +1107,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.set !== undefined) {applySet(d.set, d.id, d.val, b); return}
   if (d.dp !== undefined) {pick = pick === d.dp ? null : d.dp; pickMonth = null; render(); return}
-  if (d.dpm) {const s = curSub(), m0 = pickMonth || (s && s.limite || TODAY).slice(0, 7), [y, m] = m0.split('-').map(Number); pickMonth = new Date(Date.UTC(y, m - 1 + +d.dpm, 1)).toISOString().slice(0, 7); render(); return}
+  if (d.dpm) {const s = curSub(), m0 = pickMonth || (s && L.subEnd(S, s, TODAY) || TODAY).slice(0, 7), [y, m] = m0.split('-').map(Number); pickMonth = new Date(Date.UTC(y, m - 1 + +d.dpm, 1)).toISOString().slice(0, 7); render(); return}
   if (d.mn !== undefined) {menuOpen = menuOpen === d.mn ? null : d.mn; render(); return}
   if (d.slotstep) {const cur = parseHM(slotEdit.txt), x = getSlots(slotEdit.sk)[slotEdit.j], base = cur === null ? studyHours(S.app, x.ini, x.fin) : cur; slotEdit.txt = hm(Math.max(.25, Math.round((base + +d.slotstep) * 4) / 4)); const i = $('slotEditTxt'); if (i) i.value = slotEdit.txt; const p = $('slotPrev'); if (p) p.textContent = slotPreview(); return}
   if (d.slot === 'apply') {applySlotEdit(); return}
@@ -1060,13 +1166,50 @@ document.addEventListener('click', e => {
   else if (d.goadd) {scope = 'nueva'; render()}
   else if (d.sample) {draft.text = JSON.stringify(SAMPLE, null, 1); checkDraft(); scope = 'nueva'; render()}
   else if (d.check) {checkDraft(); render()}
-  else if (d.copy) {const done = t => {$('copied').textContent = t}; if (navigator.clipboard) navigator.clipboard.writeText(PROMPT).then(() => done('Copiado'), () => {const r = document.createRange(); r.selectNodeContents($('promptbox')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); done('Seleccionado: cópialo con Ctrl+C')})}
+  else if (d.nota) {
+    const s = S.subs[d.sid]; if (!s) return;
+    const el = document.getElementById('nota-' + d.sid + '-' + d.nota), v = el ? el.value.trim().replace(',', '.') : '';
+    s.notasP = s.notasP || {};
+    if (v === '') delete s.notasP[d.nota];
+    else if (isNaN(+v) || +v < 0 || +v > 10) {showToast({title: 'Nota no válida', body: 'Escribe un número de 0 a 10, como 6,5.'}); return}
+    else s.notasP[d.nota] = +v;
+    commit();
+  }
+  else if (d.nonota) {const s = S.subs[d.sid]; if (s) {s.notasP = s.notasP || {}; s.notasP[d.nonota] = 'x'; commit()}}
+  else if (d.padd) {
+    const s = curSub(), el = $('p-nom'), nm = el ? el.value.trim() : ''; if (!s || !nm) return;
+    const hito = d.padd === 'hito', base = L.slug(nm) || 'prueba'; let id = base, i = 2; while (s.pruebas.some(p => p.id === id)) id = base + '-' + i++;
+    s.pruebas.push({id, nombre: nm, tipo: hito ? 'hito' : 'final', semana: 0, fecha: '', bloques: [], partes: [], peso: hito ? 0 : 100, notaMin: null});
+    if (!hito) {const all = s.pruebas.filter(p => !p.voluntario && p.tipo !== 'hito').map(p => p.id), c = s.caminos.find(x => x.id === 'todas'); if (c) c.pruebas = all; else if (!s.caminos.length && all.length > 1) {s.caminos = [{id: 'todas', nombre: 'Todas las pruebas', pruebas: all, nota: '', siNo: ''}]; s.camino = 'todas'}}
+    pick = 'pFecha|' + id; commit();
+  }
+  else if (d.pdel) {
+    const s = curSub(), x = d.pdel; if (!s) return;
+    s.pruebas = s.pruebas.filter(p => p.id !== x); s.caminos.forEach(c => {c.pruebas = c.pruebas.filter(y => y !== x); if (c.siNo === x) c.siNo = ''});
+    s.grupos.forEach(g => {if (g.prueba === x) delete g.prueba; (g.tareas || []).forEach(t => {if (t.prueba === x) delete t.prueba})});
+    delete s.notasP[x]; delete s.fechas[x]; commit();
+  }
+  else if (d.merge !== undefined) {const pr = L.mergeProposal(S)[+d.merge]; if (pr) {backupNow('antes-de-unir'); L.mergeSubs(S, pr.keep, pr.ids, pr.nombre); showToast({title: 'Asignaturas unidas', body: pr.nombre + '. Se ha descargado una copia de tus datos de antes.'}); commit()}}
+  else if (d.newproj) {
+    const el = $('pj-nom'), nm = el ? el.value.trim() : ''; formErr = '';
+    if (!nm) {formErr = 'Escribe el nombre del proyecto.'; render(); return}
+    const e = L.emptySub(nm, '', 'proyecto'); e.horasSem = pjH; if (S.subs[e.id]) {formErr = 'Ya hay uno con ese nombre.'; render(); return}
+    S.subs[e.id] = {...L.emptyProgress(), ...e}; S.app.order.push(e.id); scope = e.id; view = 'config'; commit();
+  }
+  else if (d.copy) {const done = t => {$('copied').textContent = t}; if (navigator.clipboard) navigator.clipboard.writeText(promptText()).then(() => done('Copiado'), () => {const r = document.createRange(); r.selectNodeContents($('promptbox')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); done('Seleccionado: cópialo con Ctrl+C')})}
   else if (d.export) {const t = JSON.stringify(L.exportSub(curSub()), null, 2); if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => {$('copied').textContent = 'Copiado'}, () => {draft.text = t; scope = 'nueva'; render()}); else {draft.text = t; scope = 'nueva'; render()}}
-  else if (d.applySub) {const r = draft.res; if (r && r.ok) {r.subs.forEach(x => L.applySub(S, x)); scope = r.subs.length === 1 ? r.subs[0].id : 'general'; view = 'config'; draft = {text: '', res: null, diffs: null}; commit()}}
+  else if (d.applySub) {
+    const r = draft.res; if (!r || !r.ok) return;
+    if (r.kind === 'cal') {L.applyCal(S, r.cal); scope = 'general'}
+    else if (r.kind === 'tareas') {const sid = L.matchSub(S, r.sid); if (!sid) return; L.applyTareas(S, sid, r.grupos); scope = sid}
+    else if (r.kind === 'ficha') {const ids = r.subs.map(x => L.applyFicha(S, x)); scope = ids.length === 1 ? ids[0] : 'general'}
+    else {r.subs.forEach(x => L.applySub(S, x)); scope = r.subs.length === 1 ? r.subs[0].id : 'general'}
+    view = 'config'; draft = {text: '', res: null, diffs: null}; commit();
+  }
   else if (d.quick) {
     const lines = $('quick').value.split('\n').map(x => x.trim()).filter(Boolean); formErr = '';
     if (!lines.length) {formErr = 'Escribe al menos un nombre.'; render(); return}
-    for (const l of lines) {const [n, f] = l.split(';').map(x => x.trim()); const e = L.emptySub(n, f); if (e.id && !S.subs[e.id]) L.applySub(S, e); else if (e.id && L.isDate(f)) S.subs[e.id].limite = f}
+    for (const l of lines) {const [n, f] = l.split(';').map(x => x.trim()); const e = L.emptySub(n, f); if (e.id && !S.subs[e.id]) {S.subs[e.id] = {...L.emptyProgress(), ...e}; S.app.order.push(e.id)} else if (e.id && L.isDate(f)) {const s = S.subs[e.id], p = s.pruebas.find(x => x.id === 'examen'); if (p) p.fecha = f; else s.pruebas.push({id: 'examen', nombre: 'Fecha límite', tipo: 'final', semana: 0, fecha: f, bloques: [], partes: [], peso: 100, notaMin: null})}}
     scope = 'general'; view = 'config'; commit();
   }
   else if (d.addman !== undefined) {
@@ -1254,7 +1397,8 @@ document.addEventListener('visibilitychange', () => {if (!document.hidden) {tick
 /* ---------- Arranque ---------- */
 function loadState(o) {
   const n = L.newState();
-  return {app: L.migrateApp({...n.app, ...(o && o.app)}), subs: (o && o.subs) || {}, log: (o && o.log) || {}};
+  const subs = (o && o.subs) || {}; for (const k of Object.keys(subs)) L.migrateSub(subs[k]);
+  return {app: L.migrateApp({...n.app, ...(o && o.app)}), subs, log: (o && o.log) || {}};
 }
 export async function start() {
   render(); setStatus('Conectando…');
@@ -1275,7 +1419,7 @@ export async function start() {
   }, () => {clearTimeout(slow); setStatus('No se puede leer lo guardado ahora mismo.')});
   db.collection('asig').onSnapshot(q => {
     if (busy(q.metadata)) return;
-    const n = {}; q.docs.forEach(x => {const d = JSON.parse(JSON.stringify(x.data())); n[x.id] = d; saved['asig/' + x.id] = JSON.stringify(d)}); S.subs = n; render();
+    const n = {}; q.docs.forEach(x => {const d = JSON.parse(JSON.stringify(x.data())); saved['asig/' + x.id] = JSON.stringify(d); n[x.id] = L.migrateSub(d)}); S.subs = n; render();
   }, () => {});
   db.collection('log').onSnapshot(q => {
     if (busy(q.metadata)) return;

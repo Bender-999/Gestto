@@ -30,7 +30,7 @@ La Hoja (antes «Hoja de carga de estudio») es un planificador personal de un �
 
 ## Datos
 
-Estado en memoria: `S = {app, subs, log}` (`app.v` = 4). Se guarda en documentos:
+Estado en memoria: `S = {app, subs, log}` (`app.v` = 5). Se guarda en documentos:
 
 | Ruta | Contenido |
 |---|---|
@@ -58,6 +58,13 @@ Tareas flexibles (sesión):
 - Deshacer en la sesión: `sesSnap()` en `ui.js` guarda la sesión, el progreso de la asignatura y cuántos tramos había.
 - Campos opcionales: sin conversión ni cambio de `app.v`. `applySub` los conserva al reimportar.
 
+Modelo de asignaturas (versión 5 de `app`):
+- `app.cuats` (cuatrimestres), `app.cal` (días especiales y horarios de clase), `app.asis`, `app.hCred`. Vienen del texto de calendario (`applyCal`).
+- Asignatura: `creditos`, `cuat`, `bloques[{id, nombre, temas[{id, nombre, semanas}]}]`, `pruebas[{id, nombre, tipo, semana, fecha, bloques, partes, peso, libera, compensa, voluntario, puntos}]`, `caminos[{id, pruebas, siNo}]`. Progreso nuevo: `camino`, `notasP` (`'x'` = no lleva nota), `fechas` (fecha real), `hago`, `terminada`. `minH` es el mínimo de horas al día.
+- Grupos y tareas enlazan con `tema`, `bloque` o `prueba`. `resolver(S, s, hoy)` da su límite (fecha de la prueba menos `MARGEN` si es examen), prueba e importancia; `out` si está liberada. `pendingGrades`, `finished`, `subEnd`.
+- `migrateSub` pasa los datos antiguos (fechas límite → pruebas) y se aplica al cargar. `mergeProposal` y `mergeSubs` unen asignaturas.
+- Proyecto: `tipo: 'proyecto'`, `horasSem` y pruebas de tipo `hito`. `buildItems` saca un bloque «Horas de proyecto» por día de estudio.
+
 Versión simplificada (móvil):
 - Se activa por dispositivo con `uiPref.simple` (también en `la-hoja-ui`). `render()` llama a `renderSimple` y oculta la versión completa.
 - Pantallas según `sp`: `'dia'` (`renderSimpleDay`, usa `dayView` y la lista de `dayViewModal(al, true)`), `'sesion'` (`renderSimpleSession`, mismos `data-act` que la sesión completa) y `'resumen'` (`renderSimpleSummary`, con `dayStats` de `logic.js` y las gráficas de `stChart`).
@@ -74,7 +81,7 @@ Horario (versión 2 de `app`):
 - Un día del calendario es `{d, h, slots?, auto?}`. Si tiene franjas, `h` se calcula de ellas.
 - Las horas de estudio descuentan `app.brkH` minutos de descanso por hora: `studyHours`.
 
-**Si cambias la forma de los datos guardados**, sube `app.v`, añade la conversión en `migrateApp` (que debe poder ejecutarse dos veces sin cambiar nada) y una prueba. La v1 tenía una sola franja por día (`sched[i] = {on, ini, fin}` y `day.ini/fin`). La v4 quitó la fase de revisión (`review`) y `useRitmo`; los tramos `t: 'r'` del registro siguen contando como estudio de su tarea.
+**Si cambias la forma de los datos guardados**, sube `app.v`, añade la conversión en `migrateApp` (que debe poder ejecutarse dos veces sin cambiar nada) y una prueba. La v1 tenía una sola franja por día (`sched[i] = {on, ini, fin}` y `day.ini/fin`). La v4 quitó la fase de revisión (`review`) y `useRitmo`; los tramos `t: 'r'` del registro siguen contando como estudio de su tarea. La v5 trae cuatrimestres, calendario y asistencia, y quita `standby`; las asignaturas se convierten con `migrateSub`.
 
 ## Estilo
 
