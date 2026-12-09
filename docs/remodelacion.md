@@ -71,6 +71,9 @@ Decidido:
 - **Pruebas.** Cada prueba (parcial, final, extraordinaria, entrega, trabajo, prácticas, laboratorio) tiene fecha o semana, duración, % de la nota, nota mínima y los bloques que evalúa. Una tarea va a la siguiente prueba de tu camino que evalúe su tema.
 - **Formas de aprobar.** En cada asignatura eliges tu camino (p. ej. progresiva o solo final). Al pasar la fecha de una prueba, la app te pide la nota. Si con ella liberas el bloque (según las reglas de la guía), sus tareas salen del plan del final; si no, siguen para la siguiente prueba que lo evalúe.
 - **Semanas de los temas:** se guardan y se ven (qué tema toca cada semana), pero el plan no las usa.
+- **Fechas de las pruebas:** las guías dan la semana. La app pone el último día de esa semana como fecha aproximada y te pide la real cuando se sepa.
+- **Trabajos voluntarios** (p. ej. los TIV de Diseño Gráfico): opcionales. Los que marques como «los hago» entran en el plan con su peso según los puntos que dan.
+- **Festivos y vacaciones:** días de estudio normales; solo cambian las clases.
 - **Cuatrimestres con fechas** (p. ej. septiembre–enero y febrero–junio). Cada asignatura pertenece a uno o es anual. Al acabar el cuatrimestre, sus asignaturas pasan a terminadas con todos sus datos y salen del plan.
 - **Proyectos** (Control y Estabilidad, TFG, EuRoC…): sin fin obligatorio, con objetivo de horas por semana y entregas o hitos opcionales con fecha.
 - **Asistencia**: al acabar el día la app pregunta a qué clases fuiste. Las asistidas cuentan en las horas de la asignatura.
@@ -95,11 +98,15 @@ Todo entra en la app con textos generados por una IA, como ahora. Habrá tres:
 
 A la IA hay que darle el PDF de la guía, no el texto copiado: la tabla de semanas va dibujada con puntos y al copiar el texto se pierde en qué semana cae cada cosa.
 
-Guías de ejemplo ya revisadas: Estructuras 2026-27 (progresiva con PEI1 67 % y PEI2 33 %, bloques liberables con 5 y compensables con 4, final y extraordinaria por partes) y Mecánica de Fluidos II 2026-27 (un único examen del 100 %).
+Formato propuesto, con ejemplos de tus documentos: `formato-ia-v2.md`.
+
+Documentos de ejemplo ya revisados:
+- Estructuras 2026-27: progresiva con PEI1 (67 %, semana 10) y PEI2 (33 %, semana 15), bloques liberables con 5 y compensables con 4, final y extraordinaria por partes.
+- Mecánica de Fluidos II 2026-27: un único examen del 100 %.
+- Diseño Gráfico 2026-27: dos partes (Diseño 65 %, Información Técnica 35 %) con mínimo de 3 para hacer media, PEI que solo libera Información Técnica (semana 13) y trabajos voluntarios que suman hasta 1,5 puntos.
+- Calendario escolar 2026-27 de la ETSIAE y horarios del primer cuatrimestre de tercero (hasta el 23 de octubre y desde el 26), con una columna por especialidad.
 
 Por concretar:
-- Más guías de ejemplo con trabajos, entregas, prácticas o laboratorio, para cubrir esos casos en la ficha.
-- Un ejemplo del calendario y el horario que le darás a la IA, para diseñar el texto del calendario.
 - El identificador del formato nuevo (propuesta: `hoja-carga/2`, y la app sigue leyendo `hoja-carga/1`).
 
 ## 6. Créditos y pesos
