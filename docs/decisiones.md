@@ -8,7 +8,7 @@ Estas respuestas las dio el usuario. No se cambian sin preguntarle.
 | Tiempo agotado | La cuenta atrás sigue en negativo, sin sonido |
 | Exámenes | Problema a problema, salvo los marcados como simulacro, que van enteros con un solo temporizador |
 | Entrada de la IA | Copiar y pegar un JSON con formato fijo (`hoja-carga/1`) |
-| Reparto | Dos modos: prioridad y fecha, o porcentajes por día (lo libre se reparte entre las demás). Las tareas siempre se ordenan por prioridad |
+| Reparto | Desde la versión 3, uno solo: por peso (ver la parte 5 abajo y `peso-v2.md`). Se quitaron «Prioridad y fecha» y «Porcentajes». Las tareas se ordenan dentro de cada prueba por frecuencia × prioridad |
 | Mínimos diarios | Se cubren primero y el resto va según el modo. Si no caben en un día, solo se avisa y ese día no se aplican |
 | Bloques | Una asignatura por bloque al día, las más importantes antes, sin intercalar salvo cambio manual |
 | Fin de bloque | Si una tarea queda a medias y queda día, el bloque se alarga hasta acabarla |
@@ -102,4 +102,12 @@ Estas respuestas las dio el usuario. No se cambian sin preguntarle.
 | Clases y estudio | Son aparte: no se descuentan de las franjas de estudio |
 | Asistencia | Al acabar el día, la app pregunta a qué clases fuiste, con todas marcadas como que fuiste. Sin contestar, cuentan como asistidas. Se puede cambiar en la ventana de cualquier día pasado |
 | Créditos y horas | En Mis datos: clases a las que fuiste + estudio, frente a créditos × 27 h (ajustable), desde el inicio del cuatrimestre |
+
+## Remodelación, parte 5 (9 de diciembre de 2026)
+
+| Tema | Decisión |
+|---|---|
+| Orden de cada día | Proyectos (sus tareas dentro de sus horas), tareas diarias y de cada día, mínimos al día, días de margen (un simulacro entero o 1 h de repaso), el reparto por peso y, si sobra, repaso de la prueba más cercana |
+| Puntos de una prueba | Importancia (créditos × % de la nota) × carga (lo que queda ÷ horas hasta su límite) × cercanía (1 + 7 ÷ días)². Rescate: la que no llegaría recibe su parte proporcional al tiempo que queda, más un 20 % |
+| Repaso | Una tarea por día para cada examen que es objetivo ahora (la final de recuperación no sale mientras puedas aprobar por parciales). En la sesión va con cronómetro, sin cuenta atrás |
 

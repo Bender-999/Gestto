@@ -1,5 +1,13 @@
 # Historial
 
+## Versión 3.0, parte 5 (9 de diciembre de 2026)
+
+Peso de las tareas (`remodelacion.md`, punto 6, y `peso-v2.md`).
+
+- `allocate` reparte cada día por el peso de cada prueba: proyectos y diarias primero, mínimos, días de margen con simulacros o repaso, reparto por puntos con rescate y repaso en el tiempo que sobra.
+- Tareas de repaso por examen (`repaso`, `crono`): en la sesión cuentan hacia arriba.
+- Fuera los modos «Prioridad y fecha» y «Porcentajes».
+
 ## Versión 3.0, parte 4 (9 de diciembre de 2026)
 
 Clases, asistencia y créditos (`remodelacion.md`, puntos 5 y 6).

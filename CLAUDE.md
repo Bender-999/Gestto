@@ -18,7 +18,7 @@ La Hoja (antes «Hoja de carga de estudio») es un planificador personal de un �
 
 ## Arquitectura
 
-- `js/logic.js` es lógica pura, sin DOM ni `window`: parseo del JSON de la IA (`parseText`), reparto (`allocate`), objetivos (`objectives`, `ladder`), propuestas (`proposeStretch`, `proposeNew`), sesión (`startDay`, `nextStep`, `goBreak`…) y estadísticas (`stats`). Todo lo nuevo de este tipo va aquí y con prueba en `tests/`.
+- `js/logic.js` es lógica pura, sin DOM ni `window`: parseo del JSON de la IA (`parseText`), reparto por peso (`allocate`, ver `docs/peso-v2.md`), objetivos (`objectives`, `ladder`), propuestas (`proposeStretch`, `proposeNew`), sesión (`startDay`, `nextStep`, `goBreak`…) y estadísticas (`stats`). Todo lo nuevo de este tipo va aquí y con prueba en `tests/`.
   - **Tiempo de las tareas:** hay uno solo. `buildItems` da a cada tarea `est` (estimado), `m` (corregido con el ritmo), `spent` (lo estudiado) y `left` (lo que queda), todo con `times()`. El ritmo por tipo sale de `rhythm()`. Cualquier pantalla que enseñe un tiempo de tarea usa esos campos; no hagas cuentas propias.
   - Para contar tareas, `taskList()`.
 - `js/ui.js` pinta con `render()` desde el estado `S` usando plantillas de texto y gestiona los eventos por delegación en `document`.
@@ -64,6 +64,7 @@ Modelo de asignaturas (versión 5 de `app`):
 - Grupos y tareas enlazan con `tema`, `bloque` o `prueba`. `resolver(S, s, hoy)` da su límite (fecha de la prueba menos `MARGEN` si es examen), prueba e importancia; `out` si está liberada. `pendingGrades`, `finished`, `subEnd`.
 - `migrateSub` pasa los datos antiguos (fechas límite → pruebas) y se aplica al cargar. `mergeProposal` y `mergeSubs` unen asignaturas.
 - Proyecto: `tipo: 'proyecto'`, `horasSem` y pruebas de tipo `hito`. `buildItems` saca un bloque «Horas de proyecto» por día de estudio.
+- Reparto: cada tarea lleva `tgt` (asignatura|prueba), `imp` (créditos × %), `w` (frecuencia × prioridad) y `pid`. `buildItems` saca también tareas de repaso por día (`repaso`, `crono`: la sesión cuenta hacia arriba), que no van en `pend`: `allocate` las usa en los días de margen y en el tiempo que sobra.
 - Clases: `classesOn(S, día)` (clave `<sid>@HH:MM`). Asistencia en `app.asis[día][clave] = 0` si no fuiste y `_ok` cuando contestaste (`askAsis`). Horas: `classMins`, `creditHours`.
 
 Versión simplificada (móvil):

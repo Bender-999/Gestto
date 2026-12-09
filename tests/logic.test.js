@@ -487,3 +487,48 @@ test('asistencia: por defecto fuiste; las que desmarcas no cuentan; créditos fr
   const r = L.creditHours(S, '2026-10-13').find(x => x.sid === 'estructuras');
   assert.equal(r.teo, 6 * 27 * 60); assert.equal(r.total, 5 * 55 + 120);
 });
+
+/* Peso de las tareas (remodelación, parte 5). */
+const pesoState = () => {
+  const S = model(), F = {formato: 'hoja-carga/2', tipo: 'asignatura', asignatura: {id: 'fluidos', nombre: 'Fluidos II', creditos: 6, cuatrimestre: 1,
+    pruebas: [{id: 'final', nombre: 'Examen', tipo: 'final', convocatoria: 'ordinaria', fecha: '2027-01-14', peso_pct: 100}], caminos: [{id: 'unico', nombre: 'Examen', pruebas: ['final']}]}};
+  L.applyFicha(S, L.parseText(JSON.stringify(F)).subs[0]);
+  L.applyTareas(S, 'fluidos', L.parseText(JSON.stringify({formato: 'hoja-carga/2', tipo: 'tareas', asignatura: 'fluidos', grupos: [
+    {id: 'pr', nombre: 'Problemas', tipo: 'ejercicios', tareas: Array.from({length: 20}, (_, i) => ({id: 'f' + i, nombre: 'P' + i, minutos: 60}))},
+    {id: 'x25', nombre: 'Enero 2025', tipo: 'examen', simulacro: true, tareas: [{id: 'x1', nombre: 'P1', minutos: 90}, {id: 'x2', nombre: 'P2', minutos: 90}]}]})).grupos);
+  // Estructuras: PEI1 aprobada; queda el bloque 2 para la PEI2 (viernes 18 de diciembre).
+  const s = S.subs.estructuras; s.notasP.pei1 = 7;
+  L.applyTareas(S, 'estructuras', L.parseText(JSON.stringify({formato: 'hoja-carga/2', tipo: 'tareas', asignatura: 'estructuras', grupos: [
+    {id: 'pandeo', nombre: 'Pandeo', tema: '2.4', tipo: 'ejercicios', tareas: Array.from({length: 8}, (_, i) => ({id: 'p' + i, nombre: 'Ej ' + i, minutos: 60}))}]})).grupos);
+  for (let d = '2026-12-09'; d <= '2027-01-20'; d = L.addDays(d, 1)) S.app.days.push({d, h: 5});
+  return S;
+};
+
+test('peso: reparte entre pruebas, acaba el temario 3 días antes y luego simulacros y repaso', () => {
+  const S = pesoState(), al = L.allocate(S, '2026-12-09'), day = d => al.plan[d] || [];
+  const by = (d, sid) => day(d).filter(r => r.it.sid === sid && !r.rep).reduce((a, r) => a + r.m, 0);
+  assert.ok(by('2026-12-09', 'estructuras') > 0 && by('2026-12-09', 'fluidos') > 0, 'el primer día avanza las dos');
+  const lastE = Object.keys(al.plan).filter(d => day(d).some(r => r.it.sid === 'estructuras' && !r.rep && !r.done)).sort().pop();
+  assert.ok(lastE < '2026-12-15', 'el temario de la PEI2 acaba antes de los 3 días de margen: ' + lastE);
+  assert.ok(day('2026-12-16').some(r => r.rep && r.it.pid === 'pei2'), 'en el margen, repaso de la PEI2');
+  assert.equal(al.lost.length, 0, 'todo cabe');
+  const sim = Object.keys(al.plan).find(d => day(d).some(r => r.it.sim && r.it.sid === 'fluidos'));
+  assert.ok(sim >= '2027-01-11' && sim < '2027-01-14', 'el simulacro de Fluidos va en sus días de margen: ' + sim);
+  assert.ok(day('2026-12-30').some(r => r.rep), 'con todo hecho, el hueco es repaso');
+  const full = ['2026-12-10', '2026-12-30'].map(d => day(d).reduce((a, r) => a + r.m, 0));
+  assert.ok(full.every(m => m >= 299), 'llena el día: ' + full);
+});
+
+test('peso: rescate y proyecto primero', () => {
+  const S = pesoState();
+  // Poco tiempo para la PEI2: 3 días de 2 h antes del margen.
+  S.app.days = S.app.days.map(x => ({...x, h: x.d < '2026-12-15' ? 2 : 5}));
+  const al = L.allocate(S, '2026-12-09');
+  const e = d => (al.plan[d] || []).filter(r => r.it.sid === 'estructuras' && !r.rep).reduce((a, r) => a + r.m, 0);
+  assert.ok(e('2026-12-09') >= 100, 'la PEI2, que no llegaría, se lleva casi todo el día: ' + e('2026-12-09'));
+  // Proyecto de 7 h por semana: 1 h cada día antes que nada.
+  const T = pesoState();
+  L.applyFicha(T, L.parseText(JSON.stringify({formato: 'hoja-carga/2', tipo: 'proyecto', proyecto: {nombre: 'TFG', horas_semana: 7}})).subs[0]);
+  const a2 = L.allocate(T, '2026-12-09'), tfg = (a2.plan['2026-12-14'] || []).filter(r => r.it.sid === 'tfg');
+  assert.equal(tfg.reduce((a, r) => a + r.m, 0), 60);
+});

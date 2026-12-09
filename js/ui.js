@@ -197,7 +197,7 @@ function renderHead(al, ob) {
   if (scope === 'general') {
     if (!n) $('verdict').textContent = 'Añade tus días para ver hasta dónde llegas.';
     else $('verdict').textContent = ob.miss > 0 ? 'Te faltan ' + fmt(ob.miss) + ' para tus objetivos.' : 'Llegas a tus objetivos, con ' + fmt(Math.max(0, cap - ob.need)) + ' de margen.';
-    $('lead').textContent = `Tienes ${fmt(cap)} en ${n} ${n === 1 ? 'día' : 'días'} y tus objetivos piden ${fmt(ob.need)}. Modo: ${S.app.mode === 'pct' ? 'porcentajes' : 'prioridad y fecha'}.`;
+    $('lead').textContent = `Tienes ${fmt(cap)} en ${n} ${n === 1 ? 'día' : 'días'} y tus objetivos piden ${fmt(ob.need)}.`;
   } else {
     const o = ob.list.find(x => x.sid === scope), s = S.subs[scope];
     if (!o || !o.t) {const w = subState(S, s, TODAY); $('verdict').textContent = w === 'pausa' ? s.nombre + ' está en pausa.' : w === 'terminada' ? s.nombre + ' está terminada.' : w === 'sin-tareas' ? s.nombre + ' necesita tareas.' : 'No queda nada pendiente en ' + s.nombre + '.'; $('lead').textContent = w === 'terminada' ? 'Su cuatrimestre acabó. Sus datos siguen aquí, fuera del plan.' : w === 'sin-tareas' ? 'Añade tareas abajo o con un texto de la IA.' : nextTestTxt(s)}
@@ -686,23 +686,22 @@ function propsBlock(ob) {
 const warnList = al => {const k = Object.keys(al.warn || {}); return k.length ? `<div class="prop"><b>Mínimos que no caben</b><ul>${k.map(d => `<li>${dayLabel(d)}: suman ${fmt(al.warn[d].tot)} y hay ${fmt(al.warn[d].cap)}</li>`).join('')}</ul><small>Esos días no se aplican mínimos. Ajústalos o añade horas.</small></div>` : ''};
 const undoBtn = () => undo ? '<button class="btn ghost" data-undo="1">Deshacer el último cambio de días</button>' : '';
 function renderGeneral(al, ob) {
-  const pct = S.app.mode === 'pct', tw = S.app.order.reduce((a, i) => a + (S.subs[i].activa === false ? 0 : +S.subs[i].pct || 0), 0);
   const rows = S.app.order.map((id, i) => {
     const s = S.subs[id], o = ob.list.find(x => x.sid === id);
     const w = subState(S, s, TODAY), tag = w === 'terminada' ? '<span class="tagst">Terminada</span>' : w === 'sin-tareas' ? '<span class="tagst w">Faltan tareas</span>' : w === 'pausa' ? '<span class="tagst">En pausa</span>' : s.tipo === 'proyecto' ? '<span class="tagst">Proyecto</span>' : '';
     const nx = nextTest(s), limLabel = s.tipo === 'proyecto' ? ' · ' + hTxt(+s.horasSem || 0) + ' por semana' : nx ? ' · ' + nx.p.nombre + ' ' + dayLabel(nx.d) + (nx.aprox ? ' (aprox.)' : '') : '';
     return `<div class="pr"><div class="w"><b>${sw(id)}${esc(s.nombre)}${tag}</b><small>${w === 'terminada' ? 'Fuera del plan' : w === 'sin-tareas' ? 'Sin tareas todavía' : w === 'pausa' ? 'No entra en el plan' : o && o.need ? (o.miss ? 'Faltan ' + fmt(o.miss) + ' de ' + fmt(o.need) : 'Llega · ' + fmt(o.need)) : 'Sin pendientes'}${esc(limLabel)}</small></div>
     <div class="pr-ctl"><div class="field"><span class="lbl">Mín. al día</span>${stepper({key: 'minsub', id, value: s.minH || 0, step: .25, min: 0, max: 12, fmt: hTxt, label: 'Mínimo diario de ' + s.nombre, size: 'sm'})}</div>
-    ${pct ? `<div class="field"><span class="lbl">Parte</span>${stepper({key: 'pct', id, value: s.pct || 0, step: 5, min: 0, max: 100, fmt: v => v + ' %', label: 'Porcentaje de ' + s.nombre, size: 'sm'})}</div>` : `<div class="field"><span class="lbl">Prioridad</span>${seg({key: 'sprio', id, value: s.prio, options: PRIO, label: 'Prioridad de ' + s.nombre, size: 'sm'})}</div>`}
+    <div class="field"><span class="lbl">Prioridad</span>${seg({key: 'sprio', id, value: s.prio, options: PRIO, label: 'Prioridad de ' + s.nombre, size: 'sm'})}</div>
     ${toggle({key: 'active', id, value: s.activa !== false, label: 'Activa'})}
     <div class="updown"><button class="icon round" data-subup="${esc(id)}" data-d="-1" aria-label="Subir ${esc(s.nombre)}" ${i ? '' : 'disabled'}>↑</button><button class="icon round" data-subup="${esc(id)}" data-d="1" aria-label="Bajar ${esc(s.nombre)}" ${i < S.app.order.length - 1 ? '' : 'disabled'}>↓</button></div></div></div>`;
   }).join('');
   const welcome = S.app.order.length ? '' : `<section class="card"><h2>Empieza aquí</h2><p class="sub">Ajusta tu horario y marca tus días. Después pulsa <b>+ Añadir</b>, copia el prompt, pásalo a tu IA con tus materiales y pega el resultado: la hoja reparte tu tiempo y aparece en Plan, Sesión y Mis datos.</p>
    <div class="row-btns"><button class="btn" data-goadd="1">Añadir la primera asignatura</button><button class="btn ghost" data-sample="1">Probar con Estructuras de ejemplo</button></div></section>`;
   $('main').innerHTML = `<div class="cfg"><div>${welcome}${scheduleBlock()}${daysBlock()}
-   <section class="card"><h2>Reparto</h2>${seg({key: 'mode', value: S.app.mode, label: 'Modo de reparto', options: [{v: 'prio', label: 'Prioridad y fecha'}, {v: 'pct', label: 'Porcentajes'}]})}
-    <p class="sub">${pct ? 'Primero se cubren los mínimos. El resto del día se reparte con estos porcentajes.' : 'Primero se cubren los mínimos. El resto va a lo más prioritario, y si una fecha límite corre peligro, lo que vence antes pasa delante.'} Cada asignatura es un solo bloque al día y las más importantes van antes.</p>
-    ${pct && tw !== 100 ? `<p class="sub neg">Los porcentajes suman ${tw} %. Se reparte en proporción, aunque no sumen 100.</p>` : ''}
+   <section class="card"><h2>Reparto</h2>
+    <p class="sub">Cada día va primero a tus proyectos y a los mínimos al día. El resto se reparte entre tus pruebas según su peso: créditos × % de la nota, lo que te queda y lo cerca que está. Si una no llegaría a tiempo, se lleva lo que necesita.</p>
+    <p class="sub">El temario de un examen acaba 3 días antes: esos días son para simulacros y repaso. Si te sobra tiempo, repasas la prueba más cercana. Dentro de cada prueba van antes las tareas que más caen en los exámenes y las de prioridad alta. Cada asignatura es un solo bloque al día.</p>
     ${rows ? `<div class="ptable">${rows}</div>` : '<div class="empty">Todavía no hay asignaturas. Añádelas con + Añadir.</div>'}
     <p class="sub">El tiempo de las tareas se corrige solo con lo que tardas de verdad en cada tipo de tarea.</p></section>${mergeCard()}${cuatsCard()}${accountBlock()}</div>
    <aside class="side"><h2>Cuántas horas añadir</h2>${propsBlock(ob) || '<p class="sub">Añade asignaturas y días para ver el balance.</p>'}
@@ -812,7 +811,7 @@ function runItem() {
 const SES_DONE = {next: 'Tarea hecha', finopen: 'Tarea acabada', medias: 'A medias: vuelve mañana', dada: 'Dada por hecha', saltar: 'Saltada: vuelve mañana'};
 /* Fila pequeña bajo los botones grandes: solo con una tarea normal (no de cada día ni de fuera del plan). */
 function flexActs(it, ph, cls) {
-  if (!it || it.open || it.libre || (ph !== 'do' && ph !== 'break')) return '';
+  if (!it || it.open || it.libre || it.crono || it.proyecto || it.tipo === 'diaria' || (ph !== 'do' && ph !== 'break')) return '';
   const B = (a, l) => `<button type="button" class="${cls}" data-act="${a}">${l}</button>`;
   return `<div class="flex-acts">${B('medias', 'Dejar a medias')}${B('dada', 'Dar por hecha')}${B('saltar', 'Saltar por ahora')}</div>`;
 }
@@ -871,16 +870,16 @@ function tick() {
   checkAlerts(now);
   b.textContent = 'Empezar día'; b.hidden = view === 'sesion' || !!r;
   if (r && $('rbT')) {
-    const c = L.clock(S, now, TODAY, runItem()), lib = c.it && c.it.libre, base = r.phase === 'pause' ? r.pb.phase : r.phase;
+    const c = L.clock(S, now, TODAY, runItem()), lib = c.it && (c.it.libre || c.it.crono), base = r.phase === 'pause' ? r.pb.phase : r.phase;
     const t = base === 'do' ? (lib ? c.doM : c.left) : c.cur;
     $('rbT').textContent = L.fmtClock(t); $('rbT').classList.toggle('over', base === 'do' && !lib && c.left < 0);
   }
   if (fsOn && (!r || (uiPref.simple ? sp !== 'sesion' : view !== 'sesion'))) fsExit();
   if (!r || !$('bigT')) return;
   const c = L.clock(S, now, TODAY, runItem()); let big = 0, sub = '', over = false;
-  const lib = c.it && c.it.libre, base = r.phase === 'pause' ? r.pb.phase : r.phase;
+  const lib = c.it && (c.it.libre || c.it.crono), base = r.phase === 'pause' ? r.pb.phase : r.phase;
   if (r.phase === 'pause') {big = base === 'break' ? c.cur : lib ? c.doM : c.left; sub = 'En pausa desde hace ' + L.fmtClock(c.cur) + '. No cuenta como estudio ni como descanso'}
-  else if (r.phase === 'do') {if (lib) {big = c.doM; sub = 'Cronómetro. Cuenta como estudio de ' + c.it.subName} else {big = c.left; over = c.left < 0; sub = over ? '<span class="pill">Tiempo superado</span>' : (c.it && c.it.spent >= c.it.m ? 'Ya pasaste de ' + fmt(c.it.m) + ': ' + L.OVER_LEFT + ' min más' : 'Queda de ' + fmt(c.it ? c.it.m : 0))}}
+  else if (r.phase === 'do') {if (lib) {big = c.doM; sub = (c.it.crono ? 'Repaso, sin cuenta atrás. ' : 'Cronómetro. ') + 'Cuenta como estudio de ' + c.it.subName} else {big = c.left; over = c.left < 0; sub = over ? '<span class="pill">Tiempo superado</span>' : (c.it && c.it.spent >= c.it.m ? 'Ya pasaste de ' + fmt(c.it.m) + ': ' + L.OVER_LEFT + ' min más' : 'Queda de ' + fmt(c.it ? c.it.m : 0))}}
   else if (r.phase === 'break') {big = c.cur; sub = 'Estudio y tarea parados'}
   $('bigT').textContent = L.fmtClock(big);
   $('bigS').innerHTML = sub.startsWith('<') ? sub : esc(sub);
@@ -1030,10 +1029,8 @@ function applySet(key, id, val, el) {
     case 'brkH': S.app.brkH = n; recalcAuto(); break;
     case 'defH': S.app.defH = n; break;
     case 'maxH': S.app.maxH = n; break;
-    case 'mode': S.app.mode = val; if (val === 'pct') {const ids = S.app.order, sum = ids.reduce((a, i) => a + (+S.subs[i].pct || 0), 0); if (!sum) ids.forEach(i => {S.subs[i].pct = Math.round(100 / ids.length)})} break;
     case 'dayh': {const x = S.app.days.find(y => y.d === id); if (x) {x.h = n; x.auto = false} break}
     case 'minsub': S.subs[id].minH = n; break;
-    case 'pct': S.subs[id].pct = n; break;
     case 'sprio': S.subs[id].prio = n; break;
     case 'active': S.subs[id].activa = b; break;
     case 'closed': if (b) S.app.closed[id] = true; else delete S.app.closed[id]; break;

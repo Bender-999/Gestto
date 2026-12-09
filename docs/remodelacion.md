@@ -2,7 +2,7 @@
 
 Plan acordado con el usuario el 9 de diciembre de 2026. Primero se concretan todos los puntos; después se construye por partes, cada una en su rama y con su solicitud de cambios. Cuando una parte se construya, sus decisiones pasan a `decisiones.md`.
 
-Estado: puntos 1 a 6 concretados (quedan detalles abajo); punto 7 (estilo) se hará al final. Construido: partes 1 a 4 (puntos 1 a 5 y créditos del 6).
+Estado: puntos 1 a 6 concretados (quedan detalles abajo); punto 7 (estilo) se hará al final. Construido: partes 1 a 5 (puntos 1 a 6). Falta el estilo.
 
 ## 1. Revisión: incoherencias encontradas
 
@@ -134,5 +134,5 @@ Se hará al terminar lo demás. Propuesta de proceso: cuando lo demás esté con
 2. Tareas flexibles en la sesión (punto 3) y sesión en horizontal (punto 4). **Hecho.**
 3. Modelo nuevo: cuatrimestres, asignaturas con pruebas, proyectos, migración de datos (punto 5). Sube `app.v`. **Hecho** (`app.v` 5).
 4. Clases y asistencia (punto 5) y créditos (punto 6). **Hecho.**
-5. Peso de las tareas (punto 6).
+5. Peso de las tareas (punto 6). **Hecho.**
 6. Estilo nuevo (punto 7).
