@@ -464,3 +464,26 @@ test('proyecto: sus horas de la semana se reparten entre los días de estudio', 
   const its = L.buildItems(S, '2026-12-07').filter(i => i.proyecto);
   assert.equal(its.length, 4); assert.equal(its[0].m, 90, '6 h entre 4 días');
 });
+
+/* Clases, asistencia y créditos (remodelación, parte 4). */
+test('clases del día: horario de la semana, festivos y días con horario de otro', () => {
+  const S = model();
+  assert.deepEqual(L.classesOn(S, '2026-10-05').map(c => c.key), ['estructuras@10:45'], 'lunes normal');
+  assert.deepEqual(L.classesOn(S, '2026-10-12'), [], 'festivo');
+  assert.deepEqual(L.classesOn(S, '2026-10-13').map(c => c.sid), ['estructuras'], 'martes con horario de lunes');
+  assert.deepEqual(L.classesOn(S, '2026-10-06'), [], 'martes normal: sin clase de Estructuras');
+  assert.deepEqual(L.classesOn(S, '2027-01-11'), [], 'tras el fin de clases');
+});
+
+test('asistencia: por defecto fuiste; las que desmarcas no cuentan; créditos frente a horas', () => {
+  const S = model(), d = '2026-10-05';
+  assert.ok(L.askAsis(S, d));
+  S.app.asis[d] = {'estructuras@10:45': 0, _ok: 1};
+  assert.ok(!L.askAsis(S, d));
+  const m = L.classMins(S, '2026-10-13');
+  // Lunes 7/9 a 13/10: 6 lunes + el martes 13 (horario de lunes) − el festivo 12 − el que no fuiste = 5 clases de 55 min.
+  assert.equal(m.estructuras, 5 * 55);
+  S.log['2026-10'] = [{a: 'estructuras', k: 'estructuras/m1', d: '2026-10-02', s: 0, e: 120 * 60000, t: 'd'}];
+  const r = L.creditHours(S, '2026-10-13').find(x => x.sid === 'estructuras');
+  assert.equal(r.teo, 6 * 27 * 60); assert.equal(r.total, 5 * 55 + 120);
+});

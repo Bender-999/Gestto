@@ -860,3 +860,13 @@ body.fs-on .toast-wrap{z-index:130}
 .tm-t small{color:var(--muted);white-space:nowrap}
 .tm-t.now{background:var(--track);font-weight:600}
 @media (max-width:560px){.nota-row{flex-wrap:wrap}.pr.prueba .pr-ctl{flex-wrap:wrap}}
+
+/* Clases del día y asistencia */
+.classes{display:grid;gap:4px;margin:6px 0 12px;padding:10px 12px;border-radius:var(--r);background:var(--panel);border:1px solid var(--line)}
+.classes.ask{border-color:var(--accent)}
+.cl-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.cl-h small{color:var(--muted);font-size:12px}
+.cl-r{display:flex;align-items:center;gap:10px;min-height:40px;font-size:14px}
+.cl-r .num{font:500 13px/1 var(--f-data);color:var(--muted);flex:none;width:92px}
+.cl-r .w{flex:1;min-width:0}
+.cl-r .w small{color:var(--muted);margin-left:4px}

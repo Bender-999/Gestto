@@ -64,6 +64,7 @@ Modelo de asignaturas (versión 5 de `app`):
 - Grupos y tareas enlazan con `tema`, `bloque` o `prueba`. `resolver(S, s, hoy)` da su límite (fecha de la prueba menos `MARGEN` si es examen), prueba e importancia; `out` si está liberada. `pendingGrades`, `finished`, `subEnd`.
 - `migrateSub` pasa los datos antiguos (fechas límite → pruebas) y se aplica al cargar. `mergeProposal` y `mergeSubs` unen asignaturas.
 - Proyecto: `tipo: 'proyecto'`, `horasSem` y pruebas de tipo `hito`. `buildItems` saca un bloque «Horas de proyecto» por día de estudio.
+- Clases: `classesOn(S, día)` (clave `<sid>@HH:MM`). Asistencia en `app.asis[día][clave] = 0` si no fuiste y `_ok` cuando contestaste (`askAsis`). Horas: `classMins`, `creditHours`.
 
 Versión simplificada (móvil):
 - Se activa por dispositivo con `uiPref.simple` (también en `la-hoja-ui`). `render()` llama a `renderSimple` y oculta la versión completa.

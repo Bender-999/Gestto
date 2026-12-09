@@ -94,3 +94,12 @@ Estas respuestas las dio el usuario. No se cambian sin preguntarle.
 | Terminada | Pasado su cuatrimestre (hasta la extraordinaria si no está aprobada) o a mano. Sale del plan y conserva sus datos |
 | Proyectos | Horas por semana repartidas entre los días de estudio de cada semana, como una tarea de cada día. Hitos con fecha |
 
+## Remodelación, parte 4 (9 de diciembre de 2026)
+
+| Tema | Decisión |
+|---|---|
+| Clases | Salen del texto de calendario: cada día sigue el horario de su semana, salvo festivos y días sin clase, días con horario de otro día y cambios puntuales. Se ven en la ventana del día y en el día del móvil |
+| Clases y estudio | Son aparte: no se descuentan de las franjas de estudio |
+| Asistencia | Al acabar el día, la app pregunta a qué clases fuiste, con todas marcadas como que fuiste. Sin contestar, cuentan como asistidas. Se puede cambiar en la ventana de cualquier día pasado |
+| Créditos y horas | En Mis datos: clases a las que fuiste + estudio, frente a créditos × 27 h (ajustable), desde el inicio del cuatrimestre |
+

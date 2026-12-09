@@ -368,7 +368,7 @@ function dayViewModal(al, page) {
   return `<div class="modal-bg" data-modalbg="dv"><div class="modal dv ${selMode ? 'selecting' : ''}" role="dialog" aria-modal="true" aria-label="${esc(dayLabel(d, {weekday: 'long', month: 'long'}))}">
     <div class="modal-h"><button type="button" class="icon round" data-dvgo="${prev}" aria-label="Día anterior">‹</button><h3>${dayLabel(d, {weekday: 'long', month: 'long'})}${d === TODAY ? ' · hoy' : ''}</h3><button type="button" class="icon round" data-dvgo="${next}" aria-label="Día siguiente">›</button><button type="button" class="icon round" data-dvclose="1" aria-label="Cerrar">×</button></div>
     <div class="dv-sub"><p class="sub">${x ? `${dayLine(dayNums(al, d), past)}${slots ? ' · ' + slots : ''}${closed ? ' · terminado' : ''}` : 'No es uno de tus días de estudio.'}</p>${open.length && !selMode ? '<button type="button" class="btn ghost sm" data-dvbulk="enter">Seleccionar</button>' : ''}</div>
-    ${rows.length ? `<ul class="dv-list" data-dvday="${d}">${list}</ul>${hechas}${addF}${selMode ? '' : '<p class="sub dv-help">Toca el círculo para marcarla hecha. Arrastra los puntos para cambiar el orden. «Mover» la fija en otro día. Mantén pulsada una tarea o usa «Seleccionar» para elegir varias.</p>'}` : `<div class="empty">${x ? 'No hay tareas este día.' : past ? 'Día pasado sin estudio.' : 'Añádelo para que el plan le reparta tareas.'}</div>${x ? addF : ''}`}
+    ${classesBlock(d, false)}${rows.length ? `<ul class="dv-list" data-dvday="${d}">${list}</ul>${hechas}${addF}${selMode ? '' : '<p class="sub dv-help">Toca el círculo para marcarla hecha. Arrastra los puntos para cambiar el orden. «Mover» la fija en otro día. Mantén pulsada una tarea o usa «Seleccionar» para elegir varias.</p>'}` : `<div class="empty">${x ? 'No hay tareas este día.' : past ? 'Día pasado sin estudio.' : 'Añádelo para que el plan le reparta tareas.'}</div>${x ? addF : ''}`}
     ${bar || `<div class="modal-f">${free ? `<span class="sub">Libre: ${fmt(free)}</span>` : '<span></span>'}<div class="row-btns">${x && !past ? `<button type="button" class="btn ghost sm" data-dvslots="${d}">Editar franjas</button>` : ''}${!x && !past ? `<button type="button" class="btn sm" data-dvadd="${d}">Añadir este día</button>` : ''}<button type="button" class="btn sm" data-dvclose="1">Listo</button></div></div>`}
   </div></div>`;
 }
@@ -408,7 +408,7 @@ function renderSimpleDay(al) {
       <button type="button" class="icon round" data-spgo="1" aria-label="Día siguiente">›</button></div>
     ${isToday ? '' : '<div class="sp-back"><button type="button" class="btn ghost sm" data-spgo="0">Volver a hoy</button></div>'}
     ${p.x ? `<div class="sp-sum"><div><b>${fmt(showReal ? real : planM)}</b><span>${showReal ? 'de estudio' + (planM ? ' de ' + fmt(planM) + ' previstas' : '') : 'previstas'}${p.slots ? ' · ' + p.slots : ''}</span></div><div class="sp-prog" role="img" aria-label="${pct} % de las tareas hechas"><i style="width:${pct}%"></i></div><small>${done.length} de ${p.rows.length} ${p.rows.length === 1 ? 'tarea hecha' : 'tareas hechas'}${p.free ? ' · libre ' + fmt(p.free) : ''}</small></div>` : ''}
-    ${cta}${list}${p.bar}</div>`;
+    ${cta}${classesBlock(d, isToday && p.closed && L.askAsis(S, d))}${list}${p.bar}</div>`;
   spAnim = '';
 }
 function renderSimpleSession(al) {
@@ -440,6 +440,7 @@ function renderSimpleSummary() {
   const d = spSum || TODAY, o = L.dayStats(S, d, Date.now()), pct = o.plan ? Math.round(100 * o.study / o.plan) : 0;
   $('main').innerHTML = `<div class="sp sp-res">
     <div class="sp-head"><button type="button" class="btn ghost sm" data-sp="dia">‹ Día</button><div class="sp-date"><b>Resumen</b><span>${dayLabel(d, {weekday: 'long', month: 'long'})}</span></div><span></span></div>
+    ${L.askAsis(S, d) && d <= TODAY ? classesBlock(d, true) : ''}
     <div class="sp-hero"><b>${fmt(o.study)}</b><span>de estudio${o.plan ? ` de ${fmt(o.plan)} previstas` : ''}</span>${o.plan ? `<div class="sp-prog big"><i style="width:${Math.min(100, pct)}%"></i></div><small>${pct} % de lo previsto</small>` : ''}</div>
     ${stChart(d, true, {from: d, to: d}, L.stats(S, TODAY, Date.now(), null, {from: d, to: d}), null, false)}
     <div class="sp-tiles three"><div><b>${fmt(o.brk)}</b><small>de descanso${o.nBreaks ? ` en ${o.nBreaks} ${o.nBreaks === 1 ? 'parada' : 'paradas'}` : ''}</small></div><div><b>${fmt(o.maxStint)}</b><small>bloque más largo sin parar</small></div><div><b>${fmt(o.paus)}</b><small>en pausa, no cuenta</small></div></div>
@@ -452,6 +453,27 @@ function renderWelcome() {
    <div class="row-btns"><button class="btn" data-goadd="1">Añadir la primera</button><button class="btn ghost" data-sample="1">Probar con Estructuras de ejemplo</button></div></section>`;
 }
 
+/* ---------- Clases y asistencia ---------- */
+/* Clases de un día con su asistencia (los días que ya llegaron). ask: forma de preguntar al
+   acabar el día, con el botón «Listo». */
+function classesBlock(d, ask) {
+  const cs = L.classesOn(S, d), sp = L.specialDays(S, d).filter(x => x.nombre || x.tipo === 'festivo');
+  if (!cs.length && !sp.length) return '';
+  const can = d <= TODAY, nm = id => S.subs[id] ? S.subs[id].nombre : id;
+  const rows = cs.map(c => `<div class="cl-r"><span class="num">${c.ini}–${c.fin}</span><span class="w">${S.subs[c.sid] ? sw(c.sid) : ''}${esc(nm(c.sid))}${c.aula ? ` <small>${esc(c.aula)}</small>` : ''}</span>${can ? toggle({key: 'asis', id: d + '|' + c.key, value: L.attended(S, d, c), label: 'Fui'}) : ''}</div>`).join('');
+  const note = sp.map(x => esc(x.nombre || x.tipo.replace(/_/g, ' '))).join(' · ');
+  return `<div class="classes ${ask ? 'ask' : ''}"><div class="cl-h"><b>${ask ? '¿A qué clases fuiste?' : 'Clases'}</b>${note ? `<small>${note}</small>` : ''}</div>${rows || '<p class="sub">Sin clases este día.</p>'}${ask && cs.length ? `<div class="row-btns"><button class="btn sm" data-asisok="${d}">Listo</button></div>` : ''}</div>`;
+}
+
+/* Créditos frente a horas dedicadas: clases a las que fuiste + estudio registrado. */
+function creditsCard(sc) {
+  const rows = L.creditHours(S, TODAY).filter(r => !sc || r.sid === sc); if (!rows.length) return '';
+  const k = +S.app.hCred || 27, h = m => fmt(m);
+  return `<section><h2>Créditos y horas</h2><p class="sub">Desde el inicio del cuatrimestre: clases a las que fuiste + estudio con el temporizador, frente a créditos × ${k} h.</p>
+   <div class="fields"><div class="field"><span class="lbl">Horas por crédito</span>${stepper({key: 'hCred', value: k, step: 1, min: 20, max: 35, fmt: v => v + ' h', label: 'Horas por crédito ECTS', size: 'sm'})}</div></div>
+   <div class="tw"><table><thead><tr><th>Asignatura</th><th class="r">ECTS</th><th class="r">Clases</th><th class="r">Estudio</th><th class="r">Dedicadas</th><th class="r">Teóricas</th><th class="r">%</th></tr></thead><tbody>
+   ${rows.map(r => `<tr><td>${sw(r.sid)}${esc(r.nombre)}</td><td class="r">${r.cred ? dec(r.cred, 1) : '—'}</td><td class="r">${h(r.clase)}</td><td class="r">${h(r.estudio)}</td><td class="r"><b>${h(r.total)}</b></td><td class="r">${r.teo ? h(r.teo) : '—'}</td><td class="r">${r.teo ? Math.round(100 * r.pct) + ' %' : '—'}</td></tr>`).join('')}</tbody></table></div></section>`;
+}
 /* ---------- Pruebas (modelo nuevo) ---------- */
 /* Fechas de las pruebas de las asignaturas activas: [{sid, p, d, aprox}]. */
 function testDates() {
@@ -815,7 +837,7 @@ function renderSession(al) {
     const closed = S.app.lastDay === TODAY && S.app.closed[TODAY], rows = (al.plan[TODAY] || []).filter(x => !x.done), day = S.app.days.find(x => x.d === TODAY);
     if (closed) {
       const o = L.stats(S, TODAY, now).days.find(x => x.d === TODAY) || {study: 0, brk: 0, tasks: 0, plan: 0};
-      v.innerHTML = `<div class="focus"><div class="phase">Día terminado</div><h2>${dayLabel(TODAY, {weekday: 'long', month: 'long'})}</h2><div class="big" style="font-size:clamp(70px,16vw,150px)">${fmt(o.study)}</div><p>de estudio, frente a ${fmt(o.plan)} previstas. ${fmt(o.brk)} de descanso y ${o.tasks} ${o.tasks === 1 ? 'tarea acabada' : 'tareas acabadas'}.</p><div class="actions"><button class="btn" data-view="datos">Ver mis datos</button><button class="btn alt" data-act="go">Seguir estudiando hoy</button></div></div>`; return;
+      v.innerHTML = `<div class="focus"><div class="phase">Día terminado</div><h2>${dayLabel(TODAY, {weekday: 'long', month: 'long'})}</h2><div class="big" style="font-size:clamp(70px,16vw,150px)">${fmt(o.study)}</div><p>de estudio, frente a ${fmt(o.plan)} previstas. ${fmt(o.brk)} de descanso y ${o.tasks} ${o.tasks === 1 ? 'tarea acabada' : 'tareas acabadas'}.</p><div class="actions"><button class="btn" data-view="datos">Ver mis datos</button><button class="btn alt" data-act="go">Seguir estudiando hoy</button></div></div>${L.askAsis(S, TODAY) ? `<section class="card">${classesBlock(TODAY, true)}</section>` : ''}`; return;
     }
     const nx = L.nextKey(S, TODAY, null), blocks = day ? dayBlocks(S.app, day, rows) : [];
     v.innerHTML = `<div class="focus"><div class="phase">${dayLabel(TODAY, {weekday: 'long', month: 'long'})}</div><h2>${nx ? 'Lo siguiente: ' + esc(nx.subName) + ' · ' + esc(nx.name) : 'No queda nada pendiente'}</h2>
@@ -899,6 +921,7 @@ function renderData() {
    <section>${none ? `<div class="empty">Sin estudio ${per}.</div>` : `<div class="tiles">${t}</div>`}</section>
    ${sb ? `<section><h2>Por asignatura</h2><div class="tw"><table style="min-width:360px"><thead><tr><th>Asignatura</th><th class="r">Estudio</th><th class="r">Tareas</th><th class="r">Parte</th></tr></thead><tbody>${sb}</tbody></table></div></section>` : ''}
    ${dt && dPer !== 'dia' ? `<section><h2>Tabla por día</h2><div class="tw"><table><thead><tr><th>Día</th>${sc ? '' : '<th class="r">Previsto</th>'}<th class="r">Estudio</th><th class="r">Descanso</th><th class="r">Tareas</th></tr></thead><tbody>${dt}</tbody></table></div></section>` : ''}
+   ${creditsCard(sc)}
    ${rows ? `<section><h2>Estimado frente a real</h2><p class="sub">Solo tareas acabadas con el temporizador. Compara el estimado de la IA (o el tuyo) con lo que tardaste. Con esto se corrige solo el tiempo de lo que queda.</p><div class="tw"><table><thead><tr><th>${sc ? 'Grupo' : 'Asignatura'}</th><th class="r">Tareas</th><th class="r">Estimado</th><th class="r">Real</th><th class="r">Desviación</th></tr></thead><tbody>${rows}</tbody></table></div></section>` : ''}`;
 }
 /* Tarjeta de gráficas de Mis datos y del resumen del móvil. ref: día elegido; dayMode: el día va en
@@ -1018,6 +1041,8 @@ function applySet(key, id, val, el) {
     case 'prio': curSub().prio = n; break;
     case 'minDia': curSub().minH = n; break;
     case 'terminada': curSub().terminada = b; break;
+    case 'asis': {const [d, k] = id.split('|'); S.app.asis = S.app.asis || {}; const a = S.app.asis[d] = S.app.asis[d] || {}; if (b) delete a[k]; else a[k] = 0; break}
+    case 'hCred': S.app.hCred = n; break;
     case 'creditos': curSub().creditos = n; break;
     case 'cuat': curSub().cuat = val; break;
     case 'camino': curSub().camino = val; break;
@@ -1175,6 +1200,7 @@ document.addEventListener('click', e => {
     else s.notasP[d.nota] = +v;
     commit();
   }
+  else if (d.asisok) {S.app.asis = S.app.asis || {}; (S.app.asis[d.asisok] = S.app.asis[d.asisok] || {})._ok = 1; commit()}
   else if (d.nonota) {const s = S.subs[d.sid]; if (s) {s.notasP = s.notasP || {}; s.notasP[d.nonota] = 'x'; commit()}}
   else if (d.padd) {
     const s = curSub(), el = $('p-nom'), nm = el ? el.value.trim() : ''; if (!s || !nm) return;

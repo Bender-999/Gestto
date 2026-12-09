@@ -1,5 +1,13 @@
 # Historial
 
+## Versión 3.0, parte 4 (9 de diciembre de 2026)
+
+Clases, asistencia y créditos (`remodelacion.md`, puntos 5 y 6).
+
+- Clases de cada día desde el calendario (`classesOn`), con festivos, días con horario de otro día y cambios puntuales.
+- Asistencia: se pregunta al acabar el día, marcadas por defecto (`app.asis`).
+- Mis datos: créditos frente a horas dedicadas (`creditHours`).
+
 ## Versión 3.0, parte 3 (9 de diciembre de 2026)
 
 Modelo nuevo de asignaturas (`remodelacion.md`, punto 5). `app.v` pasa a 5.

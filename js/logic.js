@@ -478,6 +478,45 @@ function mergeSubs(S,keep,ids,nombre){
   if(K.pruebas.length>1){const all=K.pruebas.filter(p=>!p.voluntario).map(p=>p.id),c=K.caminos.find(x=>x.id==='todas');if(c)c.pruebas=all;else if(!K.caminos.length)K.caminos=[{id:'todas',nombre:'Todas las pruebas',pruebas:all,nota:'',siNo:''}];if(!K.camino)K.camino=K.caminos[0].id}
 }
 
+/* ---------- Clases, asistencia y créditos ----------
+   app.cal = {curso, dias, horarios} viene del texto de calendario. Un día de clase sigue el
+   horario de su semana salvo: festivo, sin_clases, escuela_abierta o solo_pei (sin clases),
+   horario_de (las clases de otro día de la semana), sin_clase y clase_extra (cambios puntuales).
+   Asistencia: app.asis[día][clave] = 0 si no fuiste; por defecto se cuenta que fuiste.
+   app.asis[día]._ok = 1 cuando ya contestaste. */
+const NO_CLASS=['festivo','sin_clases','escuela_abierta','solo_pei'];
+function specialDays(S,d){const c=S.app.cal;return c?(c.dias||[]).filter(x=>x.desde<=d&&d<=(x.hasta||x.desde)):[]}
+function classesOn(S,d){
+  const cal=S.app.cal;if(!cal)return [];
+  const sp=specialDays(S,d),off=sp.some(x=>NO_CLASS.includes(x.tipo));
+  const hd=sp.find(x=>x.tipo==='horario_de'&&x.dia>=0),wd=hd?hd.dia:weekIdx(d);
+  const inCuat=h=>{const c=(S.app.cuats||[]).find(x=>x.id===h.cuat);return !c||((!c.semana1||monday(c.semana1)<=d)&&(!c.finClases||d<=c.finClases))};
+  let out=off?[]:(cal.horarios||[]).filter(h=>(!h.desde||h.desde<=d)&&(!h.hasta||d<=h.hasta)&&inCuat(h)).flatMap(h=>h.clases.filter(c=>c.dia===wd));
+  for(const x of sp){
+    if(x.tipo==='sin_clase')out=out.filter(c=>!(c.sid===x.sid&&(!x.ini||c.ini===x.ini)));
+    if(x.tipo==='clase_extra'&&x.sid&&x.ini&&x.fin)out.push({sid:x.sid,dia:wd,ini:x.ini,fin:x.fin,tipo:'extra',aula:x.aula||''});
+  }
+  return out.map(c=>{const sid=matchSub(S,c.sid)||c.sid,m=Math.max(0,toMin(c.fin)-toMin(c.ini));return {...c,sid,key:sid+'@'+c.ini,mins:m}}).sort((a,b)=>toMin(a.ini)-toMin(b.ini));
+}
+function attended(S,d,c){const a=(S.app.asis||{})[d];return !(a&&a[c.key]===0)}
+/* ¿Hay que preguntar la asistencia de ese día? Si tuvo clases y aún no contestaste. */
+function askAsis(S,d){return classesOn(S,d).length>0&&!((S.app.asis||{})[d]||{})._ok}
+/* Minutos de clase a los que fuiste por asignatura, de los días hasta «hasta» (incluido).
+   desde opcional. Cuenta desde la semana 1 de cada cuatrimestre. */
+function classMins(S,hasta,desde){
+  const o={},cs=S.app.cuats||[];if(!S.app.cal||!cs.length)return o;
+  const start=desde||cs.map(c=>c.semana1&&monday(c.semana1)).filter(Boolean).sort()[0];if(!start)return o;
+  for(let d=start;d<=hasta;d=addDays(d,1))for(const c of classesOn(S,d))if(attended(S,d,c))o[c.sid]=(o[c.sid]||0)+c.mins;
+  return o;
+}
+/* Créditos frente a horas dedicadas (clases a las que fuiste + estudio registrado), por
+   asignatura. Teóricas = créditos × app.hCred (27 h por crédito por defecto). */
+function creditHours(S,today){
+  const k=+S.app.hCred||27,cl=classMins(S,today),st={};
+  for(const x of allSegs(S))if(x.t==='d'||x.t==='r')st[x.a]=(st[x.a]||0)+(x.e-x.s)/60000;
+  return S.app.order.filter(id=>S.subs[id]&&S.subs[id].tipo!=='proyecto').map(id=>{const s=S.subs[id],cred=+s.creditos||0,teo=cred*k*60,c=cl[id]||0,e=st[id]||0;return {sid:id,nombre:s.nombre,cred,teo,clase:c,estudio:e,total:c+e,pct:teo?(c+e)/teo:0}});
+}
+
 function exportSub(s){
   const lv=l=>({1:'alta',2:'media',3:'baja',0:'fuera'})[l];
   const pl=(s.pruebas||[]).map(p=>({id:p.id,nombre:p.nombre,fecha:(s.fechas||{})[p.id]||p.fecha||''})).filter(p=>p.fecha);
@@ -1022,4 +1061,4 @@ function nh(x){return x%1?dec(x,2).replace(/0$/,''):String(x)}
 function hh(x){return nh(x)+' h'}
 
 
-export {subEnd,freqOf,FORMATO2,MARGEN,parseV2,normFicha,normCal,matchSub,applyFicha,applyTareas,applyCal,migrateSub,cuatOf,pDate,caminoOf,pathOf,passes,walk,resolver,pendingGrades,passed,finished,cutName,mergeProposal,mergeSubs,postpone,leaveTask,OVER_LEFT,times,rhythm,segsByKey,taskList,hourly,closeOpen,finishOpen,startOpen,alerts,BRK_EVERY,BRK_LEN,dayStats,pinTask,setDayOrder,DAY_START,DAY_END,FAR,FORMATO,LVIN,LV,MIN_CHUNK,addDays,addManual,allSegs,allocate,applySub,brkK,buildItems,carryOver,changes,cleanSlots,clock,clockAt,closeLibre,closeSeg,cmpItems,dayBlocks,dec,diffSub,discardRun,emptyProgress,emptySub,endDay,exportSub,findItem,finishTask,fmt,fmtClock,freeLog,goBreak,goPause,hh,isDate,ladder,makeDay,markDone,migrateApp,minDate,monday,newState,nextKey,nextStep,nh,normalize,objectives,okWith,parseText,proposeNew,proposeStretch,pushSeg,removeManual,resumeWork,schedSlots,slotsHours,slug,startDay,startExtra,stats,studyHours,subState,switchTask,targetRow,taskCount,taskIndex,toClock,toMin,toTime,trimRun,unmarkDone,unpause,weekIdx,weeksOf,withHours};
+export {specialDays,classesOn,attended,askAsis,classMins,creditHours,subEnd,freqOf,FORMATO2,MARGEN,parseV2,normFicha,normCal,matchSub,applyFicha,applyTareas,applyCal,migrateSub,cuatOf,pDate,caminoOf,pathOf,passes,walk,resolver,pendingGrades,passed,finished,cutName,mergeProposal,mergeSubs,postpone,leaveTask,OVER_LEFT,times,rhythm,segsByKey,taskList,hourly,closeOpen,finishOpen,startOpen,alerts,BRK_EVERY,BRK_LEN,dayStats,pinTask,setDayOrder,DAY_START,DAY_END,FAR,FORMATO,LVIN,LV,MIN_CHUNK,addDays,addManual,allSegs,allocate,applySub,brkK,buildItems,carryOver,changes,cleanSlots,clock,clockAt,closeLibre,closeSeg,cmpItems,dayBlocks,dec,diffSub,discardRun,emptyProgress,emptySub,endDay,exportSub,findItem,finishTask,fmt,fmtClock,freeLog,goBreak,goPause,hh,isDate,ladder,makeDay,markDone,migrateApp,minDate,monday,newState,nextKey,nextStep,nh,normalize,objectives,okWith,parseText,proposeNew,proposeStretch,pushSeg,removeManual,resumeWork,schedSlots,slotsHours,slug,startDay,startExtra,stats,studyHours,subState,switchTask,targetRow,taskCount,taskIndex,toClock,toMin,toTime,trimRun,unmarkDone,unpause,weekIdx,weeksOf,withHours};
