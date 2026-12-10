@@ -2,6 +2,8 @@
 
 ## Versión 3.2 (10 de diciembre de 2026)
 
+- Actualizar: un solo texto para la IA con toda la información de la clase (pruebas, fechas, temario) y sus tareas, para que corrija la configuración y reorganice las tareas conservando sus id. La ficha puede traer `grupos`. La vista previa dice qué pruebas entran, se quitan o cambian de fecha.
+
 - «Actualizar con texto nuevo» se abre dentro de la clase y acepta ficha, tareas o el texto completo. Lo hecho, con tiempo estudiado o con minutos reales no se borra aunque el texto nuevo no lo traiga (`keepWorked`); antes de aplicar se ve qué se conserva y qué entra. Las pendientes que el texto nuevo no trae se mantienen por defecto («Mantenerlas» o «Quitarlas»). El texto para pedir las tareas otra vez lleva las que ya tienes, para que la IA las reorganice conservando sus id.
 
 - Tres tipos de clase: Materia, Proyecto y Trabajo (encargo corto con una entrega; `tipo: 'trabajo'`, `materia` opcional y una prueba `entrega`). Se archiva solo al pasar la entrega.

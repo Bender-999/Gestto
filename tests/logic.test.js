@@ -599,3 +599,8 @@ test('actualizar manteniendo también lo pendiente que el texto nuevo no trae', 
   L.applyTareas(S, 'estructuras', [{...g, tareas: [g.tareas[0]]}], true);
   assert.ok(S.subs.estructuras.grupos.find(x => x.id === g.id).tareas.some(x => x.id === t.id), 'la pendiente se queda');
 });
+
+test('ficha con tareas dentro: se leen los grupos', () => {
+  const r = L.parseText(JSON.stringify({formato: 'hoja-carga/2', tipo: 'asignatura', asignatura: {id: 'estructuras', nombre: 'Estructuras', creditos: 6, bloques: [{id: 'b1', nombre: 'A', temas: [{id: '1.2', nombre: 'Monocasco'}]}], pruebas: [{id: 'pei1', nombre: 'PEI1', tipo: 'parcial', fecha: '2026-11-13', bloques: ['b1'], peso_pct: 50}, {id: 'pei3', nombre: 'PEI3', tipo: 'parcial', fecha: '2027-01-15', bloques: ['b1'], peso_pct: 50}], grupos: [{id: 'mono', nombre: 'Monocasco', tema: '1.2', tipo: 'ejercicios', tareas: [{id: 'm1', nombre: 'Ej 1', minutos: 40}]}]}}));
+  assert.ok(r.ok, JSON.stringify(r.errors)); assert.equal(r.kind, 'ficha'); assert.equal(r.subs[0].grupos[0].tareas[0].id, 'm1');
+});

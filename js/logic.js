@@ -273,6 +273,7 @@ function normFicha(a,tipo){
     s.horasSem=Math.max(0,num(a.horas_semana));s.creditos=0;
     s.pruebas=(Array.isArray(a.hitos)?a.hitos:[]).map((h,i)=>({id:slug(h.id||h.nombre||'hito-'+(i+1)),nombre:String(h.nombre||'Hito '+(i+1)),tipo:'hito',fecha:dt(h.fecha,'Hito «'+(h.nombre||i+1)+'»'),det:String(h.detalle||''),final:!!h.final,bloques:[],peso:0}));
     s.bloques=[];s.caminos=[];
+    if(Array.isArray(a.grupos)&&a.grupos.length){const r=normalize({nombre:s.nombre||'Clase',grupos:a.grupos});if(!r.ok)e.push(...r.errors);else s.grupos=r.sub.grupos}
     return e.length?{ok:false,errors:e}:{ok:true,kind:'ficha',subs:[s]};
   }
   Object.assign(s,{codigo:String(a.codigo||''),creditos:Math.max(0,num(a.creditos)),curso:a.curso??'',cuatN:a.cuatrimestre??'',caracter:String(a.caracter||''),
@@ -299,6 +300,7 @@ function normFicha(a,tipo){
     ps.forEach(x=>{if(!pids.has(x))e.push(`Camino «${c.nombre||id}»: la prueba «${x}» no existe.`)});
     return {id,nombre:String(c.nombre||id),pruebas:ps,nota:String(c.nota||''),siNo:c.si_no_apruebas?slug(c.si_no_apruebas):''}});
   if(!s.pruebas.length)e.push('Falta la lista «pruebas».');
+    if(Array.isArray(a.grupos)&&a.grupos.length){const r=normalize({nombre:s.nombre||'Clase',grupos:a.grupos});if(!r.ok)e.push(...r.errors);else s.grupos=r.sub.grupos}
   return e.length?{ok:false,errors:e}:{ok:true,kind:'ficha',subs:[s]};
 }
 function normCal(o){
