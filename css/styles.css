@@ -1013,3 +1013,18 @@ body.foc .snav{display:none}
 .chkb:hover .chkb-k{border-color:var(--accent)}
 .chkb[aria-checked=true] .chkb-k{background:var(--accent);border-color:var(--accent);color:var(--bg)}
 .chkb:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:var(--r-s)}
+
+/* Pruebas: nombre y porcentaje editables en la fila. */
+.pr.prueba .w{display:grid;gap:2px;min-width:0;flex:1 1 200px}
+.pn{display:flex;align-items:center;gap:8px;min-width:0}
+.pr.prueba input.pn-in{flex:1 1 auto;min-width:0;width:100%;min-height:40px;box-sizing:border-box;margin-left:-9px;padding:4px 8px;border:1px solid transparent;border-radius:var(--r-s);background:transparent;font:600 15px/1.3 var(--f-body);color:var(--ink)}
+.pr.prueba input.pn-in:hover{border-color:var(--line)}
+.pr.prueba input.pn-in:focus{border-color:var(--accent);background:var(--bg);outline:none}
+.pw{display:grid;gap:4px}
+.pw .lbl{font-size:12px}
+.pn-b{border:0;background:transparent;padding:0;margin:0;font:600 15px/1.3 var(--f-body);color:var(--ink);text-align:left;cursor:pointer;min-height:32px}
+.pn-b:hover{color:var(--accent)}
+.pr.prueba input.pn-in{border-color:var(--line);background:var(--bg)}
+.btn.addt{justify-self:start;align-self:flex-start}
+.addt-open{display:grid;gap:8px}
+.addt-h{display:flex;align-items:center;justify-content:space-between;gap:10px}
