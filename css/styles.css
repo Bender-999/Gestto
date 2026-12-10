@@ -928,7 +928,7 @@ body.foc .snav{display:none}
 /* General: Tus días a todo el ancho y debajo dos columnas. */
 .cfg2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:24px;align-items:start}
 .cfg2>.col{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;min-width:0}
-.cfg2.subj{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr)}
+.cfg2.subj{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
 @media (max-width:1000px){.cfg2.subj{grid-template-columns:minmax(0,1fr)}}
 .cfg2 section.card{gap:14px}
 .subhead{display:grid;gap:4px}
