@@ -6,7 +6,7 @@ import * as L from './logic.js';
 import {SAMPLE} from './sample.js';
 import {PROMPT, PROMPT_CAL, PROMPT_FICHA, PROMPT_TAREAS} from './prompt.js';
 import {openStore} from './storage.js';
-import {esc, stepper, seg, chips, blocks, toggle, datePick, menu, slotsTrack, axis, bindSlots, parseHM, hm, slotWithHours, longDate} from './controls.js';
+import {esc, stepper, seg, chips, blocks, toggle, check, datePick, menu, slotsTrack, axis, bindSlots, parseHM, hm, slotWithHours, longDate} from './controls.js';
 
 const {LV, fmt, dec, toTime, toMin, allocate, objectives, subState, buildItems, dayBlocks, makeDay, slotsHours, studyHours} = L;
 
@@ -458,7 +458,7 @@ function classesBlock(d, ask) {
   const cs = L.classesOn(S, d), sp = L.specialDays(S, d).filter(x => x.nombre || x.tipo === 'festivo');
   if (!cs.length && !sp.length) return '';
   const can = d <= TODAY, nm = id => S.subs[id] ? S.subs[id].nombre : id;
-  const rows = cs.map(c => `<div class="cl-r"><span class="num">${c.ini}–${c.fin}</span><span class="w">${S.subs[c.sid] ? sw(c.sid) : ''}${esc(nm(c.sid))}${c.aula ? ` <small>${esc(c.aula)}</small>` : ''}</span>${can ? toggle({key: 'asis', id: d + '|' + c.key, value: L.attended(S, d, c), label: 'Fui'}) : ''}</div>`).join('');
+  const rows = cs.map(c => `<div class="cl-r"><span class="num">${c.ini}–${c.fin}</span><span class="w">${S.subs[c.sid] ? sw(c.sid) : ''}${esc(nm(c.sid))}${c.aula ? ` <small>${esc(c.aula)}</small>` : ''}</span>${can ? check({key: 'asis', id: d + '|' + c.key, value: L.attended(S, d, c), label: 'Fui a ' + nm(c.sid) + ' de ' + c.ini}) : ''}</div>`).join('');
   const note = sp.map(x => esc(x.nombre || x.tipo.replace(/_/g, ' '))).join(' · ');
   return `<div class="classes ${ask ? 'ask' : ''}"><div class="cl-h"><b>${ask ? '¿A qué clases fuiste?' : 'Clases'}</b>${note ? `<small>${note}</small>` : ''}</div>${rows || '<p class="sub">Sin clases este día.</p>'}${ask && cs.length ? `<div class="row-btns"><button class="btn sm" data-asisok="${d}">Listo</button></div>` : ''}</div>`;
 }

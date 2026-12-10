@@ -1004,3 +1004,10 @@ body.foc .snav{display:none}
 .ar-c{display:flex;color:var(--s3)}
 .ar-c svg{width:16px;height:16px}
 .cal.big{font:400 15px/1.5 var(--f-body);letter-spacing:normal}
+
+/* Casilla con tick (asistencia a clase). */
+.chkb{display:inline-flex;align-items:center;justify-content:center;min-width:40px;min-height:40px;padding:0;border:0;background:transparent;cursor:pointer;font-size:14px;color:var(--ink)}
+.chkb-k{width:22px;height:22px;box-sizing:border-box;border:2px solid var(--muted);border-radius:var(--r-s);display:flex;align-items:center;justify-content:center;color:transparent;transition:background .12s,border-color .12s}
+.chkb:hover .chkb-k{border-color:var(--accent)}
+.chkb[aria-checked=true] .chkb-k{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+.chkb:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:var(--r-s)}
