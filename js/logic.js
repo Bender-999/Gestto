@@ -210,9 +210,9 @@ function diffSub(old,nw){
 /* Al actualizar con un texto nuevo, lo que ya tiene trabajo no se pierde: las tareas hechas,
    con tiempo estudiado o con minutos reales que el texto nuevo ya no trae se quedan en su grupo
    (o en el suyo de antes si el grupo tampoco viene). Las diarias acabadas, igual. */
-function keepWorked(S,old,grupos){
+function keepWorked(S,old,grupos,all=false){
   if(!old)return grupos;
-  const sid=old.id,st=segsByKey(S),worked=k=>!!((old.done||{})[k]||(old.real||{})[k]||(st[k]&&st[k].d+st[k].r>0)||Object.keys(st).some(x=>x.startsWith(k+'@')));
+  const sid=old.id,st=segsByKey(S),worked=k=>all||!!((old.done||{})[k]||(old.real||{})[k]||(st[k]&&st[k].d+st[k].r>0)||Object.keys(st).some(x=>x.startsWith(k+'@')));
   const ng=grupos.map(g=>({...g,tareas:[...(g.tareas||[])]})),ids=new Set(ng.flatMap(g=>g.tareas.map(t=>t.id)).concat(ng.map(g=>g.id)));
   for(const g of old.grupos||[]){
     if(g.manual)continue;
@@ -225,11 +225,11 @@ function keepWorked(S,old,grupos){
   }
   return ng;
 }
-function applySub(S,nw){
+function applySub(S,nw,keepAll=false){
   const old=S.subs[nw.id],base=old?{lvl:old.lvl,mins:old.mins,done:old.done,real:old.real,pin:old.pin||{},later:old.later||{},norit:old.norit||{},target:old.target,pct:old.pct,activa:old.activa}:emptyProgress();
   if(old){const b=taskIndex(nw);for(const k of Object.keys(base.mins)){const id=k.split('/').slice(1).join('/');if(!b.has(id))delete base.mins[k]}}
   const man=old?old.grupos.filter(g=>g.manual):[];
-  const n=migrateSub({...nw,...base,minH:nw.minDia||(old&&old.minH)||0,grupos:[...keepWorked(S,old,nw.grupos),...man]});
+  const n=migrateSub({...nw,...base,minH:nw.minDia||(old&&old.minH)||0,grupos:[...keepWorked(S,old,nw.grupos,keepAll),...man]});
   /* Si ya tenía ficha (texto nuevo), un texto antiguo solo cambia las tareas. */
   if(old&&old.v>=5&&((old.bloques||[]).length||(old.caminos||[]).some(c=>c.id!=='todas')))for(const f of ['pruebas','bloques','caminos','camino','creditos','cuat','codigo','profesores','notasP','fechas','hago','extraMax','horasSem'])if(old[f]!==undefined)n[f]=old[f];
   else if(old)for(const f of ['cuat','creditos','notasP','fechas','hago','horasSem','camino'])if(old[f]!==undefined&&(n[f]===undefined||n[f]===''||n[f]===0||(typeof n[f]==='object'&&!Object.keys(n[f]).length)))n[f]=old[f];
@@ -338,11 +338,11 @@ function applyFicha(S,f){
   return id;
 }
 /* Tareas por tema: añade o cambia solo los grupos que trae; el resto queda. */
-function applyTareas(S,sid,grupos){
+function applyTareas(S,sid,grupos,keepAll=false){
   const s=S.subs[sid];if(!s)return false;
   const ids=new Set(grupos.map(g=>g.id)),man=s.grupos.filter(g=>g.manual),kept=s.grupos.filter(g=>!g.manual&&!ids.has(g.id));
   const pos=new Map(s.grupos.map((g,i)=>[g.id,i]));
-  const back=keepWorked(S,{...s,grupos:s.grupos.filter(g=>ids.has(g.id))},grupos);
+  const back=keepWorked(S,{...s,grupos:s.grupos.filter(g=>ids.has(g.id))},grupos,keepAll);
   const all=[...kept,...back].sort((a,b)=>(pos.has(a.id)?pos.get(a.id):1e6)-(pos.has(b.id)?pos.get(b.id):1e6));
   const tids=new Set(all.flatMap(g=>(g.tareas||[]).map(t=>t.id)).concat(all.filter(g=>g.tipo==='recurrente'||g.tipo==='diaria').map(g=>g.id)));
   for(const k of Object.keys(s.mins||{})){const id=k.split('/').slice(1).join('/').split('@')[0];if(!tids.has(id)&&!man.some(g=>g.tareas.some(t=>t.id===id)))delete s.mins[k]}

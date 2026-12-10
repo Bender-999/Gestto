@@ -593,3 +593,9 @@ test('actualizar con texto nuevo no borra lo hecho ni lo estudiado', () => {
   assert.ok(back && back.tareas.some(t => t.id === t1.id), 'el grupo vuelve con lo hecho');
   assert.ok(!back.tareas.some(t => t.id === 'nueva'), 'lo pendiente que el texto quita, sí se quita');
 });
+
+test('actualizar manteniendo también lo pendiente que el texto nuevo no trae', () => {
+  const S = pesoState(), g = S.subs.estructuras.grupos.find(x => (x.tareas || []).length >= 2), t = g.tareas[1];
+  L.applyTareas(S, 'estructuras', [{...g, tareas: [g.tareas[0]]}], true);
+  assert.ok(S.subs.estructuras.grupos.find(x => x.id === g.id).tareas.some(x => x.id === t.id), 'la pendiente se queda');
+});

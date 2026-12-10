@@ -1100,3 +1100,5 @@ body.foc .snav{display:none}
 .upd-p>summary{cursor:pointer;color:var(--accent);font-size:14px;min-height:40px;display:flex;align-items:center}
 .upd-p .promptbox{margin-top:6px}
 .card.upd textarea{min-height:140px}
+.upd-k{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:10px}
+.upd-k small{font-size:13px;color:var(--muted)}
