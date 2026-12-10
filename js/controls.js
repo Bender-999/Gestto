@@ -47,6 +47,11 @@ export function toggle({key, id, value, label}) {
   return `<button type="button" class="tgl" role="switch" aria-checked="${!!value}" data-set="${key}"${idAttr(id)} data-val="${!value}"><span class="tgl-k"></span><span class="tgl-l">${esc(label)}</span></button>`;
 }
 
+/* Casilla con tick: mismo funcionamiento que toggle, para listas de sí/no. */
+export function check({key, id, value, label}) {
+  return `<button type="button" class="chkb" role="checkbox" aria-checked="${!!value}" data-set="${key}"${idAttr(id)} data-val="${!value}"><span class="chkb-k"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="chkb-l">${esc(label)}</span></button>`;
+}
+
 /* Selector de fecha con calendario propio. */
 const MES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const DIA = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
