@@ -498,9 +498,9 @@ function gradesCard() {
 function pruebaRow(s, p) {
   const r = L.pDate(S, s, p), inPath = L.pathOf(s).includes(p.id), past = r.d && r.d < TODAY, n = (s.notasP || {})[p.id], hito = p.tipo === 'hito';
   const bl = [...(p.bloques || []), ...(p.partes || []).flatMap(x => x.bloques)].map(b => ((s.bloques || []).find(x => x.id === b) || {nombre: b}).nombre);
-  const info = [p.voluntario ? '+' + dec(p.puntos || 0, 1) + ' puntos' : hito ? '' : (p.peso ?? 100) + ' % de la nota', bl.join(', '), r.aprox && r.d ? 'fecha aproximada: pon la real' : '', !r.d ? 'sin fecha' : ''].filter(Boolean).join(' · ');
-  return `<div class="pr prueba ${inPath || hito || p.voluntario ? '' : 'off'}"><div class="w"><b>${esc(p.nombre)}${n !== undefined ? ` <span class="tagst">${n === 'x' ? 'Sin nota' : dec(+n, 2)}</span>` : ''}</b><small>${esc(info)}</small></div>
-   <div class="pr-ctl">${datePick({key: 'pFecha', id: p.id, value: r.d, open: pick === 'pFecha|' + p.id, month: pickMonth, today: TODAY, label: 'Fecha de ' + p.nombre, foot: ''})}${p.voluntario ? toggle({key: 'hago', id: p.id, value: !!(s.hago || {})[p.id], label: 'Lo hago'}) : ''}${(past || n !== undefined) && !p.voluntario && !hito ? notaIn(scope, p) : ''}<button class="icon round" data-pdel="${esc(p.id)}" aria-label="Quitar ${esc(p.nombre)}">×</button></div></div>`;
+  const info = [p.voluntario ? '+' + dec(p.puntos || 0, 1) + ' puntos' : '', bl.join(', '), r.aprox && r.d ? 'fecha aproximada: pon la real' : '', !r.d ? 'sin fecha' : ''].filter(Boolean).join(' · ');
+  return `<div class="pr prueba ${inPath || hito || p.voluntario ? '' : 'off'}"><div class="w"><span class="pn"><input type="text" class="pn-in" data-pname="${esc(p.id)}" value="${esc(p.nombre)}" aria-label="Nombre de la prueba">${n !== undefined ? `<span class="tagst">${n === 'x' ? 'Sin nota' : dec(+n, 2)}</span>` : ''}</span>${info ? `<small>${esc(info)}</small>` : ''}</div>
+   <div class="pr-ctl">${!p.voluntario && !hito ? `<div class="pw"><span class="lbl">Cuenta</span>${stepper({key: 'pPeso', id: p.id, value: p.peso ?? 100, step: 5, min: 0, max: 100, fmt: v => v + ' %', label: 'Porcentaje de la nota de ' + p.nombre, size: 'sm'})}</div>` : ''}${datePick({key: 'pFecha', id: p.id, value: r.d, open: pick === 'pFecha|' + p.id, month: pickMonth, today: TODAY, label: 'Fecha de ' + p.nombre, foot: ''})}${p.voluntario ? toggle({key: 'hago', id: p.id, value: !!(s.hago || {})[p.id], label: 'Lo hago'}) : ''}${(past || n !== undefined) && !p.voluntario && !hito ? notaIn(scope, p) : ''}<button class="icon round" data-pdel="${esc(p.id)}" aria-label="Quitar ${esc(p.nombre)}">×</button></div></div>`;
 }
 function addPrueba(tipo) {return `<div class="addp"><input id="p-nom" type="text" placeholder="${tipo === 'hito' ? 'Nuevo hito' : 'Nueva prueba, p. ej. Parcial 2'}" aria-label="${tipo === 'hito' ? 'Nombre del hito' : 'Nombre de la prueba'}"><button class="btn sm" data-padd="${tipo}">Añadir</button></div>`}
 /* Ficha, camino, pruebas y temario de la asignatura; horas e hitos del proyecto. */
@@ -1072,6 +1072,7 @@ function applySet(key, id, val, el) {
     case 'cuat': curSub().cuat = val; break;
     case 'camino': curSub().camino = val; break;
     case 'pFecha': {const s = curSub(); s.fechas = s.fechas || {}; if (val) s.fechas[id] = val; else delete s.fechas[id]; pick = ''; break}
+    case 'pPeso': {const p = (curSub().pruebas || []).find(x => x.id === id); if (p) p.peso = Math.max(0, Math.min(100, n)); break}
     case 'hago': {const s = curSub(); s.hago = s.hago || {}; s.hago[id] = b; break}
     case 'horasSem': curSub().horasSem = n; break;
     case 'pKind': pKind = val; break;
@@ -1145,6 +1146,7 @@ document.addEventListener('change', e => {
   }
   else if (d.real) {const sid = d.real.split('/')[0], s = S.subs[sid], v = Math.max(0, num || 0); if (v) s.real[d.real] = v; else delete s.real[d.real]; touch()}
   else if (d.target) {curSub().target = d.target; touch()}
+  else if (el.dataset.pname) {const p = (curSub().pruebas || []).find(x => x.id === el.dataset.pname), v = el.value.trim(); if (p && v) {p.nombre = v; touch()} else el.value = p ? p.nombre : ''}
   else if (el.id === 'f-nombre') {if (el.value.trim()) {curSub().nombre = el.value.trim(); touch()}}
 });
 document.addEventListener('click', e => {
