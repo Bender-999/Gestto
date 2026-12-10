@@ -48,6 +48,7 @@ document.addEventListener('fullscreenchange', () => {if (fsOn && !document.fulls
 let alertList = [], alertShown = new Set(), toastT = null, undoSnap = null;
 let runItC = null, pKind = 'ficha', pSub = '', pjH = 4;
 /* Añadir: pestaña, tipo de clase nueva y sus datos; panel de añadir tareas de una clase. */
+let updOpen = false, uDraft = {text: '', res: null, prev: null}, uKeep = true;
 let addTab = 'clase', nType = 'materia', nPend = '', nName = '', nMat = '', nFecha = '', tTgt = '', tMode = 'ia', tDraft = {text: '', res: null, diffs: null}, showDoneT = false;
 const hOpen = new Set(); /* Días con la sección «Hechas» abierta. */
 const LOADED = Date.now();
@@ -643,6 +644,55 @@ function promptText() {
   const m = S.subs[nMat], base = nType === 'proyecto' ? PROMPT_PROYECTO : PROMPT_TRABAJO;
   return base.replace('{{SABIDO}}', k.said).replace(/\{\{ID\}\}/g, k.id).replace(/\{\{NOMBRE\}\}/g, k.nombre).replace(/\{\{MATERIA\}\}/g, m ? m.id : '');
 }
+/* Actualizar una clase con un texto nuevo de la IA, sin perder lo hecho. */
+function fichaPrompt(s) {
+  const cl = [];
+  for (const h of (S.app.cal && S.app.cal.horarios) || []) for (const c of h.clases || []) if ((L.matchSub(S, c.sid) || c.sid) === s.id && !cl.some(x => x.dia === c.dia && x.ini === c.ini)) cl.push(c);
+  const c = L.cuatOf(S, s), said = ['Ya sé esto; úsalo tal cual:', `- id: ${s.id}`, `- nombre: ${s.nombre}`];
+  if (c) said.push(`- cuatrimestre: ${String(c.id).split('-').pop()} (${c.nombre})`);
+  if (cl.length) said.push(`- clases: ${clasesTxt(cl)}`);
+  if (s.tipo === 'proyecto' || s.tipo === 'trabajo') {const m = S.subs[s.materia]; return (s.tipo === 'proyecto' ? PROMPT_PROYECTO : PROMPT_TRABAJO).replace('{{SABIDO}}', said.join('\n')).replace(/\{\{ID\}\}/g, s.id).replace(/\{\{NOMBRE\}\}/g, s.nombre).replace(/\{\{MATERIA\}\}/g, m ? m.id : '')}
+  return PROMPT_FICHA.replace('\n\nGenera un único', '\n\n' + said.join('\n') + '\n\nGenera un único').replace('"id": "id-corto"', `"id": "${s.id}"`).replace('"nombre": "Nombre de la asignatura"', `"nombre": "${s.nombre}"`);
+}
+function uApply(T, r, keep) {
+  if (r.kind === 'tareas') L.applyTareas(T, scope, r.grupos, keep);
+  else if (r.kind === 'ficha') L.applyFicha(T, {...r.subs[0], id: scope});
+  else L.applySub(T, {...r.subs[0], id: scope}, keep);
+}
+/* Texto para pedir las tareas otra vez: lleva las que tienes, para que la IA las reorganice
+   conservando sus id o las deje como están. */
+function updTasksPrompt(s) {
+  const pend = [], hechas = [];
+  for (const g of s.grupos || []) {if (g.manual) continue; for (const t of g.tareas || []) ((s.done || {})[s.id + '/' + t.id] ? hechas : pend).push(`- ${t.id} · ${t.nombre} (grupo ${g.id}${t.min ? ', ' + t.min + ' min' : ''})`)}
+  const extra = `\n\nEstas son las tareas que ya tengo. Con la información nueva, reorganízalas: conserva el id de las que sigan (aunque cambies su grupo, nombre o minutos), añade las que falten y deja como están las que no haga falta tocar. No quites ninguna pendiente salvo que ya no tenga sentido.\nPendientes:\n${pend.join('\n') || '- (ninguna)'}${hechas.length ? `\nYa hechas (no las repitas ni cambies su id):\n${hechas.join('\n')}` : ''}`;
+  const keep = tTgt; tTgt = 'all'; const base = taskPrompt(s); tTgt = keep;
+  return base.replace('\n\nGenera un único', extra + '\n\nGenera un único');
+}
+function uCheck() {
+  const r = L.parseText(uDraft.text); uDraft.prev = null;
+  if (r.ok && (r.kind === 'cal' || (r.subs && r.subs.length !== 1))) {uDraft.res = {ok: false, errors: [r.kind === 'cal' ? 'Esto es el calendario: pégalo en + Añadir › Calendario y horario.' : 'Trae varias clases: pega solo la de esta.']}; return}
+  uDraft.res = r; if (!r.ok) return;
+  const T = JSON.parse(JSON.stringify(S)), old = L.taskList(S, scope), done = old.filter(t => t.done).length;
+  uApply(T, r, false);
+  const nm = X => {const m = {}; for (const g of (X.subs[scope] || {grupos: []}).grupos) for (const t of g.tareas || []) m[scope + '/' + t.id] = t.nombre; return m}, n0 = nm(S), n1 = nm(T);
+  const nw = L.taskList(T, scope), nk = new Set(nw.map(t => t.key)), ok = new Set(old.map(t => t.key));
+  uDraft.prev = {done, gone: old.filter(t => !t.done && !nk.has(t.key)).map(t => n0[t.key]), added: nw.filter(t => !ok.has(t.key)).map(t => n1[t.key]), kind: r.kind};
+}
+function updPanel(s) {
+  const r = uDraft.res, p = uDraft.prev, ls = a => a.slice(0, 8).map(esc).join(', ') + (a.length > 8 ? ' y ' + (a.length - 8) + ' más' : '');
+  return `<section class="card upd"><div class="addt-h"><h2>Actualizar con texto nuevo</h2><button class="icon round" data-update="0" aria-label="Cerrar">×</button></div>
+   <p class="sub">Pega lo que te dé la IA: ${s.tipo === 'proyecto' ? 'el proyecto' : s.tipo === 'trabajo' ? 'el trabajo' : 'una ficha nueva'}, tareas o el texto completo. Lo que ya has hecho, el tiempo estudiado, tus notas y tus fechas se quedan.</p>
+   <details class="upd-p"><summary>Texto para pedir las tareas otra vez (con las que ya tienes)</summary><div class="promptbox" id="u2promptbox" tabindex="0">${esc(updTasksPrompt(s))}</div><div class="row-btns"><button class="btn ghost" data-copy="u2">Copiar texto para la IA</button></div></details>
+   <details class="upd-p"><summary>Texto para pedir ${s.tipo === 'proyecto' ? 'el proyecto' : s.tipo === 'trabajo' ? 'el trabajo' : 'la ficha'} otra vez</summary><div class="promptbox" id="upromptbox" tabindex="0">${esc(fichaPrompt(s))}</div><div class="row-btns"><button class="btn ghost" data-copy="u">Copiar texto para la IA</button></div></details>
+   <label class="lbl" for="upasted">Texto nuevo</label><textarea id="upasted" placeholder='{ "formato": "hoja-carga/2", … }'>${esc(uDraft.text)}</textarea>
+   <div class="row-btns"><button class="btn ghost" data-ucheck="1">Comprobar</button><span class="status" id="copied"></span></div>
+   ${r && !r.ok ? `<ul class="errs">${r.errors.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+   ${p ? `<div class="prev"><b>${p.kind === 'tareas' ? 'Tareas nuevas para ' + esc(s.nombre) : p.kind === 'ficha' ? 'Ficha nueva de ' + esc(s.nombre) + ': las tareas no se tocan' : 'Texto completo de ' + esc(s.nombre)}</b><ul>
+     <li>${p.done === 1 ? 'Se conserva tu tarea hecha' : p.done ? 'Se conservan tus ' + p.done + ' tareas hechas' : 'Se conserva'}, el tiempo estudiado, tus notas y tus fechas.</li>
+     ${p.added.length ? `<li>Nuevas: ${ls(p.added)}</li>` : ''}${p.gone.length ? `<li>No vienen en el texto nuevo (sin hacer): ${ls(p.gone)}</li>` : ''}</ul>
+     ${p.gone.length ? `<div class="upd-k">${seg({key: 'uKeep', value: uKeep ? '1' : '0', options: [{v: '1', label: 'Mantenerlas'}, {v: '0', label: 'Quitarlas'}], label: 'Qué hacer con las pendientes que no vienen'})}<small>${uKeep ? 'Se quedan como están, en su grupo.' : 'Se quitan: el texto nuevo las ha reorganizado.'}</small></div>` : ''}</div>
+     <div class="row-btns"><button class="btn" data-uapply="1">Aplicar</button></div>` : ''}</section>`;
+}
 /* Texto para añadir tareas a una clase, con a qué van. */
 function tgtInfo(s) {
   if (s.tipo === 'trabajo') return {kind: 'p', id: 'entrega', p: s.pruebas[0]};
@@ -900,7 +950,7 @@ function renderSubject(al, ob) {
   const meta = s.tipo === 'proyecto' ? ['Proyecto', hTxt(+s.horasSem || 0) + ' a la semana', nx ? nx.p.nombre + ' el ' + dayLabel(nx.d) : ''] : s.tipo === 'trabajo' ? ['Trabajo', S.subs[s.materia] ? 'de ' + S.subs[s.materia].nombre : '', tmd ? 'entrega el ' + dayLabel(tmd) : 'sin fecha de entrega'] : ['Materia', +s.creditos ? dec(+s.creditos, 1) + ' ECTS' : '', cuat ? cuat.nombre : '', cam && (s.caminos || []).length > 1 ? cam.nombre : '', nx ? nx.p.nombre + ' el ' + dayLabel(nx.d) + (nx.aprox ? ' (aprox.)' : '') : ''];
   const i0 = S.app.order.indexOf(scope);
   $('main').innerHTML = `<div class="subhead ${s.tipo === 'proyecto' ? 'proj' : s.tipo === 'trabajo' ? 'trab' : ''}"><h1>${sw(scope)}${esc(s.nombre)}</h1><p class="num">${meta.filter(Boolean).map(esc).join(' · ')}</p></div>
-   <div class="cfg2 subj"><div class="col"><section class="card tasks"><div class="tk-h"><h2>${showArch ? 'Archivadas' : 'Tareas'}</h2><span class="num mut">${showArch ? arch.length + (arch.length === 1 ? ' hecha' : ' hechas') : pendN + (pendN === 1 ? ' pendiente' : ' pendientes')}</span>
+   <div class="cfg2 subj"><div class="col">${updOpen ? updPanel(s) : ''}<section class="card tasks"><div class="tk-h"><h2>${showArch ? 'Archivadas' : 'Tareas'}</h2><span class="num mut">${showArch ? arch.length + (arch.length === 1 ? ' hecha' : ' hechas') : pendN + (pendN === 1 ? ' pendiente' : ' pendientes')}</span>
     ${arch.length ? `<button class="btn ghost sm tk-arch" data-arch="1" aria-pressed="${showArch}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="3.5" rx="1"/><path d="M2.8 6v6.5a1 1 0 0 0 1 1h8.4a1 1 0 0 0 1-1V6M6.2 9h3.6"/></svg>${showArch ? 'Volver a pendientes' : 'Archivadas (' + arch.length + ')'}</button>` : ''}</div>
     ${showArch ? `<div class="arlist">${archRows}</div>` : `<p class="sub">A, M y B son alta, media y baja y deciden el orden. F saca la tarea del plan. En negrita, el tiempo corregido con tu ritmo; a la derecha, el estimado, que puedes cambiar.</p>${groups ? `<div class="ptable">${groups}</div>` : `<div class="empty">${arch.length ? 'Todo hecho. Lo tienes en Archivadas.' : 'Sin tareas todavía. Añade una aquí o actualiza con un texto de la IA.'}</div>`}${planAdd ? addTasksPanel(s) : `<button class="btn addt" data-planadd="1" aria-expanded="false">+ Añadir tareas</button>`}`}</section>
    ${fichaCards(s)}</div>
@@ -1183,6 +1233,7 @@ function applySet(key, id, val, el) {
     case 'nType': nType = val; formErr = ''; break;
     case 'nPend': nPend = val; if (val) nName = ''; formErr = ''; break;
     case 'nMat': nMat = val; break;
+    case 'uKeep': uKeep = val === '1'; break;
     case 'tMat': curSub().materia = val; break;
     case 'nFecha': nFecha = val; pick = ''; break;
     case 'tTgt': tTgt = val; tDraft = {text: tDraft.text, res: null, diffs: null}; break;
@@ -1237,6 +1288,7 @@ document.addEventListener('input', e => {
   const el = e.target;
   if (el.id === 'pasted') draft.text = el.value;
   else if (el.id === 'tpasted') tDraft.text = el.value;
+  else if (el.id === 'upasted') uDraft.text = el.value;
   else if (el.id === 'n-nom') {nName = el.value; if (nPend) nPend = ''; const b = $('promptbox'); if (b) b.textContent = promptText(); document.querySelectorAll('[data-copy="1"],[data-newclass]').forEach(x => {x.disabled = !nName.trim()})}
   else if (el.id === 'ma-nom') ma.nom = el.value;
   else if (el.id === 'ex-nom') ex.nom = el.value;
@@ -1343,7 +1395,7 @@ document.addEventListener('click', e => {
   }
   if (d.pedit !== undefined) {const a = document.activeElement; if (a && a.dataset && a.dataset.pname) a.dispatchEvent(new Event('change', {bubbles: true})); pEdit = d.pedit || null; render(); if (pEdit) {const i = document.querySelector('[data-pname="' + CSS.escape(pEdit) + '"]'); if (i) {i.focus(); i.setSelectionRange(i.value.length, i.value.length)}} return}
   if (d.view) {view = d.view; render()}
-  else if (d.scope) {scope = d.scope; confirmDel = false; pick = null; showArch = false; pEdit = null; planAdd = false; tTgt = ''; tDraft = {text: '', res: null, diffs: null}; if (view === 'sesion') view = 'config'; render()}
+  else if (d.scope) {scope = d.scope; confirmDel = false; pick = null; showArch = false; pEdit = null; planAdd = false; updOpen = false; tTgt = ''; tDraft = {text: '', res: null, diffs: null}; if (view === 'sesion') view = 'config'; render()}
   else if (d.goadd) {scope = 'nueva'; render()}
   else if (d.sample) {draft.text = JSON.stringify(SAMPLE, null, 1); checkDraft(); scope = 'nueva'; render()}
   else if (d.check) {checkDraft(); render()}
@@ -1378,7 +1430,7 @@ document.addEventListener('click', e => {
     const e = L.emptySub(nm, '', 'proyecto'); e.horasSem = pjH; if (S.subs[e.id]) {formErr = 'Ya hay uno con ese nombre.'; render(); return}
     S.subs[e.id] = {...L.emptyProgress(), ...e}; S.app.order.push(e.id); scope = e.id; view = 'config'; commit();
   }
-  else if (d.copy) {const t = d.copy === 't', box = t ? 'tpromptbox' : 'promptbox', done = x => {$('copied').textContent = x}; if (navigator.clipboard) navigator.clipboard.writeText(t ? taskPrompt(curSub()) : promptText()).then(() => done('Copiado'), () => {const r = document.createRange(); r.selectNodeContents($(box)); const s = getSelection(); s.removeAllRanges(); s.addRange(r); done('Seleccionado: cópialo con Ctrl+C')})}
+  else if (d.copy) {const t = d.copy === 't', u = d.copy === 'u', u2 = d.copy === 'u2', box = t ? 'tpromptbox' : u ? 'upromptbox' : u2 ? 'u2promptbox' : 'promptbox', done = x => {$('copied').textContent = x}; if (navigator.clipboard) navigator.clipboard.writeText(t ? taskPrompt(curSub()) : u ? fichaPrompt(curSub()) : u2 ? updTasksPrompt(curSub()) : promptText()).then(() => done('Copiado'), () => {const r = document.createRange(); r.selectNodeContents($(box)); const s = getSelection(); s.removeAllRanges(); s.addRange(r); done('Seleccionado: cópialo con Ctrl+C')})}
   else if (d.export) {const t = JSON.stringify(L.exportSub(curSub()), null, 2); if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => {$('copied').textContent = 'Copiado'}, () => {draft.text = t; scope = 'nueva'; render()}); else {draft.text = t; scope = 'nueva'; render()}}
   else if (d.applySub) {
     const r = draft.res; if (!r || !r.ok) return;
@@ -1411,7 +1463,9 @@ document.addEventListener('click', e => {
     formErr = ''; if (ex.tipo === 'dia') L.startOpen(S, ex.sid, nom, ex.min, Date.now()); else L.startExtra(S, ex.sid, nom, Date.now()); ex.nom = ''; showExtra = false; commit(); wake();
   }
   else if (d.applysched) {S.app.days = S.app.days.map(x => {if (x.d < TODAY) return x; const n = makeDay(S.app, x.d); return n.slots ? n : x}); commit()}
-  else if (d.update) {scope = 'nueva'; render()}
+  else if (d.update) {updOpen = d.update === '1'; uKeep = true; uDraft = {text: '', res: null, prev: null}; render(); if (updOpen) {const c = document.querySelector('.card.upd'); if (c) c.scrollIntoView({behavior: 'smooth', block: 'start'})}}
+  else if (d.ucheck) {uCheck(); render()}
+  else if (d.uapply) {const r = uDraft.res; if (!r || !r.ok) return; uApply(S, r, uKeep); updOpen = false; uDraft = {text: '', res: null, prev: null}; showToast({title: 'Actualizada', body: 'Lo que ya habías hecho sigue ahí.'}); commit()}
   else if (d.del === '1') {confirmDel = true; render()}
   else if (d.del === '0') {confirmDel = false; render()}
   else if (d.del === '2') {const id = scope; delete S.subs[id]; S.app.order = S.app.order.filter(x => x !== id); if (S.app.run && S.app.run.sid === id) S.app.run = null; scope = 'general'; confirmDel = false; commit()}

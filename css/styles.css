@@ -1096,3 +1096,9 @@ body.foc .snav{display:none}
 .tl-i.now span{color:var(--accent)}
 .subhead.proj h1 .sw{border-radius:50%}
 .subhead.trab h1 .sw{width:11px;height:11px;border-radius:2px;transform:rotate(45deg);margin:0 2px}
+.card.upd{border-color:var(--accent)}
+.upd-p>summary{cursor:pointer;color:var(--accent);font-size:14px;min-height:40px;display:flex;align-items:center}
+.upd-p .promptbox{margin-top:6px}
+.card.upd textarea{min-height:140px}
+.upd-k{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:10px}
+.upd-k small{font-size:13px;color:var(--muted)}

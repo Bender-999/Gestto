@@ -574,3 +574,28 @@ test('materias del horario sin crear y tareas enlazadas a mano', () => {
   const it = L.buildItems(S, '2026-12-10').find(x => x.key === k);
   assert.ok(it, 'sale la tarea'); assert.equal(it.pid, 'pei2');
 });
+
+test('actualizar con texto nuevo no borra lo hecho ni lo estudiado', () => {
+  const S = pesoState(), s = S.subs.estructuras, g = s.grupos.find(x => (x.tareas || []).length >= 2);
+  const [t1, t2] = g.tareas;
+  s.done['estructuras/' + t1.id] = '2026-12-01';
+  S.log = S.log || {}; const m = '2026-12';
+  S.log[m] = [...(S.log[m] || []), {k: 'estructuras/' + t2.id, t: 'd', s: Date.parse('2026-12-02T10:00:00Z'), e: Date.parse('2026-12-02T10:30:00Z')}];
+  // texto nuevo de tareas: el mismo grupo sin esas dos tareas
+  L.applyTareas(S, 'estructuras', [{...g, tareas: [{id: 'nueva', nombre: 'Nueva', det: '', min: 30, limite: '', dep: []}]}]);
+  const ng = S.subs.estructuras.grupos.find(x => x.id === g.id), ids = ng.tareas.map(t => t.id);
+  assert.ok(ids.includes('nueva') && ids.includes(t1.id) && ids.includes(t2.id), 'conserva la hecha y la estudiada');
+  assert.equal(S.subs.estructuras.done['estructuras/' + t1.id], '2026-12-01');
+  // texto completo antiguo sin ese grupo
+  const nw = {...S.subs.estructuras, grupos: S.subs.estructuras.grupos.filter(x => x.id !== g.id)};
+  L.applySub(S, JSON.parse(JSON.stringify(nw)));
+  const back = S.subs.estructuras.grupos.find(x => x.id === g.id);
+  assert.ok(back && back.tareas.some(t => t.id === t1.id), 'el grupo vuelve con lo hecho');
+  assert.ok(!back.tareas.some(t => t.id === 'nueva'), 'lo pendiente que el texto quita, sí se quita');
+});
+
+test('actualizar manteniendo también lo pendiente que el texto nuevo no trae', () => {
+  const S = pesoState(), g = S.subs.estructuras.grupos.find(x => (x.tareas || []).length >= 2), t = g.tareas[1];
+  L.applyTareas(S, 'estructuras', [{...g, tareas: [g.tareas[0]]}], true);
+  assert.ok(S.subs.estructuras.grupos.find(x => x.id === g.id).tareas.some(x => x.id === t.id), 'la pendiente se queda');
+});
