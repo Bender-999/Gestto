@@ -1022,3 +1022,9 @@ body.foc .snav{display:none}
 .pr.prueba input.pn-in:focus{border-color:var(--accent);background:var(--bg);outline:none}
 .pw{display:grid;gap:4px}
 .pw .lbl{font-size:12px}
+.pn-b{border:0;background:transparent;padding:0;margin:0;font:600 15px/1.3 var(--f-body);color:var(--ink);text-align:left;cursor:pointer;min-height:32px}
+.pn-b:hover{color:var(--accent)}
+.pr.prueba input.pn-in{border-color:var(--line);background:var(--bg)}
+.btn.addt{justify-self:start;align-self:flex-start}
+.addt-open{display:grid;gap:8px}
+.addt-h{display:flex;align-items:center;justify-content:space-between;gap:10px}

@@ -25,7 +25,7 @@ const hTxt = x => x ? fmt(x * 60) : '0 h';
 const hhT = x => hTxt(x);
 
 let S = L.newState(), view = 'config', scope = 'general', expanded = new Set(), undo = null, month = TODAY.slice(0, 7);
-let draft = {text: '', res: null, diffs: null}, confirmDel = false, props = null, parar = false, showExtra = false, planAdd = false, formErr = '', showArch = false;
+let draft = {text: '', res: null, diffs: null}, confirmDel = false, props = null, parar = false, showExtra = false, planAdd = false, formErr = '', showArch = false, pEdit = null;
 let pick = null, pickMonth = null, menuOpen = null, slotEdit = null, dayPop = null;
 /* Gráfico de días: preferencias de este dispositivo (cuántos días se ven). */
 const UIK = 'la-hoja-ui';
@@ -89,7 +89,7 @@ function render() {
   renderAccount(); renderRunbar();
   tick();
   if (a && $(a) && $(a) !== document.activeElement) $(a).focus();
-  if (slotEdit && slotEdit.focus) {const i = $('slotEditTxt'); if (i) {i.focus(); i.select()} slotEdit.focus = false}
+  if (slotEdit && slotEdit.focus) {const i = $('slotEditTxt'); if (i) {i.focus(); i.setSelectionRange(i.value.length, i.value.length)} slotEdit.focus = false}
 }
 /* Columna de la izquierda: General, asignaturas, proyectos y + Añadir. Se ordenan arrastrando. */
 function renderScopes() {
@@ -498,9 +498,10 @@ function gradesCard() {
 function pruebaRow(s, p) {
   const r = L.pDate(S, s, p), inPath = L.pathOf(s).includes(p.id), past = r.d && r.d < TODAY, n = (s.notasP || {})[p.id], hito = p.tipo === 'hito';
   const bl = [...(p.bloques || []), ...(p.partes || []).flatMap(x => x.bloques)].map(b => ((s.bloques || []).find(x => x.id === b) || {nombre: b}).nombre);
-  const info = [p.voluntario ? '+' + dec(p.puntos || 0, 1) + ' puntos' : '', bl.join(', '), r.aprox && r.d ? 'fecha aproximada: pon la real' : '', !r.d ? 'sin fecha' : ''].filter(Boolean).join(' · ');
-  return `<div class="pr prueba ${inPath || hito || p.voluntario ? '' : 'off'}"><div class="w"><span class="pn"><input type="text" class="pn-in" data-pname="${esc(p.id)}" value="${esc(p.nombre)}" aria-label="Nombre de la prueba">${n !== undefined ? `<span class="tagst">${n === 'x' ? 'Sin nota' : dec(+n, 2)}</span>` : ''}</span>${info ? `<small>${esc(info)}</small>` : ''}</div>
-   <div class="pr-ctl">${!p.voluntario && !hito ? `<div class="pw"><span class="lbl">Cuenta</span>${stepper({key: 'pPeso', id: p.id, value: p.peso ?? 100, step: 5, min: 0, max: 100, fmt: v => v + ' %', label: 'Porcentaje de la nota de ' + p.nombre, size: 'sm'})}</div>` : ''}${datePick({key: 'pFecha', id: p.id, value: r.d, open: pick === 'pFecha|' + p.id, month: pickMonth, today: TODAY, label: 'Fecha de ' + p.nombre, foot: ''})}${p.voluntario ? toggle({key: 'hago', id: p.id, value: !!(s.hago || {})[p.id], label: 'Lo hago'}) : ''}${(past || n !== undefined) && !p.voluntario && !hito ? notaIn(scope, p) : ''}<button class="icon round" data-pdel="${esc(p.id)}" aria-label="Quitar ${esc(p.nombre)}">×</button></div></div>`;
+  const ed = pEdit === p.id;
+  const info = [p.voluntario ? '+' + dec(p.puntos || 0, 1) + ' puntos' : hito || ed ? '' : (p.peso ?? 100) + ' % de la nota', bl.join(', '), r.aprox && r.d ? 'fecha aproximada: pon la real' : '', !r.d ? 'sin fecha' : ''].filter(Boolean).join(' · ');
+  return `<div class="pr prueba ${inPath || hito || p.voluntario ? '' : 'off'}"><div class="w"><span class="pn">${ed ? `<input type="text" class="pn-in" data-pname="${esc(p.id)}" value="${esc(p.nombre)}" aria-label="Nombre de la prueba">` : `<button type="button" class="pn-b" data-pedit="${esc(p.id)}" aria-label="Editar ${esc(p.nombre)}">${esc(p.nombre)}</button>`}${n !== undefined ? `<span class="tagst">${n === 'x' ? 'Sin nota' : dec(+n, 2)}</span>` : ''}</span>${info ? `<small>${esc(info)}</small>` : ''}</div>
+   <div class="pr-ctl">${ed && !p.voluntario && !hito ? `<div class="pw"><span class="lbl">Cuenta</span>${stepper({key: 'pPeso', id: p.id, value: p.peso ?? 100, step: 5, min: 0, max: 100, fmt: v => v + ' %', label: 'Porcentaje de la nota de ' + p.nombre, size: 'sm'})}</div>` : ''}${datePick({key: 'pFecha', id: p.id, value: r.d, open: pick === 'pFecha|' + p.id, month: pickMonth, today: TODAY, label: 'Fecha de ' + p.nombre, foot: ''})}${p.voluntario ? toggle({key: 'hago', id: p.id, value: !!(s.hago || {})[p.id], label: 'Lo hago'}) : ''}${(past || n !== undefined) && !p.voluntario && !hito ? notaIn(scope, p) : ''}${ed ? `<button class="btn sm" data-pedit="">Listo</button>` : `<button class="icon round" data-pedit="${esc(p.id)}" aria-label="Editar nombre y porcentaje de ${esc(p.nombre)}"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.8 2.7l2.5 2.5L5.6 12.9 2.5 13.5l.6-3.1z"/></svg></button>`}<button class="icon round" data-pdel="${esc(p.id)}" aria-label="Quitar ${esc(p.nombre)}">×</button></div></div>`;
 }
 function addPrueba(tipo) {return `<div class="addp"><input id="p-nom" type="text" placeholder="${tipo === 'hito' ? 'Nuevo hito' : 'Nueva prueba, p. ej. Parcial 2'}" aria-label="${tipo === 'hito' ? 'Nombre del hito' : 'Nombre de la prueba'}"><button class="btn sm" data-padd="${tipo}">Añadir</button></div>`}
 /* Ficha, camino, pruebas y temario de la asignatura; horas e hitos del proyecto. */
@@ -810,7 +811,7 @@ function renderSubject(al, ob) {
    <section class="card"><h2>Hasta dónde llegas</h2><p class="sub">Elige hasta qué fila es tu objetivo en ${esc(s.nombre)}.</p><div class="lad">${lad || '<div class="empty">Nada pendiente.</div>'}</div></section></div>
    <div class="col"><section class="card tasks"><div class="tk-h"><h2>${showArch ? 'Archivadas' : 'Tareas'}</h2><span class="num mut">${showArch ? arch.length + (arch.length === 1 ? ' hecha' : ' hechas') : pendN + (pendN === 1 ? ' pendiente' : ' pendientes')}</span>
     ${arch.length ? `<button class="btn ghost sm tk-arch" data-arch="1" aria-pressed="${showArch}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="3.5" rx="1"/><path d="M2.8 6v6.5a1 1 0 0 0 1 1h8.4a1 1 0 0 0 1-1V6M6.2 9h3.6"/></svg>${showArch ? 'Volver a pendientes' : 'Archivadas (' + arch.length + ')'}</button>` : ''}</div>
-    ${showArch ? `<div class="arlist">${archRows}</div>` : `<p class="sub">A, M y B son alta, media y baja y deciden el orden. F saca la tarea del plan. En negrita, el tiempo corregido con tu ritmo; a la derecha, el estimado, que puedes cambiar.</p>${groups ? `<div class="ptable">${groups}</div>` : `<div class="empty">${arch.length ? 'Todo hecho. Lo tienes en Archivadas.' : 'Sin tareas todavía. Añade una aquí o actualiza con un texto de la IA.'}</div>`}${manualForm(scope)}`}</section></div></div>`;
+    ${showArch ? `<div class="arlist">${archRows}</div>` : `<p class="sub">A, M y B son alta, media y baja y deciden el orden. F saca la tarea del plan. En negrita, el tiempo corregido con tu ritmo; a la derecha, el estimado, que puedes cambiar.</p>${groups ? `<div class="ptable">${groups}</div>` : `<div class="empty">${arch.length ? 'Todo hecho. Lo tienes en Archivadas.' : 'Sin tareas todavía. Añade una aquí o actualiza con un texto de la IA.'}</div>`}${planAdd ? `<div class="addt-open"><div class="addt-h"><b>Nueva tarea</b><button class="icon round" data-planadd="0" aria-label="Cerrar">×</button></div>${manualForm(scope)}</div>` : `<button class="btn ghost addt" data-planadd="1" aria-expanded="false">+ Añadir tarea</button>`}`}</section></div></div>`;
 }
 function subOptions() {return S.app.order.map(id => ({v: id, label: S.subs[id].nombre, sw: colorOf(id)}))}
 function manualForm(fixed, day) {
@@ -1146,7 +1147,7 @@ document.addEventListener('change', e => {
   }
   else if (d.real) {const sid = d.real.split('/')[0], s = S.subs[sid], v = Math.max(0, num || 0); if (v) s.real[d.real] = v; else delete s.real[d.real]; touch()}
   else if (d.target) {curSub().target = d.target; touch()}
-  else if (el.dataset.pname) {const p = (curSub().pruebas || []).find(x => x.id === el.dataset.pname), v = el.value.trim(); if (p && v) {p.nombre = v; touch()} else el.value = p ? p.nombre : ''}
+  else if (el.dataset.pname && el.isConnected) {const p = (curSub().pruebas || []).find(x => x.id === el.dataset.pname), v = el.value.trim(); if (p && v) {p.nombre = v; touch()} else el.value = p ? p.nombre : ''}
   else if (el.id === 'f-nombre') {if (el.value.trim()) {curSub().nombre = el.value.trim(); touch()}}
 });
 document.addEventListener('click', e => {
@@ -1214,8 +1215,10 @@ document.addEventListener('click', e => {
   if (d.login) {store.login && store.login(); return}
   if (d.logout) {store.logout && store.logout(); return}
   if (d.arch) {showArch = !showArch; render(); return}
+  if (d.planadd) {planAdd = d.planadd === '1'; formErr = ''; render(); if (planAdd) {const i = $('ma-nom'); if (i) i.focus()} return}
+  if (d.pedit !== undefined) {const a = document.activeElement; if (a && a.dataset && a.dataset.pname) a.dispatchEvent(new Event('change', {bubbles: true})); pEdit = d.pedit || null; render(); if (pEdit) {const i = document.querySelector('[data-pname="' + CSS.escape(pEdit) + '"]'); if (i) {i.focus(); i.setSelectionRange(i.value.length, i.value.length)}} return}
   if (d.view) {view = d.view; render()}
-  else if (d.scope) {scope = d.scope; confirmDel = false; pick = null; showArch = false; if (view === 'sesion') view = 'config'; render()}
+  else if (d.scope) {scope = d.scope; confirmDel = false; pick = null; showArch = false; pEdit = null; planAdd = false; if (view === 'sesion') view = 'config'; render()}
   else if (d.goadd) {scope = 'nueva'; render()}
   else if (d.sample) {draft.text = JSON.stringify(SAMPLE, null, 1); checkDraft(); scope = 'nueva'; render()}
   else if (d.check) {checkDraft(); render()}
