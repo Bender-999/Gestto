@@ -162,7 +162,24 @@ function normalize(o){
   return e.length?{ok:false,errors:e}:{ok:true,sub:s};
 }
 function emptyProgress(){return {lvl:{},mins:{},done:{},real:{},pin:{},later:{},norit:{},target:'',pct:0,activa:true}}
-function emptySub(nombre,limite,tipo){const f=isDate(limite)?limite:'',pr=tipo==='proyecto';return migrateSub({id:slug(nombre),nombre:String(nombre).trim(),tipo:pr?'proyecto':'asignatura',limite:f,prio:2,minDia:0,notas:'',grupos:[],horasSem:0})}
+function emptySub(nombre,limite,tipo){
+  const f=isDate(limite)?limite:'';
+  if(tipo==='trabajo')return migrateSub({id:slug(nombre),nombre:String(nombre).trim(),tipo:'trabajo',prio:2,minDia:0,notas:'',grupos:[],creditos:0,materia:'',bloques:[],caminos:[],
+    pruebas:[{id:'entrega',nombre:'Entrega',tipo:'entrega',semana:0,fecha:f,det:'',bloques:[],partes:[],peso:100,notaMin:null}],v:5});
+  return migrateSub({id:slug(nombre),nombre:String(nombre).trim(),tipo:tipo==='proyecto'?'proyecto':'asignatura',limite:f,prio:2,minDia:0,notas:'',grupos:[],horasSem:0});
+}
+/* Materia: lo que no es proyecto ni trabajo. */
+const isMateria=s=>!!s&&s.tipo!=='proyecto'&&s.tipo!=='trabajo';
+/* Clases del horario cuya materia aún no está creada: {sid, nombre, cuat, clases}. */
+function pendingFromCal(S){
+  const out=new Map();
+  for(const h of (S.app.cal&&S.app.cal.horarios)||[])for(const c of h.clases||[]){
+    if(S.subs[c.sid]||matchSub(S,c.sid))continue;
+    if(!out.has(c.sid))out.set(c.sid,{sid:c.sid,nombre:c.nombre||(c.sid.charAt(0).toUpperCase()+c.sid.slice(1).replace(/-/g,' ')),cuat:h.cuatrimestre||'',clases:[]});
+    const o=out.get(c.sid);if(!o.clases.some(x=>x.dia===c.dia&&x.ini===c.ini))o.clases.push(c);
+  }
+  return [...out.values()];
+}
 function taskCount(s){return s.grupos.reduce((a,g)=>a+(g.tipo==='recurrente'||g.tipo==='diaria'?1:(g.tareas||[]).length),0)}
 function subState(S,s,today){
   if(s.activa===false)return 'pausa';
@@ -173,6 +190,7 @@ function addManual(S,sid,o,now){
   const s=S.subs[sid];let g=s.grupos.find(x=>x.manual);
   if(!g){g={id:'manuales',nombre:'Añadidas a mano',tipo:'bloque',prio:s.prio,freq:'',sim:false,limite:'',tareas:[],manual:true};s.grupos.push(g)}
   const id='m-'+now.toString(36),t={id,nombre:String(o.nombre||'Tarea').trim(),det:o.det||'',min:+o.min||0,limite:'',dep:[],prio:o.prio??s.prio,manual:true};
+  if(o.prueba)t.prueba=o.prueba;if(o.tema)t.tema=o.tema;if(o.tipoT)t.tipoT=o.tipoT;
   if(o.extra)t.extra=true;
   if(+o.minDia>0){t.min=0;t.minDia=+o.minDia;if(isDate(o.desde))t.desde=o.desde}
   g.tareas.push(t);return sid+'/'+id;
@@ -214,21 +232,28 @@ const num=(v,d=0)=>{const n=+String(v??'').replace(',','.');return Number.isFini
 function parseV2(o){
   const t=o.tipo;
   if(t==='calendario')return normCal(o);
-  if(t==='asignatura'||t==='proyecto')return normFicha(o.asignatura||o.proyecto||o,t);
+  if(t==='asignatura'||t==='proyecto'||t==='trabajo')return normFicha(o.asignatura||o.proyecto||o.trabajo||o,t);
   if(t==='tareas'){
     if(!o.asignatura)return {ok:false,errors:['Falta «asignatura»: el identificador de la asignatura de estas tareas.']};
     const r=normalize({nombre:String(o.asignatura),grupos:o.grupos});
     return r.ok?{ok:true,kind:'tareas',sid:slug(o.asignatura),grupos:r.sub.grupos}:r;
   }
-  return {ok:false,errors:[`Tipo de texto desconocido: «${t}». Usa calendario, asignatura, tareas o proyecto.`]};
+  return {ok:false,errors:[`Tipo de texto desconocido: «${t}». Usa calendario, asignatura, proyecto, trabajo o tareas.`]};
 }
 function normFicha(a,tipo){
   const e=[],dt=(v,w)=>{if(!v)return '';if(!isDate(v)){e.push(`${w}: la fecha «${v}» debe ir como AAAA-MM-DD.`);return ''}return v};
   if(!a.nombre)e.push('Falta el nombre.');
-  const s={id:slug(a.id||a.nombre),nombre:String(a.nombre||''),tipo:tipo==='proyecto'?'proyecto':'asignatura',prio:2,notas:String(a.notas||a.resumen||''),grupos:[],v:5};
+  const s={id:slug(a.id||a.nombre),nombre:String(a.nombre||''),tipo:tipo==='proyecto'||tipo==='trabajo'?tipo:'asignatura',prio:2,notas:String(a.notas||a.resumen||''),grupos:[],v:5};
+  if(s.tipo==='trabajo'){
+    /* Trabajo: encargo corto con una entrega; sus tareas pueden venir en el mismo texto. */
+    const en=a.entrega||{};s.creditos=0;s.materia=a.materia?slug(a.materia):'';s.bloques=[];s.caminos=[];
+    s.pruebas=[{id:'entrega',nombre:String(en.nombre||'Entrega'),tipo:'entrega',semana:0,fecha:dt(en.fecha,'Entrega'),det:String(en.detalle||''),bloques:[],partes:[],peso:100,notaMin:null}];
+    if(Array.isArray(a.tareas)&&a.tareas.length){const r=normalize({nombre:s.nombre||'Trabajo',grupos:[{id:'tareas',nombre:'Tareas',tipo:'bloque',prueba:'entrega',tareas:a.tareas}]});if(!r.ok)e.push(...r.errors);else s.grupos=r.sub.grupos}
+    return e.length?{ok:false,errors:e}:{ok:true,kind:'ficha',subs:[s]};
+  }
   if(s.tipo==='proyecto'){
     s.horasSem=Math.max(0,num(a.horas_semana));s.creditos=0;
-    s.pruebas=(Array.isArray(a.hitos)?a.hitos:[]).map((h,i)=>({id:slug(h.id||h.nombre||'hito-'+(i+1)),nombre:String(h.nombre||'Hito '+(i+1)),tipo:'hito',fecha:dt(h.fecha,'Hito «'+(h.nombre||i+1)+'»'),bloques:[],peso:0}));
+    s.pruebas=(Array.isArray(a.hitos)?a.hitos:[]).map((h,i)=>({id:slug(h.id||h.nombre||'hito-'+(i+1)),nombre:String(h.nombre||'Hito '+(i+1)),tipo:'hito',fecha:dt(h.fecha,'Hito «'+(h.nombre||i+1)+'»'),det:String(h.detalle||''),final:!!h.final,bloques:[],peso:0}));
     s.bloques=[];s.caminos=[];
     return e.length?{ok:false,errors:e}:{ok:true,kind:'ficha',subs:[s]};
   }
@@ -272,7 +297,7 @@ function normCal(o){
     return r}).filter(d=>d.desde);
   const horarios=(Array.isArray(o.horarios)?o.horarios:[]).map((h,i)=>({cuat:String(h.cuatrimestre||cuats[0]?.id||''),desde:dt(h.desde,'Horario '+(i+1)),hasta:dt(h.hasta,'Horario '+(i+1)),
     clases:(Array.isArray(h.clases)?h.clases:[]).map((c,j)=>{const d=wd(c.dia);if(d<0)e.push(`Horario ${i+1}, clase ${j+1}: «${c.dia}» no es un día de la semana.`);if(toMin(c.inicio)===null||toMin(c.fin)===null)e.push(`Horario ${i+1}, clase ${j+1}: pon inicio y fin como HH:MM.`);
-      return {sid:slug(c.asignatura),dia:d,ini:c.inicio,fin:c.fin,tipo:String(c.tipo||''),aula:String(c.aula||'')}})}));
+      return {sid:slug(c.asignatura),nombre:String(c.nombre||''),dia:d,ini:c.inicio,fin:c.fin,tipo:String(c.tipo||''),aula:String(c.aula||'')}})}));
   return e.length?{ok:false,errors:e}:{ok:true,kind:'cal',cal:{curso:String(o.curso||''),cuats,dias,horarios}};
 }
 /* Busca la asignatura de un identificador del calendario o de un texto de tareas: por id,
@@ -287,7 +312,7 @@ function applyFicha(S,f){
   const id=matchSub(S,f.id)||f.id,old=S.subs[id];
   const keep=old?{...old}:{...emptyProgress(),grupos:[],prio:2};
   const c=f.cuatN&&(S.app.cuats||[]).filter(x=>String(x.id).endsWith('-'+f.cuatN)).sort((a,b)=>a.id<b.id?1:-1)[0];
-  const n={...keep,...f,id,grupos:keep.grupos||[],prio:keep.prio??2,cuat:keep.cuat||(c?c.id:'')};
+  const n={...keep,...f,id,grupos:keep.grupos&&keep.grupos.length?keep.grupos:(f.grupos||[]),prio:keep.prio??2,cuat:keep.cuat||(c?c.id:'')};
   if(old&&old.nombre)n.nombre=f.nombre||old.nombre;
   n.camino=old&&old.camino&&(f.caminos||[]).some(x=>x.id===old.camino)?old.camino:((f.caminos||[])[0]||{}).id||'';
   delete n.cuatN;
@@ -408,7 +433,7 @@ function subEnd(S,s,today){let e='';for(const id of pathOf(s)){const p=(s.prueba
 function pendingGrades(S,today){
   const out=[];
   for(const sid of S.app.order){
-    const s=S.subs[sid];if(!s||s.tipo==='proyecto'||s.activa===false||!(s.pruebas||[]).length)continue;
+    const s=S.subs[sid];if(!s||!isMateria(s)||s.activa===false||!(s.pruebas||[]).length)continue;
     const bs=(s.bloques||[]).length?s.bloques.map(b=>b.id):[''],seen=new Set();
     for(const b of bs)for(const p of walk(S,s,b,today).asks)if(!seen.has(p.id)){seen.add(p.id);out.push({sid,p,d:pDate(S,s,p).d})}
   }
@@ -423,6 +448,7 @@ function passed(S,s,today){
 /* Terminada: a mano, o pasado su cuatrimestre (hasta la extraordinaria si aún no está aprobada). */
 function finished(S,s,today){
   if(s.terminada)return true;
+  if(s.tipo==='trabajo'){const p=(s.pruebas||[])[0],d=p?pDate(S,s,p).d:'';return !!d&&today>d}
   const c=cuatOf(S,s);if(!c)return false;
   const ok=passed(S,s,today),end=(!ok&&c.extra&&c.extra.hasta)||(c.examenes&&c.examenes.hasta)||c.finClases;
   return !!end&&today>end;
@@ -436,7 +462,7 @@ function cutName(n){const w=String(n||'').trim().split(/\s+/),i=w.findIndex((x,j
 function baseName(n){return slug(cutName(n))}
 function mergeProposal(S){
   const by=new Map();
-  for(const id of S.app.order){const s=S.subs[id];if(!s||s.tipo==='proyecto')continue;const b=baseName(s.nombre);if(!b)continue;if(!by.has(b))by.set(b,[]);by.get(b).push(id)}
+  for(const id of S.app.order){const s=S.subs[id];if(!isMateria(s))continue;const b=baseName(s.nombre);if(!b)continue;if(!by.has(b))by.set(b,[]);by.get(b).push(id)}
   return [...by.entries()].filter(([,ids])=>ids.length>1).map(([b,ids])=>{
     const keep=ids.find(id=>cutName(S.subs[id].nombre)===S.subs[id].nombre.trim())||ids[0];
     return {keep,ids,nombre:cutName(S.subs[keep].nombre)};
@@ -514,7 +540,7 @@ function classMins(S,hasta,desde){
 function creditHours(S,today){
   const k=+S.app.hCred||27,cl=classMins(S,today),st={};
   for(const x of allSegs(S))if(x.t==='d'||x.t==='r')st[x.a]=(st[x.a]||0)+(x.e-x.s)/60000;
-  return S.app.order.filter(id=>S.subs[id]&&S.subs[id].tipo!=='proyecto').map(id=>{const s=S.subs[id],cred=+s.creditos||0,teo=cred*k*60,c=cl[id]||0,e=st[id]||0;return {sid:id,nombre:s.nombre,cred,teo,clase:c,estudio:e,total:c+e,pct:teo?(c+e)/teo:0}});
+  return S.app.order.filter(id=>isMateria(S.subs[id])).map(id=>{const s=S.subs[id],cred=+s.creditos||0,teo=cred*k*60,c=cl[id]||0,e=st[id]||0;return {sid:id,nombre:s.nombre,cred,teo,clase:c,estudio:e,total:c+e,pct:teo?(c+e)/teo:0}});
 }
 
 function exportSub(s){
@@ -1124,4 +1150,4 @@ function nh(x){return x%1?dec(x,2).replace(/0$/,''):String(x)}
 function hh(x){return nh(x)+' h'}
 
 
-export {proposeStuck,missWith,REPASO_MIN,RESCATE,specialDays,classesOn,attended,askAsis,classMins,creditHours,subEnd,freqOf,FORMATO2,MARGEN,parseV2,normFicha,normCal,matchSub,applyFicha,applyTareas,applyCal,migrateSub,cuatOf,pDate,caminoOf,pathOf,passes,walk,resolver,pendingGrades,passed,finished,cutName,mergeProposal,mergeSubs,postpone,leaveTask,OVER_LEFT,times,rhythm,segsByKey,taskList,hourly,closeOpen,finishOpen,startOpen,alerts,BRK_EVERY,BRK_LEN,dayStats,pinTask,setDayOrder,DAY_START,DAY_END,FAR,FORMATO,LVIN,LV,MIN_CHUNK,addDays,addManual,allSegs,allocate,applySub,brkK,buildItems,carryOver,changes,cleanSlots,clock,clockAt,closeLibre,closeSeg,cmpItems,dayBlocks,dec,diffSub,discardRun,emptyProgress,emptySub,endDay,exportSub,findItem,finishTask,fmt,fmtClock,freeLog,goBreak,goPause,hh,isDate,ladder,makeDay,markDone,migrateApp,minDate,monday,newState,nextKey,nextStep,nh,normalize,objectives,okWith,parseText,proposeNew,proposeStretch,pushSeg,removeManual,resumeWork,schedSlots,slotsHours,slug,startDay,startExtra,stats,studyHours,subState,switchTask,targetRow,taskCount,taskIndex,toClock,toMin,toTime,trimRun,unmarkDone,unpause,weekIdx,weeksOf,withHours};
+export {EXAM_TIPOS,isMateria,pendingFromCal,proposeStuck,missWith,REPASO_MIN,RESCATE,specialDays,classesOn,attended,askAsis,classMins,creditHours,subEnd,freqOf,FORMATO2,MARGEN,parseV2,normFicha,normCal,matchSub,applyFicha,applyTareas,applyCal,migrateSub,cuatOf,pDate,caminoOf,pathOf,passes,walk,resolver,pendingGrades,passed,finished,cutName,mergeProposal,mergeSubs,postpone,leaveTask,OVER_LEFT,times,rhythm,segsByKey,taskList,hourly,closeOpen,finishOpen,startOpen,alerts,BRK_EVERY,BRK_LEN,dayStats,pinTask,setDayOrder,DAY_START,DAY_END,FAR,FORMATO,LVIN,LV,MIN_CHUNK,addDays,addManual,allSegs,allocate,applySub,brkK,buildItems,carryOver,changes,cleanSlots,clock,clockAt,closeLibre,closeSeg,cmpItems,dayBlocks,dec,diffSub,discardRun,emptyProgress,emptySub,endDay,exportSub,findItem,finishTask,fmt,fmtClock,freeLog,goBreak,goPause,hh,isDate,ladder,makeDay,markDone,migrateApp,minDate,monday,newState,nextKey,nextStep,nh,normalize,objectives,okWith,parseText,proposeNew,proposeStretch,pushSeg,removeManual,resumeWork,schedSlots,slotsHours,slug,startDay,startExtra,stats,studyHours,subState,switchTask,targetRow,taskCount,taskIndex,toClock,toMin,toTime,trimRun,unmarkDone,unpause,weekIdx,weeksOf,withHours};
