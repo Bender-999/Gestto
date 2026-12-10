@@ -4,7 +4,7 @@
    - data-act, data-view, data-scope, etc.: acciones concretas (ver el manejador de click). */
 import * as L from './logic.js';
 import {SAMPLE} from './sample.js';
-import {PROMPT, PROMPT_CAL, PROMPT_FICHA, PROMPT_TAREAS} from './prompt.js';
+import {PROMPT, PROMPT_CAL, PROMPT_FICHA, PROMPT_TAREAS, PROMPT_PROYECTO, PROMPT_TRABAJO} from './prompt.js';
 import {openStore} from './storage.js';
 import {esc, stepper, seg, chips, blocks, toggle, check, datePick, menu, slotsTrack, axis, bindSlots, parseHM, hm, slotWithHours, longDate} from './controls.js';
 
@@ -47,6 +47,8 @@ function fsExit() {
 document.addEventListener('fullscreenchange', () => {if (fsOn && !document.fullscreenElement) fsExit()});
 let alertList = [], alertShown = new Set(), toastT = null, undoSnap = null;
 let runItC = null, pKind = 'ficha', pSub = '', pjH = 4;
+/* Añadir: pestaña, tipo de clase nueva y sus datos; panel de añadir tareas de una clase. */
+let addTab = 'clase', nType = 'materia', nPend = '', nName = '', nMat = '', nFecha = '', tTgt = '', tMode = 'ia', tDraft = {text: '', res: null, diffs: null}, showDoneT = false;
 const hOpen = new Set(); /* Días con la sección «Hechas» abierta. */
 const LOADED = Date.now();
 let chartN = [3, 7, 10, 14].includes(uiPref.n) ? uiPref.n : (innerWidth < 640 ? 7 : 14), chartStart = TODAY, chartAnim = '';
@@ -95,16 +97,18 @@ function render() {
 function renderScopes() {
   const today = new Date(TODAY + 'T00:00:00Z').toLocaleDateString('es-ES', {timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'short'});
   const item = id => {
-    const s = S.subs[id], w = subState(S, s, TODAY), nx = s.tipo === 'proyecto' ? null : nextTest(s);
-    const det = w === 'terminada' ? 'Terminada' : w === 'pausa' ? 'En pausa' : s.tipo === 'proyecto' ? hTxt(+s.horasSem || 0) + ' a la semana' : nx ? nx.p.nombre + ' · ' + dayLabel(nx.d, {weekday: undefined}) : w === 'sin-tareas' ? 'Sin tareas' : '';
-    return `<button class="sn-i ${w === 'terminada' || w === 'pausa' ? 'wait' : ''} ${s.tipo === 'proyecto' ? 'proj' : ''}" data-scope="${esc(id)}" aria-pressed="${scope === id}" draggable="true" data-sdrag="${esc(id)}">${sw(id)}<span class="sn-t"><span>${esc(s.nombre)}</span>${det ? `<small>${esc(det)}</small>` : ''}</span><i class="sn-grip" aria-hidden="true"></i></button>`;
+    const s = S.subs[id], w = subState(S, s, TODAY), nx = s.tipo === 'proyecto' && !(s.pruebas || []).some(p => p.fecha) ? null : nextTest(s);
+    const det = w === 'terminada' ? (s.tipo === 'trabajo' ? 'Entregado' : 'Terminada') : w === 'pausa' ? 'En pausa' : nx ? nx.p.nombre + ' · ' + dayLabel(nx.d, {weekday: undefined}) : s.tipo === 'proyecto' ? hTxt(+s.horasSem || 0) + ' a la semana' : w === 'sin-tareas' ? 'Sin tareas' : '';
+    return `<button class="sn-i ${w === 'terminada' || w === 'pausa' ? 'wait' : ''} ${s.tipo === 'proyecto' ? 'proj' : s.tipo === 'trabajo' ? 'trab' : ''}" data-scope="${esc(id)}" aria-pressed="${scope === id}" draggable="true" data-sdrag="${esc(id)}">${sw(id)}<span class="sn-t"><span>${esc(s.nombre)}</span>${det ? `<small>${esc(det)}</small>` : ''}</span><i class="sn-grip" aria-hidden="true"></i></button>`;
   };
-  const subs = S.app.order.filter(id => S.subs[id].tipo !== 'proyecto'), prj = S.app.order.filter(id => S.subs[id].tipo === 'proyecto');
+  const subs = S.app.order.filter(id => L.isMateria(S.subs[id])), prj = S.app.order.filter(id => S.subs[id].tipo === 'proyecto');
+  const trbAll = S.app.order.filter(id => S.subs[id].tipo === 'trabajo'), trbDone = trbAll.filter(id => L.finished(S, S.subs[id], TODAY) && id !== scope), trb = showDoneT ? trbAll : trbAll.filter(id => !trbDone.includes(id));
   $('scopes').innerHTML = `<div class="sn-brand"><b>La Hoja</b><small class="num">${today}</small></div>
    <button class="sn-i gen" data-scope="general" aria-pressed="${scope === 'general'}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="8" cy="8" r="2.4"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/></svg><span class="sn-t"><span>General</span></span></button>
-   ${subs.length ? `<div class="sn-g"><span class="sn-l">Asignaturas</span>${subs.map(item).join('')}</div>` : ''}
+   ${subs.length ? `<div class="sn-g"><span class="sn-l">Materias</span>${subs.map(item).join('')}</div>` : ''}
    ${prj.length ? `<div class="sn-g"><span class="sn-l">Proyectos</span>${prj.map(item).join('')}</div>` : ''}
-   <button class="sn-add" data-scope="nueva" aria-pressed="${scope === 'nueva'}">+ Añadir asignatura o proyecto</button>
+   ${trbAll.length ? `<div class="sn-g"><span class="sn-l">Trabajos</span>${trb.map(item).join('')}${trbDone.length ? `<button class="sn-more" data-showdonet="1">${showDoneT ? 'Ocultar entregados' : 'Entregados (' + trbDone.length + ')'}</button>` : ''}</div>` : ''}
+   <button class="sn-add" data-scope="nueva" aria-pressed="${scope === 'nueva'}">+ Añadir</button>
    ${S.app.order.length > 1 ? '<p class="sn-tip">Arrastra para ordenarlas: el orden decide quién va antes si dos empatan.</p>' : ''}`;
 }
 /* Avisos de la sesión. Salen mientras La Hoja está abierta: dentro de la app si la estás
@@ -499,15 +503,34 @@ function pruebaRow(s, p) {
   const r = L.pDate(S, s, p), inPath = L.pathOf(s).includes(p.id), past = r.d && r.d < TODAY, n = (s.notasP || {})[p.id], hito = p.tipo === 'hito';
   const bl = [...(p.bloques || []), ...(p.partes || []).flatMap(x => x.bloques)].map(b => ((s.bloques || []).find(x => x.id === b) || {nombre: b}).nombre);
   const ed = pEdit === p.id;
-  const info = [p.voluntario ? '+' + dec(p.puntos || 0, 1) + ' puntos' : hito || ed ? '' : (p.peso ?? 100) + ' % de la nota', bl.join(', '), r.aprox && r.d ? 'fecha aproximada: pon la real' : '', !r.d ? 'sin fecha' : ''].filter(Boolean).join(' · ');
+  const info = [p.voluntario ? '+' + dec(p.puntos || 0, 1) + ' puntos' : hito || ed || s.tipo === 'trabajo' ? '' : (p.peso ?? 100) + ' % de la nota', bl.join(', '), r.aprox && r.d ? 'fecha aproximada: pon la real' : '', !r.d ? 'sin fecha' : ''].filter(Boolean).join(' · ');
   return `<div class="pr prueba ${inPath || hito || p.voluntario ? '' : 'off'}"><div class="w"><span class="pn">${ed ? `<input type="text" class="pn-in" data-pname="${esc(p.id)}" value="${esc(p.nombre)}" aria-label="Nombre de la prueba">` : `<button type="button" class="pn-b" data-pedit="${esc(p.id)}" aria-label="Editar ${esc(p.nombre)}">${esc(p.nombre)}</button>`}${n !== undefined ? `<span class="tagst">${n === 'x' ? 'Sin nota' : dec(+n, 2)}</span>` : ''}</span>${info ? `<small>${esc(info)}</small>` : ''}</div>
-   <div class="pr-ctl">${ed && !p.voluntario && !hito ? `<div class="pw"><span class="lbl">Cuenta</span>${stepper({key: 'pPeso', id: p.id, value: p.peso ?? 100, step: 5, min: 0, max: 100, fmt: v => v + ' %', label: 'Porcentaje de la nota de ' + p.nombre, size: 'sm'})}</div>` : ''}${datePick({key: 'pFecha', id: p.id, value: r.d, open: pick === 'pFecha|' + p.id, month: pickMonth, today: TODAY, label: 'Fecha de ' + p.nombre, foot: ''})}${p.voluntario ? toggle({key: 'hago', id: p.id, value: !!(s.hago || {})[p.id], label: 'Lo hago'}) : ''}${(past || n !== undefined) && !p.voluntario && !hito ? notaIn(scope, p) : ''}${ed ? `<button class="btn sm" data-pedit="">Listo</button>` : `<button class="icon round" data-pedit="${esc(p.id)}" aria-label="Editar nombre y porcentaje de ${esc(p.nombre)}"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.8 2.7l2.5 2.5L5.6 12.9 2.5 13.5l.6-3.1z"/></svg></button>`}<button class="icon round" data-pdel="${esc(p.id)}" aria-label="Quitar ${esc(p.nombre)}">×</button></div></div>`;
+   <div class="pr-ctl">${ed && !p.voluntario && !hito && s.tipo !== 'trabajo' ? `<div class="pw"><span class="lbl">Cuenta</span>${stepper({key: 'pPeso', id: p.id, value: p.peso ?? 100, step: 5, min: 0, max: 100, fmt: v => v + ' %', label: 'Porcentaje de la nota de ' + p.nombre, size: 'sm'})}</div>` : ''}${datePick({key: 'pFecha', id: p.id, value: r.d, open: pick === 'pFecha|' + p.id, month: pickMonth, today: TODAY, label: 'Fecha de ' + p.nombre, foot: ''})}${p.voluntario ? toggle({key: 'hago', id: p.id, value: !!(s.hago || {})[p.id], label: 'Lo hago'}) : ''}${(past || n !== undefined) && !p.voluntario && !hito ? notaIn(scope, p) : ''}${ed ? `<button class="btn sm" data-pedit="">Listo</button>` : `<button class="icon round" data-pedit="${esc(p.id)}" aria-label="Editar nombre y porcentaje de ${esc(p.nombre)}"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.8 2.7l2.5 2.5L5.6 12.9 2.5 13.5l.6-3.1z"/></svg></button>`}${s.tipo === 'trabajo' ? '' : `<button class="icon round" data-pdel="${esc(p.id)}" aria-label="Quitar ${esc(p.nombre)}">×</button>`}</div></div>`;
 }
 function addPrueba(tipo) {return `<div class="addp"><input id="p-nom" type="text" placeholder="${tipo === 'hito' ? 'Nuevo hito' : 'Nueva prueba, p. ej. Parcial 2'}" aria-label="${tipo === 'hito' ? 'Nombre del hito' : 'Nombre de la prueba'}"><button class="btn sm" data-padd="${tipo}">Añadir</button></div>`}
-/* Ficha, camino, pruebas y temario de la asignatura; horas e hitos del proyecto. */
+/* Línea de tiempo de los hitos del proyecto: hechos, el siguiente y los que no tienen fecha. */
+function hitosLine(s) {
+  const hs = [...(s.pruebas || [])].map(p => ({p, d: L.pDate(S, s, p).d})).sort((a, b) => (a.d || 'z').localeCompare(b.d || 'z'));
+  if (!hs.length) return '';
+  let cur = false;
+  return `<div class="tl">${hs.map(({p, d}) => {
+    const done = (s.notasP || {})[p.id] !== undefined || (d && d < TODAY), now = !done && !cur && !!d; if (now) cur = true;
+    const n = d ? Math.round((Date.parse(d) - Date.parse(TODAY)) / 864e5) : null;
+    return `<div class="tl-i ${done ? 'done' : now ? 'now' : !d ? 'none' : ''}"><i></i><small class="num">${p.final ? 'Hito final' : 'Hito'}</small><b>${esc(p.nombre)}</b><span class="num">${done ? 'hecho' + (d ? ' · ' + dayLabel(d, {weekday: undefined}) : '') : d ? dayLabel(d) + (n > 0 ? ' · faltan ' + n + ' días' : '') : 'sin fecha todavía'}</span></div>`;
+  }).join('')}</div>`;
+}
+/* Ficha, camino, pruebas y temario de la asignatura; horas e hitos del proyecto; entrega del trabajo. */
 function fichaCards(s) {
+  if (s.tipo === 'trabajo') {
+    const p = s.pruebas[0] || {id: 'entrega', nombre: 'Entrega'}, d = L.pDate(S, s, p).d, n = d ? Math.round((Date.parse(d) - Date.parse(TODAY)) / 864e5) : null;
+    const mats = S.app.order.filter(id => L.isMateria(S.subs[id]));
+    return `<section class="card"><h2>Entrega</h2><div class="ent"><span class="ent-d">${d ? `<small class="num">${MES[+d.slice(5, 7) - 1].slice(0, 3).toUpperCase()}</small><b>${+d.slice(8)}</b>` : '<b>?</b>'}</span><span class="ent-t"><small class="sn-l">Entrega</small><b>${esc(p.nombre)}</b><span>${d ? dayLabel(d, {weekday: 'long', month: 'long'}) + ' · ' + (n > 0 ? 'faltan ' + n + (n === 1 ? ' día' : ' días') : n === 0 ? 'es hoy' : 'ya pasó') : 'Sin fecha: ponla abajo'}</span>${p.det ? `<small>${esc(p.det)}</small>` : ''}</span></div>
+     <div class="ptable">${pruebaRow(s, p)}</div>
+     <div class="fields"><div class="field wide"><span class="lbl">De la materia</span>${chips({key: 'tMat', value: s.materia || '', options: [{v: '', label: 'Ninguna'}, ...mats.map(id => ({v: id, label: S.subs[id].nombre, sw: colorOf(id)}))], label: 'Materia del trabajo'})}</div></div>
+     <p class="sub">Sus tareas van todas a la entrega, sin margen. Cuando pase la fecha, se archiva solo.</p></section>`;
+  }
   if (s.tipo === 'proyecto') return `<section class="card"><h2>Proyecto</h2><div class="fields"><div class="field"><span class="lbl">Horas por semana</span>${stepper({key: 'horasSem', value: +s.horasSem || 0, step: .5, min: 0, max: 60, fmt: hTxt, label: 'Horas por semana'})}</div></div><p class="sub">Se reservan antes que nada, repartidas entre tus días de estudio de cada semana.</p>
-    <h3 class="h3">Hitos</h3><div class="ptable">${(s.pruebas || []).map(p => pruebaRow(s, p)).join('') || '<p class="sub">Sin hitos.</p>'}</div>${addPrueba('hito')}</section>`;
+    <h3 class="h3">Hitos</h3>${hitosLine(s)}<div class="ptable">${(s.pruebas || []).map(p => pruebaRow(s, p)).join('') || '<p class="sub">Sin hitos.</p>'}</div>${addPrueba('hito')}</section>`;
   const cuats = S.app.cuats || [], cam = L.caminoOf(s), c = L.cuatOf(S, s);
   const ord = [...(s.pruebas || [])].sort((a, b) => (L.pDate(S, s, a).d || 'z').localeCompare(L.pDate(S, s, b).d || 'z'));
   const wk = c && c.semana1 ? Math.floor((Date.parse(TODAY) - Date.parse(L.monday(c.semana1))) / 6048e5) + 1 : 0;
@@ -541,54 +564,133 @@ function backupNow(tag) {
 }
 
 /* ---------- Añadir ---------- */
-function renderAdd() {
+/* ---------- Añadir: preparar el curso (clases nuevas y calendario) ---------- */
+const TYPES = [
+  {v: 'materia', n: 'Materia', d: 'Tiene exámenes, prácticas y entregas. Le pones tareas para cada uno.', ej: 'p. ej. Mecánica de Fluidos, Estructuras'},
+  {v: 'proyecto', n: 'Proyecto', d: 'Trabajo largo y continuado, con varios hitos. El hito final puede no tener fecha todavía.', ej: 'p. ej. TFG, un proyecto de equipo'},
+  {v: 'trabajo', n: 'Trabajo', d: 'Encargo corto con una entrega. Tareas hasta esa fecha y listo.', ej: 'p. ej. un informe, un póster, una práctica suelta'}];
+const WDL = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
+const clasesTxt = cl => cl.map(c => WDL[c.dia] + ' ' + c.ini + '–' + c.fin + (c.aula ? ' (' + c.aula + ')' : '')).join(', ');
+/* Lo que la app ya sabe de la clase nueva: va al texto de la IA para que todo quede unificado. */
+function known() {
+  const pend = L.pendingFromCal(S), pd = nType === 'materia' ? pend.find(x => x.sid === nPend) : null;
+  const nombre = pd ? pd.nombre : nName.trim(), id = pd ? pd.sid : L.slug(nombre || '');
+  const rows = [['Nombre', nombre || '—']], said = [`- id: ${id || '(el nombre en minúsculas y con guiones)'}`, `- nombre: ${nombre || '(el de la guía)'}`];
+  if (nType === 'materia') {
+    const c = pd && (S.app.cuats || []).find(x => x.id === pd.cuat);
+    if (c) {rows.push(['Cuatrimestre', c.nombre + (c.semana1 ? ' · ' + dayLabel(c.semana1, {weekday: undefined}) + ' – ' + dayLabel(c.finClases, {weekday: undefined}) : '')]); said.push(`- cuatrimestre: ${String(c.id).split('-').pop()} (${c.nombre})`)}
+    if (pd) {rows.push(['Clases', clasesTxt(pd.clases)]); said.push(`- clases: ${clasesTxt(pd.clases)}`)}
+    rows.push(['Créditos, pruebas y temario', 'de la guía docente']);
+  } else if (nType === 'proyecto') {rows.push(['Horas a la semana', hTxt(pjH) + ' (lo cambias luego)'], ['Hitos', 'de lo que adjuntes'], ['Hito final', 'puede quedar sin fecha']); said.push(`- horas a la semana: ${dec(pjH, 1)}`)}
+  else {
+    const m = S.subs[nMat]; rows.push(['Materia', m ? m.nombre : 'Ninguna'], ['Entrega', nFecha ? dayLabel(nFecha, {weekday: 'long', month: 'long'}) : 'la fecha la saca la IA']);
+    said.push(`- materia: ${m ? m.id + ' (' + m.nombre + ')' : 'ninguna'}`); if (nFecha) said.push(`- fecha de entrega: ${nFecha}`);
+  }
+  return {id, nombre, pd, rows, said: 'Ya sé esto; úsalo tal cual:\n' + said.join('\n')};
+}
+function reviewBlock() {
   const r = draft.res, ds = draft.diffs || [];
   const subs = r && r.ok && r.subs ? r.subs : [], anyNew = subs.some(x => !S.subs[L.matchSub(S, x.id)] && !S.subs[x.id]);
-  const KINDS = [{v: 'cal', label: 'Calendario'}, {v: 'ficha', label: 'Ficha de asignatura'}, {v: 'tareas', label: 'Tareas por tema'}, {v: 'v1', label: 'Formato antiguo'}];
-  const HELP = {cal: 'Adjunta el calendario escolar y los horarios de clase en PDF. Saca cuatrimestres, festivos, días con horario cambiado y tus clases.',
-    ficha: 'Adjunta la guía de aprendizaje en PDF (no el texto copiado: las semanas y las tablas solo se ven en la imagen). Saca créditos, temario, pruebas y formas de aprobar.',
-    tareas: 'Adjunta hojas de problemas, exámenes de otros años o apuntes. Puedes pasar un bloque o la asignatura entera: solo se añade o cambia lo que traiga.',
-    v1: 'El formato de antes: una asignatura con sus tareas y fechas límite. Sigue valiendo.'};
-  const sel = pKind === 'tareas' ? `<div class="field wide"><span class="lbl">Asignatura</span>${chips({key: 'pSub', value: pSub || S.app.order[0] || '', options: subOptions(), label: 'Asignatura de las tareas'})}</div>` : '';
   let res = '';
   if (r && r.ok && r.kind === 'cal') {const c = r.cal, n = c.horarios.reduce((a, h) => a + h.clases.length, 0), miss = [...new Set(c.horarios.flatMap(h => h.clases.map(x => x.sid)))].filter(id => !L.matchSub(S, id));
-    res = `<div class="prev"><b>Calendario ${esc(c.curso)}</b><span>${c.cuats.map(x => esc(x.nombre)).join(', ')}. ${c.dias.length} días especiales, ${c.horarios.length} ${c.horarios.length === 1 ? 'horario' : 'horarios'} con ${n} clases a la semana.</span>${miss.length ? `<ul><li>Sin asignatura en la app todavía: ${miss.map(esc).join(', ')}. Sus clases se guardan y se enlazan al añadir su ficha.</li></ul>` : ''}</div>`}
-  else if (r && r.ok && r.kind === 'tareas') {const sid = L.matchSub(S, r.sid), d = ds[0];
-    res = sid ? `<div class="prev"><b>${esc(S.subs[sid].nombre)}: ${r.grupos.length} ${r.grupos.length === 1 ? 'grupo' : 'grupos'} de tareas</b><span>${r.grupos.reduce((a, g) => a + (g.tareas || []).length, 0)} tareas. Los grupos que ya tenía con el mismo id se sustituyen conservando tu progreso; los demás no se tocan.</span>${d ? `<ul>${d.added.length ? `<li>Tareas nuevas: ${d.added.map(esc).join(', ')}</li>` : ''}${d.changed.length ? `<li>Cambian: ${d.changed.map(esc).join(', ')}</li>` : ''}</ul>` : ''}</div>` : `<ul class="errs"><li>No encuentro la asignatura «${esc(r.sid)}». Añade antes su ficha.</li></ul>`}
+    res = `<div class="prev"><b>Calendario ${esc(c.curso)}</b><span>${c.cuats.map(x => esc(x.nombre)).join(', ')}. ${c.dias.length} días especiales, ${c.horarios.length} ${c.horarios.length === 1 ? 'horario' : 'horarios'} con ${n} clases a la semana.</span>${miss.length ? `<ul><li>Materias de tu horario sin crear: ${miss.length}. Te saldrán en «Nueva clase» para crearlas con lo que ya se sabe.</li></ul>` : ''}</div>`}
+  else if (r && r.ok && r.kind === 'tareas') res = '<ul class="errs"><li>Esto son tareas: añádelas desde la página de su clase, con «+ Añadir tareas».</li></ul>';
   else if (subs.length) res = subs.map((x, i) => {const id = L.matchSub(S, x.id) || x.id, ex = S.subs[id], d = ds[i];
-    if (r.kind === 'ficha') return `<div class="prev"><b>${esc(x.nombre)}: ${ex ? 'nueva ficha, conservando tareas y progreso' : x.tipo === 'proyecto' ? 'proyecto nuevo' : 'asignatura nueva'}</b><span>${x.tipo === 'proyecto' ? hTxt(x.horasSem) + ' por semana, ' + x.pruebas.length + ' hitos.' : `${dec(x.creditos, 1)} ECTS, ${x.bloques.length} bloques, ${x.bloques.reduce((a, b) => a + b.temas.length, 0)} temas, ${x.pruebas.length} pruebas y ${x.caminos.length} ${x.caminos.length === 1 ? 'camino' : 'caminos'}${x.caminos.length ? ' (' + x.caminos.map(c => esc(c.nombre)).join(', ') + ')' : ''}.`}</span></div>`;
+    if (r.kind === 'ficha') return `<div class="prev"><b>${esc(x.nombre)}: ${ex ? 'nueva ficha, conservando tareas y progreso' : x.tipo === 'proyecto' ? 'proyecto nuevo' : x.tipo === 'trabajo' ? 'trabajo nuevo' : 'materia nueva'}</b><span>${x.tipo === 'proyecto' ? hTxt(x.horasSem) + ' por semana, ' + x.pruebas.length + ' hitos.' : x.tipo === 'trabajo' ? `Entrega ${x.pruebas[0].fecha ? 'el ' + dayLabel(x.pruebas[0].fecha) : 'sin fecha'}; ${(x.grupos[0] || {tareas: []}).tareas.length} tareas.` : `${dec(x.creditos, 1)} ECTS, ${x.bloques.length} bloques, ${x.bloques.reduce((a, b) => a + b.temas.length, 0)} temas, ${x.pruebas.length} pruebas y ${x.caminos.length} ${x.caminos.length === 1 ? 'camino' : 'caminos'}${x.caminos.length ? ' (' + x.caminos.map(c => esc(c.nombre)).join(', ') + ')' : ''}.`}</span></div>`;
     return `<div class="prev"><b>${esc(x.nombre)}: ${ex ? 'actualización conservando tu progreso' : 'nueva'}</b>
      <span>${x.grupos.length} grupos, ${x.grupos.reduce((a, g) => a + (g.tareas || []).length, 0)} tareas y ${fmt(x.grupos.reduce((a, g) => a + (g.tareas || []).reduce((b, t) => b + t.min, 0), 0))} estimadas.</span>
      ${ex && d ? `<ul>${d.added.length ? `<li>Tareas nuevas: ${d.added.map(esc).join(', ')}</li>` : ''}${d.changed.length ? `<li>Cambian: ${d.changed.map(esc).join(', ')}</li>` : ''}${d.removed.length ? `<li>Desaparecen: ${d.removed.map(y => esc(y.nombre) + (y.done ? ' (estaba hecha)' : '')).join(', ')}</li>` : ''}<li>${d.keep} tareas siguen igual, con su progreso.</li></ul>` : ''}</div>`}).join('');
-  const canApply = r && r.ok && (r.kind !== 'tareas' || L.matchSub(S, r.sid));
-  $('main').innerHTML = `<div class="steps">
-   <section class="card"><h2>Crear con IA</h2><p class="sub">Elige qué vas a pasarle a la IA, copia el texto y adjunta los documentos.</p>
-    <div class="field wide">${seg({key: 'pKind', value: pKind, options: KINDS, label: 'Qué texto'})}</div>${sel}
-    <p class="sub">${HELP[pKind]}</p>
-    <div class="promptbox" id="promptbox" tabindex="0">${esc(promptText())}</div>
-    <div class="row-btns"><button class="btn" data-copy="1">Copiar texto para la IA</button><span class="status" id="copied"></span></div></section>
-   <section class="card"><h2>Pega el resultado</h2>
-    <textarea id="pasted" aria-label="Resultado de la IA" placeholder='{ "formato": "hoja-carga/2", "tipo": "asignatura", ... }'>${esc(draft.text)}</textarea>
-    <div class="row-btns"><button class="btn" data-check="1">Comprobar</button><button class="btn ghost" data-sample="1">Usar Estructuras de ejemplo</button></div>
-    ${r && !r.ok ? `<ul class="errs">${r.errors.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</section>
-   ${res ? `<section class="card"><h2>Revisa y aplica</h2>${res}${canApply ? `<div class="row-btns"><button class="btn" data-apply-sub="1">${anyNew ? 'Añadir' : 'Aplicar'}</button></div>` : ''}</section>` : ''}
-   <section class="card"><h2>Sin IA</h2><p class="sub">Asignaturas, una por línea. Para ponerle una prueba con fecha, añade punto y coma: Física; 2027-02-01.</p>
-    <textarea id="quick" style="min-height:92px" aria-label="Lista de asignaturas" placeholder="Física; 2027-02-01&#10;Mecánica Analítica"></textarea>
-    <div class="row-btns"><button class="btn" data-quick="1">Crear</button></div>
-    <p class="sub">Un proyecto (TFG, EuRoC…): sin fin, con horas por semana.</p>
-    <div class="fields"><div class="field wide"><label class="lbl" for="pj-nom">Proyecto</label><input id="pj-nom" type="text" placeholder="TFG"></div><div class="field"><span class="lbl">Horas por semana</span>${stepper({key: 'pjH', value: pjH, step: .5, min: .5, max: 60, fmt: hTxt, label: 'Horas por semana'})}</div></div>
-    <div class="row-btns"><button class="btn" data-newproj="1">Crear proyecto</button><span class="status neg">${esc(formErr)}</span></div></section>
-  </div>`;
+  const canApply = r && r.ok && r.kind !== 'tareas';
+  return `<label class="lbl" for="pasted">Resultado de la IA</label><textarea id="pasted" placeholder='Pega aquí el bloque que empieza por { "formato": "hoja-carga/2" …'>${esc(draft.text)}</textarea>
+   <div class="row-btns"><button class="btn ghost" data-check="1">Comprobar</button></div>
+   ${r && !r.ok ? `<ul class="errs">${r.errors.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${res}${canApply ? `<div class="row-btns"><button class="btn" data-apply-sub="1">${anyNew ? 'Crear' : 'Aplicar'}</button></div>` : ''}`;
 }
-/* Texto para la IA según lo elegido, con los huecos rellenos. */
+const stepH = (n, t) => `<div class="sth"><span class="sth-n num">${n}</span><h2>${t}</h2></div>`;
+function renderAdd() {
+  const head = `<div class="add-h"><div><h1>Añadir</h1><p class="sub">Aquí se prepara el curso. Las tareas se añaden dentro de cada clase.</p></div>${seg({key: 'addTab', value: addTab, options: [{v: 'clase', label: 'Nueva clase'}, {v: 'cal', label: 'Calendario y horario'}], label: 'Qué vas a preparar'})}</div>`;
+  if (addTab === 'cal') {pKind = 'cal';
+    $('main').innerHTML = head + `<section class="card">${stepH(1, 'Pásale tu calendario a la IA')}<p class="sub">Adjunta el calendario escolar y los horarios de clase en PDF. Saca cuatrimestres, festivos, días con horario cambiado y tus clases. Las materias de tu horario te saldrán después para crearlas.</p>
+     <div class="promptbox" id="promptbox" tabindex="0">${esc(promptText())}</div><div class="row-btns"><button class="btn" data-copy="1">Copiar texto para la IA</button><span class="status" id="copied"></span></div></section>
+     <section class="card">${stepH(2, 'Pega lo que te dé')}${reviewBlock()}</section>
+     <section class="card"><h2>Tu semana</h2><p class="sub">Las franjas en las que estudias están en General › Tu semana.</p><div class="row-btns"><button class="btn ghost" data-scope="general">Ir a General</button></div></section>`;
+    return;
+  }
+  pKind = 'new';
+  const k = known(), pend = L.pendingFromCal(S), mats = S.app.order.filter(id => L.isMateria(S.subs[id]));
+  const types = TYPES.map(t => `<button class="tcard t-${t.v}" data-set="nType" data-val="${t.v}" aria-pressed="${nType === t.v}"><span class="tc-h"><i class="tc-sh"></i><b>${t.n}</b></span><span class="tc-d">${t.d}</span><small class="num">${t.ej}</small></button>`).join('');
+  let which = '';
+  if (nType === 'materia') which = `<p class="sub">${pend.length ? 'Están en tu horario y aún no las has creado. Elige una y usará su horario.' : S.app.cal ? 'Ya tienes creadas todas las de tu horario. Escribe el nombre de otra.' : 'Cuando añadas el calendario (pestaña de arriba), aquí saldrán las materias de tu horario.'}</p>
+    <div class="pchips">${pend.map(x => `<button class="pchip" data-set="nPend" data-val="${esc(nPend === x.sid ? '' : x.sid)}" aria-pressed="${nPend === x.sid}"><b>${esc(x.nombre)}</b><small class="num">${esc(clasesTxt(x.clases))}</small></button>`).join('')}
+    <span class="pother"><label for="n-nom" class="lbl">${pend.length ? 'u otra' : 'Nombre'}</label><input id="n-nom" type="text" value="${esc(nPend ? '' : nName)}" placeholder="Nombre de la materia"></span></div>`;
+  else which = `<div class="fields"><div class="field wide"><label class="lbl" for="n-nom">Nombre</label><input id="n-nom" type="text" value="${esc(nName)}" placeholder="${nType === 'proyecto' ? 'TFG' : 'Informe de…'}"></div>
+    ${nType === 'proyecto' ? `<div class="field"><span class="lbl">Horas a la semana</span>${stepper({key: 'pjH', value: pjH, step: .5, min: .5, max: 60, fmt: hTxt, label: 'Horas por semana'})}</div>` : `<div class="field"><span class="lbl">Entrega</span>${datePick({key: 'nFecha', value: nFecha, open: pick === 'nFecha|', month: pickMonth, today: TODAY, label: 'Fecha de entrega', foot: ''})}</div>
+    <div class="field wide"><span class="lbl">De la materia (opcional)</span>${chips({key: 'nMat', value: nMat, options: [{v: '', label: 'Ninguna'}, ...mats.map(id => ({v: id, label: S.subs[id].nombre, sw: colorOf(id)}))], label: 'Materia del trabajo'})}</div>`}</div>`;
+  const attach = nType === 'materia' ? 'la guía de aprendizaje en PDF (no el texto copiado: las tablas solo se ven en la imagen).' : nType === 'proyecto' ? 'el enunciado, la rúbrica o el calendario del proyecto.' : 'el enunciado del trabajo.';
+  $('main').innerHTML = head + `<section class="card">${stepH(1, '¿Qué vas a crear?')}<div class="tcards">${types}</div></section>
+   <section class="card">${stepH(2, '¿Cuál?')}${which}</section>
+   <section class="card">${stepH(3, 'Lo que ya sabe La Hoja')}<p class="sub">Va dentro del texto para la IA, así todo queda con los mismos datos. Lo que falte lo saca la IA de lo que le adjuntes.</p>
+    <div class="known">${k.rows.map(([l, v]) => `<div><span>${esc(l)}</span><b class="num">${esc(v)}</b></div>`).join('')}</div></section>
+   <section class="card">${stepH(4, 'Pásalo a la IA y pega lo que te dé')}<div class="ia2"><div><p class="sub">Adjunta ${attach}</p>
+    <div class="promptbox" id="promptbox" tabindex="0">${esc(promptText())}</div>
+    <div class="row-btns"><button class="btn" data-copy="1" ${k.nombre ? '' : 'disabled'}>Copiar texto para la IA</button><button class="btn ghost" data-newclass="1" ${k.nombre ? '' : 'disabled'}>Crear sin IA</button><span class="status" id="copied"></span><span class="status neg">${esc(formErr)}</span></div></div>
+    <div>${reviewBlock()}</div></div></section>`;
+}
+/* Texto para la IA según lo elegido, con lo que ya se sabe dentro. */
 function promptText() {
-  if (pKind === 'v1') return PROMPT;
-  if (pKind === 'ficha') return PROMPT_FICHA;
-  if (pKind === 'cal') {const l = S.app.order.filter(id => S.subs[id] && S.subs[id].tipo !== 'proyecto').map(id => S.subs[id].nombre).join('; '); return l ? PROMPT_CAL.replace(/\{\{LISTA[^}]*\}\}/, l) : PROMPT_CAL}
-  const s = S.subs[pSub] || S.subs[S.app.order[0]];
-  if (!s) return PROMPT_TAREAS;
-  const tem = (s.bloques || []).map(b => `- Bloque ${b.id}: ${b.nombre}\n` + (b.temas || []).map(t => `  - Tema ${t.id}: ${t.nombre}`).join('\n')).join('\n') || '(Sin temario en la app: agrupa por temas con id que tú elijas.)';
-  return PROMPT_TAREAS.replace(/\{\{ASIGNATURA[^}]*\}\}/g, s.nombre).replace(/\{\{TEMAS[^}]*\}\}/g, tem).replace(/\{\{ID[^}]*\}\}/g, s.id);
+  if (pKind === 'cal') {const l = S.app.order.filter(id => L.isMateria(S.subs[id])).map(id => S.subs[id].nombre).join('; '); return l ? PROMPT_CAL.replace(/\{\{LISTA[^}]*\}\}/, l) : PROMPT_CAL}
+  const k = known();
+  if (nType === 'materia') return PROMPT_FICHA.replace('\n\nGenera un único', '\n\n' + k.said + '\n\nGenera un único').replace('"id": "id-corto"', `"id": "${k.id || 'id-corto'}"`).replace('"nombre": "Nombre de la asignatura"', `"nombre": "${k.nombre || 'Nombre de la asignatura'}"`);
+  const m = S.subs[nMat], base = nType === 'proyecto' ? PROMPT_PROYECTO : PROMPT_TRABAJO;
+  return base.replace('{{SABIDO}}', k.said).replace(/\{\{ID\}\}/g, k.id).replace(/\{\{NOMBRE\}\}/g, k.nombre).replace(/\{\{MATERIA\}\}/g, m ? m.id : '');
+}
+/* Texto para añadir tareas a una clase, con a qué van. */
+function tgtInfo(s) {
+  if (s.tipo === 'trabajo') return {kind: 'p', id: 'entrega', p: s.pruebas[0]};
+  const [k, ...r] = (tTgt || 'all').split(':'), id = r.join(':');
+  if (k === 'p') {const p = (s.pruebas || []).find(x => x.id === id); if (p) return {kind: 'p', id, p}}
+  if (k === 't') {for (const b of s.bloques || []) {const t = (b.temas || []).find(x => x.id === id); if (t) return {kind: 't', id, t}}}
+  return {kind: 'all'};
+}
+function taskPrompt(s) {
+  const tem = (s.bloques || []).map(b => `- Bloque ${b.id}: ${b.nombre}\n` + (b.temas || []).map(t => `  - Tema ${t.id}: ${t.nombre}`).join('\n')).join('\n') || (s.tipo === 'asignatura' || !s.tipo ? '(Sin temario en la app: agrupa por temas con id que tú elijas.)' : '(No tiene temas: no pongas "tema" ni "bloque".)');
+  const g = tgtInfo(s), name = s.tipo === 'proyecto' ? 'el proyecto ' + s.nombre : s.tipo === 'trabajo' ? 'el trabajo ' + s.nombre : s.nombre;
+  const line = g.kind === 'p' ? `\n\nTodas las tareas van a «${g.p.nombre}»: pon "prueba": "${g.p.id}" en cada grupo y no las pongas en otra.` : g.kind === 't' ? `\n\nTodas las tareas son del tema ${g.t.id} (${g.t.nombre}): pon "tema": "${g.t.id}" en cada grupo.` : s.tipo === 'proyecto' ? `\n\nHitos del proyecto (pon "prueba" con el id del hito al que va cada grupo):\n${(s.pruebas || []).map(p => `- ${p.id}: ${p.nombre}${p.fecha ? ' (' + p.fecha + ')' : ' (sin fecha)'}`).join('\n')}` : '';
+  return PROMPT_TAREAS.replace(/\{\{ASIGNATURA[^}]*\}\}/g, name).replace(/\{\{TEMAS[^}]*\}\}/g, tem).replace(/\{\{ID[^}]*\}\}/g, s.id).replace('\n\nGenera un único', line + '\n\nGenera un único');
+}
+function tCheck(s) {
+  const r = L.parseText(tDraft.text);
+  if (r.ok && r.kind !== 'tareas') {tDraft.res = {ok: false, errors: ['Esto no son tareas: créalo desde + Añadir.']}; return}
+  if (r.ok) {
+    const g = tgtInfo(s), has = x => x.prueba || x.tema || x.bloque;
+    if (g.kind !== 'all') r.grupos.forEach(x => {if (!has(x) && !(x.tareas || []).some(has)) x[g.kind === 'p' ? 'prueba' : 'tema'] = g.id});
+    tDraft.diffs = [L.diffSub(s, {...s, grupos: [...s.grupos.filter(x => !r.grupos.some(y => y.id === x.id)), ...r.grupos]})];
+  }
+  tDraft.res = r;
+}
+/* Panel «Añadir tareas» dentro de la clase: a qué van y cómo (IA o a mano). */
+function addTasksPanel(s) {
+  const mk = (v, n, sub, done) => `<button class="pchip ${done ? 'dim' : ''}" data-set="tTgt" data-val="${esc(v)}" aria-pressed="${(tTgt || 'all') === v}"><b>${esc(n)}</b><small class="num">${esc(sub)}</small></button>`;
+  const pd = p => {const d = L.pDate(S, s, p).d; return d ? dayLabel(d) : 'sin fecha'};
+  let tg = '';
+  if (s.tipo !== 'trabajo') {
+    const pr = (s.pruebas || []).map(p => {const n = (s.notasP || {})[p.id]; return mk('p:' + p.id, p.nombre, n !== undefined ? 'hecho' + (n !== 'x' ? ' · ' + dec(+n, 1) : '') : pd(p) + (p.peso && s.tipo !== 'proyecto' ? ' · ' + p.peso + ' %' : ''), n !== undefined)}).join('');
+    const tm = (s.bloques || []).flatMap(b => (b.temas || []).map(t => mk('t:' + t.id, 'Tema ' + t.id + ' · ' + t.nombre, b.nombre))).join('');
+    tg = `<div class="tgt"><h3>¿A qué van?</h3>${pr ? `<span class="sn-l">${s.tipo === 'proyecto' ? 'Hitos' : 'Pruebas y entregas'}</span><div class="pchips">${pr}</div>` : ''}${tm ? `<span class="sn-l">Temas</span><div class="pchips">${tm}</div>` : ''}<span class="sn-l">Sin elegir</span><div class="pchips">${mk('all', s.tipo === 'proyecto' ? 'Todo el proyecto' : 'Toda la materia', s.tipo === 'proyecto' ? 'la IA las reparte por hitos' : 'la IA las reparte por temas')}</div></div>`;
+  }
+  const g = tgtInfo(s);
+  let sum = 'La IA pondrá cada tarea en su ' + (s.tipo === 'proyecto' ? 'hito' : 'tema') + ' y la app la mandará adonde toque.';
+  if (g.kind === 'p') {const d = L.pDate(S, s, g.p).d, ex = L.EXAM_TIPOS.includes(g.p.tipo);
+    sum = `Irán a «${g.p.nombre}»${d ? ' (' + dayLabel(d) + ')' : ', que aún no tiene fecha'}.` + (d ? ex ? ` Tienen que estar hechas el ${dayLabel(L.addDays(d, -L.MARGEN))}: son ${L.MARGEN} días de margen para repasar.` : ' Sin margen: es una entrega.' : ' Irán después de las que tienen fecha.')}
+  if (g.kind === 't') sum = `Tema ${g.t.id} · ${g.t.nombre}. La app las manda a la prueba que lo evalúa según tu camino.`;
+  const tr = tDraft.res, d = (tDraft.diffs || [])[0];
+  const ia = `<p class="sub">Adjunta hojas de problemas, exámenes de otros años o apuntes${g.kind === 'all' ? '' : ' de ' + esc(g.kind === 'p' ? g.p.nombre : 'ese tema')}.</p>
+   <div class="promptbox" id="tpromptbox" tabindex="0">${esc(taskPrompt(s))}</div><div class="row-btns"><button class="btn" data-copy="t">Copiar texto para la IA</button><span class="status" id="copied"></span></div>
+   <label class="lbl" for="tpasted">Resultado de la IA</label><textarea id="tpasted" placeholder="Pega aquí lo que te dé la IA">${esc(tDraft.text)}</textarea>
+   <div class="row-btns"><button class="btn ghost" data-tcheck="1">Comprobar</button></div>
+   ${tr && !tr.ok ? `<ul class="errs">${tr.errors.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+   ${tr && tr.ok ? `<div class="prev"><b>${tr.grupos.length} ${tr.grupos.length === 1 ? 'grupo' : 'grupos'} con ${tr.grupos.reduce((a, x) => a + (x.tareas || []).length, 0)} tareas</b><span>Los grupos con el mismo id se sustituyen conservando tu progreso; los demás no se tocan.</span>${d ? `<ul>${d.added.length ? `<li>Nuevas: ${d.added.map(esc).join(', ')}</li>` : ''}${d.changed.length ? `<li>Cambian: ${d.changed.map(esc).join(', ')}</li>` : ''}</ul>` : ''}</div><div class="row-btns"><button class="btn" data-tapply="1">Añadir</button></div>` : ''}`;
+  return `<div class="addt-open"><div class="addt-h"><h3>Añadir tareas${s.tipo === 'trabajo' ? ' a la entrega' : ''}</h3><button class="icon round" data-planadd="0" aria-label="Cerrar">×</button></div>
+   <div class="addt-g">${tg}<div class="addt-m"><div class="addt-sum">${esc(sum)}</div>${seg({key: 'tMode', value: tMode, options: [{v: 'ia', label: 'Con la IA'}, {v: 'mano', label: 'A mano'}], label: 'Cómo añadirlas'})}${tMode === 'ia' ? ia : manualForm(scope)}</div></div></div>`;
 }
 function checkDraft() {
   draft.res = L.parseText(draft.text);
@@ -794,12 +896,13 @@ function renderSubject(al, ob) {
   }).join('');
   const pendN = L.taskList(S, scope).filter(t => t.active && t.lvl > 0 && !t.done).length;
   const cuat = L.cuatOf(S, s), cam = L.caminoOf(s), nx = nextTest(s);
-  const meta = s.tipo === 'proyecto' ? ['Proyecto', hTxt(+s.horasSem || 0) + ' a la semana'] : [+s.creditos ? dec(+s.creditos, 1) + ' ECTS' : '', cuat ? cuat.nombre : '', cam && (s.caminos || []).length > 1 ? cam.nombre : '', nx ? nx.p.nombre + ' el ' + dayLabel(nx.d) + (nx.aprox ? ' (aprox.)' : '') : ''];
+  const tm = s.tipo === 'trabajo' ? (s.pruebas || [])[0] : null, tmd = tm ? L.pDate(S, s, tm).d : '';
+  const meta = s.tipo === 'proyecto' ? ['Proyecto', hTxt(+s.horasSem || 0) + ' a la semana', nx ? nx.p.nombre + ' el ' + dayLabel(nx.d) : ''] : s.tipo === 'trabajo' ? ['Trabajo', S.subs[s.materia] ? 'de ' + S.subs[s.materia].nombre : '', tmd ? 'entrega el ' + dayLabel(tmd) : 'sin fecha de entrega'] : ['Materia', +s.creditos ? dec(+s.creditos, 1) + ' ECTS' : '', cuat ? cuat.nombre : '', cam && (s.caminos || []).length > 1 ? cam.nombre : '', nx ? nx.p.nombre + ' el ' + dayLabel(nx.d) + (nx.aprox ? ' (aprox.)' : '') : ''];
   const i0 = S.app.order.indexOf(scope);
-  $('main').innerHTML = `<div class="subhead"><h1>${sw(scope)}${esc(s.nombre)}</h1><p class="num">${meta.filter(Boolean).map(esc).join(' · ')}</p></div>
+  $('main').innerHTML = `<div class="subhead ${s.tipo === 'proyecto' ? 'proj' : s.tipo === 'trabajo' ? 'trab' : ''}"><h1>${sw(scope)}${esc(s.nombre)}</h1><p class="num">${meta.filter(Boolean).map(esc).join(' · ')}</p></div>
    <div class="cfg2 subj"><div class="col"><section class="card tasks"><div class="tk-h"><h2>${showArch ? 'Archivadas' : 'Tareas'}</h2><span class="num mut">${showArch ? arch.length + (arch.length === 1 ? ' hecha' : ' hechas') : pendN + (pendN === 1 ? ' pendiente' : ' pendientes')}</span>
     ${arch.length ? `<button class="btn ghost sm tk-arch" data-arch="1" aria-pressed="${showArch}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="3.5" rx="1"/><path d="M2.8 6v6.5a1 1 0 0 0 1 1h8.4a1 1 0 0 0 1-1V6M6.2 9h3.6"/></svg>${showArch ? 'Volver a pendientes' : 'Archivadas (' + arch.length + ')'}</button>` : ''}</div>
-    ${showArch ? `<div class="arlist">${archRows}</div>` : `<p class="sub">A, M y B son alta, media y baja y deciden el orden. F saca la tarea del plan. En negrita, el tiempo corregido con tu ritmo; a la derecha, el estimado, que puedes cambiar.</p>${groups ? `<div class="ptable">${groups}</div>` : `<div class="empty">${arch.length ? 'Todo hecho. Lo tienes en Archivadas.' : 'Sin tareas todavía. Añade una aquí o actualiza con un texto de la IA.'}</div>`}${planAdd ? `<div class="addt-open"><div class="addt-h"><b>Nueva tarea</b><button class="icon round" data-planadd="0" aria-label="Cerrar">×</button></div>${manualForm(scope)}</div>` : `<button class="btn ghost addt" data-planadd="1" aria-expanded="false">+ Añadir tarea</button>`}`}</section>
+    ${showArch ? `<div class="arlist">${archRows}</div>` : `<p class="sub">A, M y B son alta, media y baja y deciden el orden. F saca la tarea del plan. En negrita, el tiempo corregido con tu ritmo; a la derecha, el estimado, que puedes cambiar.</p>${groups ? `<div class="ptable">${groups}</div>` : `<div class="empty">${arch.length ? 'Todo hecho. Lo tienes en Archivadas.' : 'Sin tareas todavía. Añade una aquí o actualiza con un texto de la IA.'}</div>`}${planAdd ? addTasksPanel(s) : `<button class="btn addt" data-planadd="1" aria-expanded="false">+ Añadir tareas</button>`}`}</section>
    ${fichaCards(s)}</div>
    <div class="col"><section class="card"><h2>Hasta dónde llegas</h2><p class="sub">Elige hasta qué fila es tu objetivo en ${esc(s.nombre)}.</p><div class="lad">${lad || '<div class="empty">Nada pendiente.</div>'}</div></section>
    <section class="card"><h2>Ajustes</h2><div class="fields">
@@ -1076,6 +1179,14 @@ function applySet(key, id, val, el) {
     case 'hago': {const s = curSub(); s.hago = s.hago || {}; s.hago[id] = b; break}
     case 'horasSem': curSub().horasSem = n; break;
     case 'pKind': pKind = val; break;
+    case 'addTab': addTab = val; formErr = ''; break;
+    case 'nType': nType = val; formErr = ''; break;
+    case 'nPend': nPend = val; if (val) nName = ''; formErr = ''; break;
+    case 'nMat': nMat = val; break;
+    case 'tMat': curSub().materia = val; break;
+    case 'nFecha': nFecha = val; pick = ''; break;
+    case 'tTgt': tTgt = val; tDraft = {text: tDraft.text, res: null, diffs: null}; break;
+    case 'tMode': tMode = val; formErr = ''; break;
     case 'pSub': pSub = val; break;
     case 'pjH': pjH = n; break;
     case 'glvl': {const s = curSub(), g = groupOf(id); s.lvl[scope + '/g:' + g.id] = n; g.tareas.forEach(t => {s.lvl[scope + '/' + t.id] = n}); break}
@@ -1125,6 +1236,8 @@ function applySlotEdit() {
 document.addEventListener('input', e => {
   const el = e.target;
   if (el.id === 'pasted') draft.text = el.value;
+  else if (el.id === 'tpasted') tDraft.text = el.value;
+  else if (el.id === 'n-nom') {nName = el.value; if (nPend) nPend = ''; const b = $('promptbox'); if (b) b.textContent = promptText(); document.querySelectorAll('[data-copy="1"],[data-newclass]').forEach(x => {x.disabled = !nName.trim()})}
   else if (el.id === 'ma-nom') ma.nom = el.value;
   else if (el.id === 'ex-nom') ex.nom = el.value;
   else if (el.id === 'slotEditTxt' && slotEdit) {slotEdit.txt = el.value; const p = $('slotPrev'); if (p) p.textContent = slotPreview()}
@@ -1214,10 +1327,23 @@ document.addEventListener('click', e => {
   if (d.login) {store.login && store.login(); return}
   if (d.logout) {store.logout && store.logout(); return}
   if (d.arch) {showArch = !showArch; render(); return}
-  if (d.planadd) {planAdd = d.planadd === '1'; formErr = ''; render(); if (planAdd) {const i = $('ma-nom'); if (i) i.focus()} return}
+  if (d.planadd) {planAdd = d.planadd === '1'; formErr = ''; tDraft = {text: '', res: null, diffs: null}; render(); return}
+  if (d.showdonet) {showDoneT = !showDoneT; render(); return}
+  if (d.tcheck) {const s = curSub(); if (s) tCheck(s); render(); return}
+  if (d.tapply) {const s = curSub(), r = tDraft.res; if (!s || !r || !r.ok) return; L.applyTareas(S, scope, r.grupos); tDraft = {text: '', res: null, diffs: null}; planAdd = false; commit(); return}
+  if (d.newclass) {
+    const k = known(); formErr = '';
+    if (!k.nombre) {formErr = 'Escribe el nombre.'; render(); return}
+    const e = L.emptySub(k.nombre, nType === 'trabajo' ? nFecha : '', nType === 'materia' ? '' : nType); e.id = k.id;
+    if (S.subs[e.id] || L.matchSub(S, e.id)) {formErr = 'Ya hay una clase con ese nombre.'; render(); return}
+    if (nType === 'proyecto') e.horasSem = pjH;
+    if (nType === 'trabajo') e.materia = nMat;
+    if (k.pd && k.pd.cuat) e.cuat = k.pd.cuat;
+    S.subs[e.id] = {...L.emptyProgress(), ...e}; S.app.order.push(e.id); scope = e.id; view = 'config'; nName = ''; nPend = ''; nFecha = ''; commit(); return
+  }
   if (d.pedit !== undefined) {const a = document.activeElement; if (a && a.dataset && a.dataset.pname) a.dispatchEvent(new Event('change', {bubbles: true})); pEdit = d.pedit || null; render(); if (pEdit) {const i = document.querySelector('[data-pname="' + CSS.escape(pEdit) + '"]'); if (i) {i.focus(); i.setSelectionRange(i.value.length, i.value.length)}} return}
   if (d.view) {view = d.view; render()}
-  else if (d.scope) {scope = d.scope; confirmDel = false; pick = null; showArch = false; pEdit = null; planAdd = false; if (view === 'sesion') view = 'config'; render()}
+  else if (d.scope) {scope = d.scope; confirmDel = false; pick = null; showArch = false; pEdit = null; planAdd = false; tTgt = ''; tDraft = {text: '', res: null, diffs: null}; if (view === 'sesion') view = 'config'; render()}
   else if (d.goadd) {scope = 'nueva'; render()}
   else if (d.sample) {draft.text = JSON.stringify(SAMPLE, null, 1); checkDraft(); scope = 'nueva'; render()}
   else if (d.check) {checkDraft(); render()}
@@ -1252,7 +1378,7 @@ document.addEventListener('click', e => {
     const e = L.emptySub(nm, '', 'proyecto'); e.horasSem = pjH; if (S.subs[e.id]) {formErr = 'Ya hay uno con ese nombre.'; render(); return}
     S.subs[e.id] = {...L.emptyProgress(), ...e}; S.app.order.push(e.id); scope = e.id; view = 'config'; commit();
   }
-  else if (d.copy) {const done = t => {$('copied').textContent = t}; if (navigator.clipboard) navigator.clipboard.writeText(promptText()).then(() => done('Copiado'), () => {const r = document.createRange(); r.selectNodeContents($('promptbox')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); done('Seleccionado: cópialo con Ctrl+C')})}
+  else if (d.copy) {const t = d.copy === 't', box = t ? 'tpromptbox' : 'promptbox', done = x => {$('copied').textContent = x}; if (navigator.clipboard) navigator.clipboard.writeText(t ? taskPrompt(curSub()) : promptText()).then(() => done('Copiado'), () => {const r = document.createRange(); r.selectNodeContents($(box)); const s = getSelection(); s.removeAllRanges(); s.addRange(r); done('Seleccionado: cópialo con Ctrl+C')})}
   else if (d.export) {const t = JSON.stringify(L.exportSub(curSub()), null, 2); if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => {$('copied').textContent = 'Copiado'}, () => {draft.text = t; scope = 'nueva'; render()}); else {draft.text = t; scope = 'nueva'; render()}}
   else if (d.applySub) {
     const r = draft.res; if (!r || !r.ok) return;
@@ -1272,9 +1398,9 @@ document.addEventListener('click', e => {
     const sid = d.addman || ma.sid, nom = ma.nom.trim();
     if (!sid || !nom || !(ma.min > 0)) {formErr = 'Pon nombre y minutos aproximados.'; render(); return}
     const day = d.day && d.day >= TODAY ? d.day : '', dia = ma.tipo === 'dia';
-    formErr = ''; const k = L.addManual(S, sid, dia ? {nombre: nom, minDia: ma.min, prio: ma.pri, desde: day} : {nombre: nom, min: ma.min, prio: ma.pri}, Date.now());
+    formErr = ''; const tg = planAdd && sid === scope && S.subs[sid] ? tgtInfo(S.subs[sid]) : {kind: 'all'}, ln = tg.kind === 'p' ? {prueba: tg.id} : tg.kind === 't' ? {tema: tg.id} : {}; const k = L.addManual(S, sid, dia ? {nombre: nom, minDia: ma.min, prio: ma.pri, desde: day, ...ln} : {nombre: nom, min: ma.min, prio: ma.pri, ...ln}, Date.now());
     if (day && !dia) {if (!S.app.days.some(y => y.d === day)) S.app.days.push(makeDay(S.app, day)); L.pinTask(S, k, day)}
-    ma.nom = ''; planAdd = false; dvAdd = false; commit();
+    ma.nom = ''; dvAdd = false; commit(); showToast({title: 'Tarea añadida', body: nom});
   }
   else if (d.dvaddtask !== undefined) {dvAdd = d.dvaddtask === '1'; formErr = ''; doneAsk = moveAsk = null; render()}
   else if (d.delman) {L.removeManual(S, d.delman); commit()}

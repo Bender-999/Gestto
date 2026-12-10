@@ -552,3 +552,25 @@ test('cuántas horas añadir: lo que no tiene arreglo no infla las propuestas', 
   if (a.useful) assert.ok(a.rest < ob.miss, 'si propone algo, mejora');
   else assert.equal(a.changes.length, 0, 'si no mejora, no propone cambios');
 });
+
+test('trabajo: una entrega, sus tareas van hasta ese día y al pasar se archiva', () => {
+  const S = pesoState();
+  const r = L.parseText(JSON.stringify({formato: 'hoja-carga/2', tipo: 'trabajo', trabajo: {nombre: 'Informe de Diseño', materia: 'diseno-grafico', entrega: {nombre: 'Informe en PDF', fecha: '2026-12-18'}, tareas: [{id: 'bocetos', nombre: 'Bocetos', minutos: 60}, {id: 'informe', nombre: 'Redactar', minutos: 90}]}}));
+  assert.ok(r.ok, JSON.stringify(r.errors));
+  const id = L.applyFicha(S, r.subs[0]), s = S.subs[id];
+  assert.equal(s.tipo, 'trabajo'); assert.equal(s.materia, 'diseno-grafico'); assert.equal(s.pruebas[0].tipo, 'entrega');
+  assert.equal(s.grupos[0].tareas.length, 2);
+  const its = L.buildItems(S, '2026-12-10').filter(x => x.sid === id);
+  assert.equal(its.length, 2); assert.ok(its.every(x => x.limit === '2026-12-18'), 'sin margen: hasta el día de la entrega');
+  assert.ok(!L.isMateria(s)); assert.equal(L.subState(S, s, '2026-12-19'), 'terminada');
+});
+
+test('materias del horario sin crear y tareas enlazadas a mano', () => {
+  const S = pesoState();
+  S.app.cal = {curso: '2026-27', dias: [], horarios: [{cuatrimestre: '2026-27-1', desde: '2026-09-01', hasta: '2027-01-31', clases: [{sid: 'estructuras', dia: 0, ini: '09:00', fin: '10:00'}, {sid: 'vehiculos-espaciales', nombre: 'Vehículos Espaciales', dia: 0, ini: '11:00', fin: '12:45', aula: 'A-105'}, {sid: 'vehiculos-espaciales', nombre: 'Vehículos Espaciales', dia: 2, ini: '11:00', fin: '12:45'}]}]};
+  const pend = L.pendingFromCal(S);
+  assert.equal(pend.length, 1); assert.equal(pend[0].nombre, 'Vehículos Espaciales'); assert.equal(pend[0].clases.length, 2);
+  const k = L.addManual(S, 'estructuras', {nombre: 'Hoja extra', min: 30, prueba: 'pei2'}, 1);
+  const it = L.buildItems(S, '2026-12-10').find(x => x.key === k);
+  assert.ok(it, 'sale la tarea'); assert.equal(it.pid, 'pei2');
+});

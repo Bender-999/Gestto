@@ -1,5 +1,13 @@
 # Historial
 
+## Versión 3.2 (10 de diciembre de 2026)
+
+- Tres tipos de clase: Materia, Proyecto y Trabajo (encargo corto con una entrega; `tipo: 'trabajo'`, `materia` opcional y una prueba `entrega`). Se archiva solo al pasar la entrega.
+- «+ Añadir» prepara el curso: pestañas «Nueva clase» (tipo, cuál, lo que ya sabe La Hoja y texto para la IA) y «Calendario y horario». Las materias del horario que aún no están creadas salen para crearlas con su horario dentro del texto.
+- Las tareas se añaden dentro de cada clase con «+ Añadir tareas»: se elige a qué prueba, entrega, hito o tema van (o toda la clase) y se añaden con la IA o a mano.
+- Proyecto: hitos en una línea de tiempo; el hito final puede no tener fecha.
+- Formato de la IA: tipo `trabajo`; `hitos[].final` y `hitos[].detalle` en proyecto; `clases[].nombre` en el calendario.
+
 ## Versión 3.1 (9 de diciembre de 2026)
 
 Nueva distribución, diseñada antes en un lienzo y revisada con el usuario.

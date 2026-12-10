@@ -24,7 +24,8 @@ La Hoja (antes «Hoja de carga de estudio») es un planificador personal de un �
 - `js/ui.js` pinta con `render()` desde el estado `S` usando plantillas de texto y gestiona los eventos por delegación en `document`.
   - Pantallas (versión completa): columna `#scopes` (`renderScopes`: General, asignaturas, proyectos; se ordenan arrastrando con `data-sdrag`) y pestañas Configuración, Sesión y Mis datos. No hay pestaña Plan: lo de cada día está en la ventana del día (`dayViewModal`) desde el gráfico, que solo sale en General.
   - General (`renderGeneral`): notas por poner (`gradesCard`), `daysBlock` (calendario con lo de `app.cal`: `calInfo`, `monthEvents`), `hoursCard` (Cuántas horas añadir: `proposeStretch`, `proposeNew`, `proposeStuck`), `moreCard` y `scheduleBlock`.
-  - Asignatura (`renderSubject`): las tareas hechas se archivan y se ven con el botón «Archivadas» (`showArch`).
+  - Asignatura (`renderSubject`): las tareas hechas se archivan y se ven con el botón «Archivadas» (`showArch`). «+ Añadir tareas» abre `addTasksPanel` (a qué van: `tTgt`; con la IA: `taskPrompt`, `tCheck`; a mano: `manualForm` con el enlace).
+  - Añadir (`renderAdd`): pestañas Nueva clase (`known()` arma lo que ya se sabe y va en `promptText`) y Calendario y horario.
   - Un control que cambia un valor lleva `data-set="<clave>"`, `data-id` opcional y `data-val` ya calculado. Lo procesa `applySet(key, id, val, el)`. Para un ajuste nuevo, añade un `case` ahí.
   - `touch()` pinta y guarda con un pequeño retardo. `commit()` pinta y guarda al momento.
   - Escapa siempre el texto del usuario con `esc()`.
@@ -66,7 +67,10 @@ Modelo de asignaturas (versión 5 de `app`):
 - Asignatura: `creditos`, `cuat`, `bloques[{id, nombre, temas[{id, nombre, semanas}]}]`, `pruebas[{id, nombre, tipo, semana, fecha, bloques, partes, peso, libera, compensa, voluntario, puntos}]`, `caminos[{id, pruebas, siNo}]`. Progreso nuevo: `camino`, `notasP` (`'x'` = no lleva nota), `fechas` (fecha real), `hago`, `terminada`. `minH` es el mínimo de horas al día.
 - Grupos y tareas enlazan con `tema`, `bloque` o `prueba`. `resolver(S, s, hoy)` da su límite (fecha de la prueba menos `MARGEN` si es examen), prueba e importancia; `out` si está liberada. `pendingGrades`, `finished`, `subEnd`.
 - `migrateSub` pasa los datos antiguos (fechas límite → pruebas) y se aplica al cargar. `mergeProposal` y `mergeSubs` unen asignaturas.
-- Proyecto: `tipo: 'proyecto'`, `horasSem` y pruebas de tipo `hito`. `buildItems` saca un bloque «Horas de proyecto» por día de estudio.
+- Tipos de clase: materia (`tipo: 'asignatura'`, usa `isMateria`), proyecto y trabajo.
+- Proyecto: `tipo: 'proyecto'`, `horasSem` y pruebas de tipo `hito` (`final` para el último; puede ir sin fecha). `buildItems` saca un bloque «Horas de proyecto» por día de estudio.
+- Trabajo: `tipo: 'trabajo'`, `materia` (id, opcional) y una sola prueba `entrega` (sin margen). `finished` lo da por terminado al pasar la entrega. Sale de la columna salvo con «Entregados».
+- `pendingFromCal(S)`: clases del horario cuya materia no está creada (para «Nueva clase»).
 - Reparto: cada tarea lleva `tgt` (asignatura|prueba), `imp` (créditos × %), `w` (frecuencia × prioridad) y `pid`. `buildItems` saca también tareas de repaso por día (`repaso`, `crono`: la sesión cuenta hacia arriba), que no van en `pend`: `allocate` las usa en los días de margen y en el tiempo que sobra.
 - Clases: `classesOn(S, día)` (clave `<sid>@HH:MM`). Asistencia en `app.asis[día][clave] = 0` si no fuiste y `_ok` cuando contestaste (`askAsis`). Horas: `classMins`, `creditHours`.
 
