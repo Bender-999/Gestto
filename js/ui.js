@@ -242,6 +242,26 @@ function dayLine(n, past) {
   if (n.st || past) return `${fmt(n.st)} estudiadas${of}`;
   return `${fmt(n.tot)} previstas${of}`;
 }
+/* Stress-O'meter, a la izquierda del gráfico de días: tres tramos (relajado, moderado, alto) y
+   una marca a la altura de la puntuación de L.stress (de 1 a 10). */
+const STRESS_LV = {relajado: 'Relajado', moderado: 'Moderado', alto: 'Alto'};
+function stressMeter(al) {
+  const r = L.stress(S, TODAY, al.items);
+  if (!r) return `<div class="stm none"><div class="stm-h">Estrés${ayuda('Mide cuánto aprietan los exámenes que vienen. Ahora no tienes ninguno con fecha por delante.')}</div>
+    <div class="stm-bar" role="img" aria-label="Stress-O'meter: sin exámenes por delante"><i class="hi"></i><i class="mid"></i><i class="lo"></i></div><div class="stm-l"><span>Sin exámenes</span></div></div>`;
+  const w = r.worst, dh = fmt(r.dayM), sc = dec(r.score, 1), days = Math.abs(r.bal), dd = dec(days, 1).replace(/,0$/, '');
+  const names = r.exams.map(e => `${e.name} de ${e.subName} (${dayLabel(e.date, {weekday: undefined})})`);
+  const ex = names.length > 1 ? names.slice(0, -1).join(', ') + ' y ' + names[names.length - 1] : names[0];
+  const how = w.bal >= 0 ? `sobran ${fmt(w.bal)}` : `faltan ${fmt(-w.bal)}`;
+  const tip = `Lo que aprietan los exámenes hasta dos semanas después del más cercano: ${ex}. ` +
+    `Compara lo que queda de sus tareas con tus días marcados hasta ${L.MARGEN} días antes de cada uno. ` +
+    `El más justo, ${w.name} de ${w.subName}: ${how} (${dd} ${days === 1 ? 'día' : 'días'} de ${dh}). ` +
+    `1 = sobran 7 días; 10 = faltan 7.`;
+  const pos = (r.score - 1) / 9 * 100;
+  return `<div class="stm lv-${r.level}"><div class="stm-h">Estrés${ayuda(tip)}</div>
+    <div class="stm-bar" role="meter" aria-valuemin="1" aria-valuemax="10" aria-valuenow="${r.score.toFixed(1)}" aria-label="Stress-O'meter: ${STRESS_LV[r.level]}, ${sc} de 10"><i class="hi"></i><i class="mid"></i><i class="lo"></i><span class="stm-mk" style="bottom:${pos.toFixed(1)}%"></span></div>
+    <div class="stm-l"><b class="num">${sc}</b><span>${STRESS_LV[r.level]}</span></div></div>`;
+}
 function renderChart(al, ob) {
   const n = chartN, dates = [...Array(n)].map((_, i) => L.addDays(chartStart, i)), byDay = {};
   al.days.forEach(x => {byDay[x.d] = x});
@@ -285,7 +305,7 @@ function renderChart(al, ob) {
   const miss = ob.list.filter(o => o.miss > 0 && (scope === 'general' || o.sid === scope)).map(o => `${esc(o.s.nombre)} ${fmt(o.miss)}`).join(' · ');
   $('chart').innerHTML = `<div class="dch-nav"><div class="dch-btns"><button type="button" class="icon round" data-chnav="-1" aria-label="Días anteriores">‹</button><button type="button" class="btn ghost sm" data-chnav="0" ${chartStart === TODAY ? 'disabled' : ''}>Hoy</button><button type="button" class="icon round" data-chnav="1" aria-label="Días siguientes">›</button><span class="dch-rng">${rng}</span></div>
     ${seg({key: 'chartN', value: n, size: 'sm', label: 'Días que se ven', options: [3, 7, 10, 14].map(v => ({v, label: v + ' días'}))})}</div>
-    <div class="dch-win ${chartAnim} n${n}">${body}</div>
+    <div class="dch-wrap">${stressMeter(al)}<div class="dch-win ${chartAnim} n${n}">${body}</div></div>
     <div class="legend">${legend}${miss ? `<span class="neg"><span class="sw hatch"></span>Sin sitio: ${miss}</span>` : ''}${ayuda('Toca un día para ver y mover sus tareas.')}</div>`;
   chartAnim = '';
 }

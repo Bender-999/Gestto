@@ -18,11 +18,12 @@ La Hoja (antes «Hoja de carga de estudio») es un planificador personal de un �
 
 ## Arquitectura
 
-- `js/logic.js` es lógica pura, sin DOM ni `window`: parseo del JSON de la IA (`parseText`), reparto por peso (`allocate`, ver `docs/peso-v2.md`), objetivos (`objectives`, `ladder`), propuestas (`proposeStretch`, `proposeNew`), sesión (`startDay`, `nextStep`, `goBreak`…) y estadísticas (`stats`). Todo lo nuevo de este tipo va aquí y con prueba en `tests/`.
+- `js/logic.js` es lógica pura, sin DOM ni `window`: parseo del JSON de la IA (`parseText`), reparto por peso (`allocate`, ver `docs/peso-v2.md`), objetivos (`objectives`, `ladder`), propuestas (`proposeStretch`, `proposeNew`), Stress-O'meter (`stress`), sesión (`startDay`, `nextStep`, `goBreak`…) y estadísticas (`stats`). Todo lo nuevo de este tipo va aquí y con prueba en `tests/`.
   - **Tiempo de las tareas:** hay uno solo. `buildItems` da a cada tarea `est` (estimado), `m` (corregido con el ritmo), `spent` (lo estudiado) y `left` (lo que queda), todo con `times()`. El ritmo por tipo sale de `rhythm()`. Cualquier pantalla que enseñe un tiempo de tarea usa esos campos; no hagas cuentas propias.
   - Para contar tareas, `taskList()`.
 - `js/ui.js` pinta con `render()` desde el estado `S` usando plantillas de texto y gestiona los eventos por delegación en `document`.
   - Pantallas (versión completa): columna `#scopes` (`renderScopes`: General, asignaturas, proyectos; se ordenan arrastrando con `data-sdrag`) y pestañas Configuración, Sesión y Mis datos. No hay pestaña Plan: lo de cada día está en la ventana del día (`dayViewModal`) desde el gráfico, que solo sale en General.
+  - Gráfico de días (`renderChart`): a su izquierda, el Stress-O'meter (`stressMeter`, con `L.stress`).
   - General (`renderGeneral`): notas por poner (`gradesCard`), `daysBlock` (calendario con lo de `app.cal`: `calInfo`, `monthEvents`), `hoursCard` (Cuántas horas añadir: `proposeStretch`, `proposeNew`, `proposeStuck`), `moreCard` y `scheduleBlock`.
   - Asignatura (`renderSubject`): las tareas hechas se archivan y se ven con el botón «Archivadas» (`showArch`). «+ Añadir tareas» abre `addTasksPanel` (a qué van: `tTgt`; con la IA: `taskPrompt`, `tCheck`; a mano: `manualForm` con el enlace).
   - Añadir (`renderAdd`): pestañas Nueva clase (`known()` arma lo que ya se sabe y va en `promptText`) y Calendario y horario.

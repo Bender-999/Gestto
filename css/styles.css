@@ -13,18 +13,21 @@
   --f-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
   --f-data:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
   --r-s:6px; --r:10px; --r-l:14px; --r-xl:20px; --shadow:0 6px 18px rgba(60,40,20,.10);
+  --st-lo:#3f78b0; --st-mid:#e08a2c; --st-hi:#c63a2b;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --bg:#1d1915; --panel:#26211c; --ink:#efe6d8; --muted:#aa9d8c; --line:#3a332b;
   --accent:#e2795f; --accent-soft:#4a2a20; --exam:#8bb4c2; --exam-soft:#22363d;
   --over:#f08a70; --over-soft:#47241b; --track:#322b24; --low:#d9b25a; --low-soft:#3e3216;
-  --s1:#e2795f; --s2:#8bb4c2; --s3:#b5c26a; --s4:#c79bc0; --s5:#e0b25f; --s6:#93b48c; color-scheme:dark
+  --s1:#e2795f; --s2:#8bb4c2; --s3:#b5c26a; --s4:#c79bc0; --s5:#e0b25f; --s6:#93b48c;
+  --st-lo:#78a8da; --st-mid:#f0a04f; --st-hi:#ee6b5a; color-scheme:dark
 }}
 :root[data-theme="dark"]{
   --bg:#1d1915; --panel:#26211c; --ink:#efe6d8; --muted:#aa9d8c; --line:#3a332b;
   --accent:#e2795f; --accent-soft:#4a2a20; --exam:#8bb4c2; --exam-soft:#22363d;
   --over:#f08a70; --over-soft:#47241b; --track:#322b24; --low:#d9b25a; --low-soft:#3e3216;
-  --s1:#e2795f; --s2:#8bb4c2; --s3:#b5c26a; --s4:#c79bc0; --s5:#e0b25f; --s6:#93b48c; color-scheme:dark
+  --s1:#e2795f; --s2:#8bb4c2; --s3:#b5c26a; --s4:#c79bc0; --s5:#e0b25f; --s6:#93b48c;
+  --st-lo:#78a8da; --st-mid:#f0a04f; --st-hi:#ee6b5a; color-scheme:dark
 }
 body{background:var(--bg);color:var(--ink);font:400 15px/1.5 var(--f-body)}
 .wrap{max-width:1160px;margin:0 auto;padding-block:26px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;grid-template-columns:minmax(0,1fr);gap:22px}
@@ -1110,3 +1113,28 @@ body.foc .snav{display:none}
 .sn-l .info svg{width:15px;height:15px}
 .more-r>summary .info{margin:0 -2px 0 0}
 .stc-help{display:flex;justify-content:flex-end;margin:-8px 0 0}
+/* Stress-O'meter (stressMeter en ui.js): a la izquierda del gráfico de días. Tres tramos de abajo
+   arriba (relajado azul, moderado naranja, alto rojo); el tramo en que estás va en color lleno. */
+.dch-wrap{display:flex;align-items:stretch;gap:10px}
+.dch-wrap>.dch-win{flex:1;min-width:0}
+.stm{flex:none;width:66px;display:grid;grid-template-rows:auto 1fr auto;justify-items:center;gap:6px;padding:2px 8px 0 0;border-right:2px solid var(--line)}
+.stm-h{display:flex;align-items:center;height:15px;font:500 11px/1 var(--f-data);text-transform:uppercase;letter-spacing:.08em;color:var(--muted);white-space:nowrap}
+.stm-h .info{margin:-4px -4px -4px 1px;width:20px;height:20px}
+.stm-h .info svg{width:15px;height:15px}
+.stm-bar{position:relative;width:18px;min-height:120px;margin-top:21px;display:grid;grid-template-rows:1fr 1fr 1fr;gap:2px}
+.stm-bar i{display:block;border-radius:4px}
+.stm-bar .hi{background:color-mix(in srgb,var(--st-hi) 30%,var(--panel));border-radius:9px 9px 4px 4px}
+.stm-bar .mid{background:color-mix(in srgb,var(--st-mid) 30%,var(--panel))}
+.stm-bar .lo{background:color-mix(in srgb,var(--st-lo) 30%,var(--panel));border-radius:4px 4px 9px 9px}
+.stm.lv-alto .stm-bar .hi{background:var(--st-hi)}
+.stm.lv-moderado .stm-bar .mid{background:var(--st-mid)}
+.stm.lv-relajado .stm-bar .lo{background:var(--st-lo)}
+.stm.none .stm-bar i{background:var(--track)}
+.stm-mk{position:absolute;left:-6px;right:-6px;height:4px;margin-bottom:-2px;border-radius:999px;background:var(--ink);box-shadow:0 0 0 2px var(--bg)}
+.stm-l{display:grid;justify-items:center;gap:1px;padding-bottom:4px;text-align:center}
+.stm-l b{font:600 15px/1.1 var(--f-data);color:var(--ink)}
+.stm-l span{font:600 11px/1.1 var(--f-data);color:var(--muted)}
+.stm.lv-alto .stm-l span{color:var(--st-hi)}
+.stm.lv-moderado .stm-l span{color:var(--st-mid)}
+.stm.lv-relajado .stm-l span{color:var(--st-lo)}
+@media (max-width:640px){.dch-wrap{gap:6px}.stm{width:54px;padding-right:6px}.stm-h{font-size:10px;letter-spacing:.04em}}
