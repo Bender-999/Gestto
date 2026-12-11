@@ -99,7 +99,7 @@ function renderScopes() {
   const today = new Date(TODAY + 'T00:00:00Z').toLocaleDateString('es-ES', {timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'short'});
   const item = id => {
     const s = S.subs[id], w = subState(S, s, TODAY), nx = s.tipo === 'proyecto' && !(s.pruebas || []).some(p => p.fecha) ? null : nextTest(s);
-    const det = w === 'terminada' ? (s.tipo === 'trabajo' ? 'Entregado' : 'Terminada') : w === 'pausa' ? 'En pausa' : nx ? nx.p.nombre + ' · ' + dayLabel(nx.d, {weekday: undefined}) : s.tipo === 'proyecto' ? hTxt(+s.horasSem || 0) + ' a la semana' : w === 'sin-tareas' ? 'Sin tareas' : '';
+    const det = w === 'terminada' ? (s.tipo === 'trabajo' ? 'Entregado' : 'Terminada') : w === 'pausa' ? 'En pausa' : nx ? nx.p.nombre + ' · ' + dayLabel(nx.d, {weekday: undefined}) : s.tipo === 'proyecto' ? 'Proyecto' : w === 'sin-tareas' ? 'Sin tareas' : '';
     return `<button class="sn-i ${w === 'terminada' || w === 'pausa' ? 'wait' : ''} ${s.tipo === 'proyecto' ? 'proj' : s.tipo === 'trabajo' ? 'trab' : ''}" data-scope="${esc(id)}" aria-pressed="${scope === id}" draggable="true" data-sdrag="${esc(id)}">${sw(id)}<span class="sn-t"><span>${esc(s.nombre)}</span>${det ? `<small>${esc(det)}</small>` : ''}</span><i class="sn-grip" aria-hidden="true"></i></button>`;
   };
   const subs = S.app.order.filter(id => L.isMateria(S.subs[id])), prj = S.app.order.filter(id => S.subs[id].tipo === 'proyecto');
@@ -530,8 +530,7 @@ function fichaCards(s) {
      <div class="fields"><div class="field wide"><span class="lbl">De la materia</span>${chips({key: 'tMat', value: s.materia || '', options: [{v: '', label: 'Ninguna'}, ...mats.map(id => ({v: id, label: S.subs[id].nombre, sw: colorOf(id)}))], label: 'Materia del trabajo'})}</div></div>
      <p class="sub">Sus tareas van todas a la entrega, sin margen. Cuando pase la fecha, se archiva solo.</p></section>`;
   }
-  if (s.tipo === 'proyecto') return `<section class="card"><h2>Proyecto</h2><div class="fields"><div class="field"><span class="lbl">Horas por semana</span>${stepper({key: 'horasSem', value: +s.horasSem || 0, step: .5, min: 0, max: 60, fmt: hTxt, label: 'Horas por semana'})}</div></div><p class="sub">Se reservan antes que nada, repartidas entre tus días de estudio de cada semana.</p>
-    <h3 class="h3">Hitos</h3>${hitosLine(s)}<div class="ptable">${(s.pruebas || []).map(p => pruebaRow(s, p)).join('') || '<p class="sub">Sin hitos.</p>'}</div>${addPrueba('hito')}</section>`;
+  if (s.tipo === 'proyecto') return `<section class="card"><h2>Hitos</h2><p class="sub">Sus tareas se reparten hasta la fecha de cada hito. Si quieres asegurar un rato diario, ponle un mínimo al día en Ajustes.</p>${hitosLine(s)}<div class="ptable">${(s.pruebas || []).map(p => pruebaRow(s, p)).join('') || '<p class="sub">Sin hitos.</p>'}</div>${addPrueba('hito')}</section>`;
   const cuats = S.app.cuats || [], cam = L.caminoOf(s), c = L.cuatOf(S, s);
   const ord = [...(s.pruebas || [])].sort((a, b) => (L.pDate(S, s, a).d || 'z').localeCompare(L.pDate(S, s, b).d || 'z'));
   const wk = c && c.semana1 ? Math.floor((Date.parse(TODAY) - Date.parse(L.monday(c.semana1))) / 6048e5) + 1 : 0;
@@ -582,7 +581,7 @@ function known() {
     if (c) {rows.push(['Cuatrimestre', c.nombre + (c.semana1 ? ' · ' + dayLabel(c.semana1, {weekday: undefined}) + ' – ' + dayLabel(c.finClases, {weekday: undefined}) : '')]); said.push(`- cuatrimestre: ${String(c.id).split('-').pop()} (${c.nombre})`)}
     if (pd) {rows.push(['Clases', clasesTxt(pd.clases)]); said.push(`- clases: ${clasesTxt(pd.clases)}`)}
     rows.push(['Créditos, pruebas y temario', 'de la guía docente']);
-  } else if (nType === 'proyecto') {rows.push(['Horas a la semana', hTxt(pjH) + ' (lo cambias luego)'], ['Hitos', 'de lo que adjuntes'], ['Hito final', 'puede quedar sin fecha']); said.push(`- horas a la semana: ${dec(pjH, 1)}`)}
+  } else if (nType === 'proyecto') {rows.push(['Hitos', 'de lo que adjuntes'], ['Hito final', 'puede quedar sin fecha'], ['Tareas', 'por hito, en orden'])}
   else {
     const m = S.subs[nMat]; rows.push(['Materia', m ? m.nombre : 'Ninguna'], ['Entrega', nFecha ? dayLabel(nFecha, {weekday: 'long', month: 'long'}) : 'la fecha la saca la IA']);
     said.push(`- materia: ${m ? m.id + ' (' + m.nombre + ')' : 'ninguna'}`); if (nFecha) said.push(`- fecha de entrega: ${nFecha}`);
@@ -597,7 +596,7 @@ function reviewBlock() {
     res = `<div class="prev"><b>Calendario ${esc(c.curso)}</b><span>${c.cuats.map(x => esc(x.nombre)).join(', ')}. ${c.dias.length} días especiales, ${c.horarios.length} ${c.horarios.length === 1 ? 'horario' : 'horarios'} con ${n} clases a la semana.</span>${miss.length ? `<ul><li>Materias de tu horario sin crear: ${miss.length}. Te saldrán en «Nueva clase» para crearlas con lo que ya se sabe.</li></ul>` : ''}</div>`}
   else if (r && r.ok && r.kind === 'tareas') res = '<ul class="errs"><li>Esto son tareas: añádelas desde la página de su clase, con «+ Añadir tareas».</li></ul>';
   else if (subs.length) res = subs.map((x, i) => {const id = L.matchSub(S, x.id) || x.id, ex = S.subs[id], d = ds[i];
-    if (r.kind === 'ficha') return `<div class="prev"><b>${esc(x.nombre)}: ${ex ? 'nueva ficha, conservando tareas y progreso' : x.tipo === 'proyecto' ? 'proyecto nuevo' : x.tipo === 'trabajo' ? 'trabajo nuevo' : 'materia nueva'}</b><span>${x.tipo === 'proyecto' ? hTxt(x.horasSem) + ' por semana, ' + x.pruebas.length + ' hitos.' : x.tipo === 'trabajo' ? `Entrega ${x.pruebas[0].fecha ? 'el ' + dayLabel(x.pruebas[0].fecha) : 'sin fecha'}; ${(x.grupos[0] || {tareas: []}).tareas.length} tareas.` : `${dec(x.creditos, 1)} ECTS, ${x.bloques.length} bloques, ${x.bloques.reduce((a, b) => a + b.temas.length, 0)} temas, ${x.pruebas.length} pruebas y ${x.caminos.length} ${x.caminos.length === 1 ? 'camino' : 'caminos'}${x.caminos.length ? ' (' + x.caminos.map(c => esc(c.nombre)).join(', ') + ')' : ''}.`}</span></div>`;
+    if (r.kind === 'ficha') return `<div class="prev"><b>${esc(x.nombre)}: ${ex ? 'nueva ficha, conservando tareas y progreso' : x.tipo === 'proyecto' ? 'proyecto nuevo' : x.tipo === 'trabajo' ? 'trabajo nuevo' : 'materia nueva'}</b><span>${x.tipo === 'proyecto' ? x.pruebas.length + ' hitos y ' + (x.grupos || []).reduce((a, g) => a + (g.tareas || []).length, 0) + ' tareas.' : x.tipo === 'trabajo' ? `Entrega ${x.pruebas[0].fecha ? 'el ' + dayLabel(x.pruebas[0].fecha) : 'sin fecha'}; ${(x.grupos[0] || {tareas: []}).tareas.length} tareas.` : `${dec(x.creditos, 1)} ECTS, ${x.bloques.length} bloques, ${x.bloques.reduce((a, b) => a + b.temas.length, 0)} temas, ${x.pruebas.length} pruebas y ${x.caminos.length} ${x.caminos.length === 1 ? 'camino' : 'caminos'}${x.caminos.length ? ' (' + x.caminos.map(c => esc(c.nombre)).join(', ') + ')' : ''}.`}</span></div>`;
     return `<div class="prev"><b>${esc(x.nombre)}: ${ex ? 'actualización conservando tu progreso' : 'nueva'}</b>
      <span>${x.grupos.length} grupos, ${x.grupos.reduce((a, g) => a + (g.tareas || []).length, 0)} tareas y ${fmt(x.grupos.reduce((a, g) => a + (g.tareas || []).reduce((b, t) => b + t.min, 0), 0))} estimadas.</span>
      ${ex && d ? `<ul>${d.added.length ? `<li>Tareas nuevas: ${d.added.map(esc).join(', ')}</li>` : ''}${d.changed.length ? `<li>Cambian: ${d.changed.map(esc).join(', ')}</li>` : ''}${d.removed.length ? `<li>Desaparecen: ${d.removed.map(y => esc(y.nombre) + (y.done ? ' (estaba hecha)' : '')).join(', ')}</li>` : ''}<li>${d.keep} tareas siguen igual, con su progreso.</li></ul>` : ''}</div>`}).join('');
@@ -624,7 +623,7 @@ function renderAdd() {
     <div class="pchips">${pend.map(x => `<button class="pchip" data-set="nPend" data-val="${esc(nPend === x.sid ? '' : x.sid)}" aria-pressed="${nPend === x.sid}"><b>${esc(x.nombre)}</b><small class="num">${esc(clasesTxt(x.clases))}</small></button>`).join('')}
     <span class="pother"><label for="n-nom" class="lbl">${pend.length ? 'u otra' : 'Nombre'}</label><input id="n-nom" type="text" value="${esc(nPend ? '' : nName)}" placeholder="Nombre de la materia"></span></div>`;
   else which = `<div class="fields"><div class="field wide"><label class="lbl" for="n-nom">Nombre</label><input id="n-nom" type="text" value="${esc(nName)}" placeholder="${nType === 'proyecto' ? 'TFG' : 'Informe de…'}"></div>
-    ${nType === 'proyecto' ? `<div class="field"><span class="lbl">Horas a la semana</span>${stepper({key: 'pjH', value: pjH, step: .5, min: .5, max: 60, fmt: hTxt, label: 'Horas por semana'})}</div>` : `<div class="field"><span class="lbl">Entrega</span>${datePick({key: 'nFecha', value: nFecha, open: pick === 'nFecha|', month: pickMonth, today: TODAY, label: 'Fecha de entrega', foot: ''})}</div>
+    ${nType === 'proyecto' ? '' : `<div class="field"><span class="lbl">Entrega</span>${datePick({key: 'nFecha', value: nFecha, open: pick === 'nFecha|', month: pickMonth, today: TODAY, label: 'Fecha de entrega', foot: ''})}</div>
     <div class="field wide"><span class="lbl">De la materia (opcional)</span>${chips({key: 'nMat', value: nMat, options: [{v: '', label: 'Ninguna'}, ...mats.map(id => ({v: id, label: S.subs[id].nombre, sw: colorOf(id)}))], label: 'Materia del trabajo'})}</div>`}</div>`;
   const attach = nType === 'materia' ? 'la guía de aprendizaje en PDF (no el texto copiado: las tablas solo se ven en la imagen).' : nType === 'proyecto' ? 'el enunciado, la rúbrica o el calendario del proyecto.' : 'el enunciado del trabajo.';
   $('main').innerHTML = head + `<section class="card">${stepH(1, '¿Qué vas a crear?')}<div class="tcards">${types}</div></section>
@@ -968,7 +967,7 @@ function renderSubject(al, ob) {
   const pendN = L.taskList(S, scope).filter(t => t.active && t.lvl > 0 && !t.done).length;
   const cuat = L.cuatOf(S, s), cam = L.caminoOf(s), nx = nextTest(s);
   const tm = s.tipo === 'trabajo' ? (s.pruebas || [])[0] : null, tmd = tm ? L.pDate(S, s, tm).d : '';
-  const meta = s.tipo === 'proyecto' ? ['Proyecto', hTxt(+s.horasSem || 0) + ' a la semana', nx ? nx.p.nombre + ' el ' + dayLabel(nx.d) : ''] : s.tipo === 'trabajo' ? ['Trabajo', S.subs[s.materia] ? 'de ' + S.subs[s.materia].nombre : '', tmd ? 'entrega el ' + dayLabel(tmd) : 'sin fecha de entrega'] : ['Materia', +s.creditos ? dec(+s.creditos, 1) + ' ECTS' : '', cuat ? cuat.nombre : '', cam && (s.caminos || []).length > 1 ? cam.nombre : '', nx ? nx.p.nombre + ' el ' + dayLabel(nx.d) + (nx.aprox ? ' (aprox.)' : '') : ''];
+  const meta = s.tipo === 'proyecto' ? ['Proyecto', nx ? nx.p.nombre + ' el ' + dayLabel(nx.d) : ''] : s.tipo === 'trabajo' ? ['Trabajo', S.subs[s.materia] ? 'de ' + S.subs[s.materia].nombre : '', tmd ? 'entrega el ' + dayLabel(tmd) : 'sin fecha de entrega'] : ['Materia', +s.creditos ? dec(+s.creditos, 1) + ' ECTS' : '', cuat ? cuat.nombre : '', cam && (s.caminos || []).length > 1 ? cam.nombre : '', nx ? nx.p.nombre + ' el ' + dayLabel(nx.d) + (nx.aprox ? ' (aprox.)' : '') : ''];
   const i0 = S.app.order.indexOf(scope);
   $('main').innerHTML = `<div class="subhead ${s.tipo === 'proyecto' ? 'proj' : s.tipo === 'trabajo' ? 'trab' : ''}"><h1>${sw(scope)}${esc(s.nombre)}</h1><p class="num">${meta.filter(Boolean).map(esc).join(' · ')}</p></div>
    <div class="cfg2 subj"><div class="col">${updOpen ? updPanel(s) : ''}<section class="card tasks"><div class="tk-h"><h2>${showArch ? 'Archivadas' : 'Tareas'}</h2><span class="num mut">${showArch ? arch.length + (arch.length === 1 ? ' hecha' : ' hechas') : pendN + (pendN === 1 ? ' pendiente' : ' pendientes')}</span>
@@ -1409,7 +1408,6 @@ document.addEventListener('click', e => {
     if (!k.nombre) {formErr = 'Escribe el nombre.'; render(); return}
     const e = L.emptySub(k.nombre, nType === 'trabajo' ? nFecha : '', nType === 'materia' ? '' : nType); e.id = k.id;
     if (S.subs[e.id] || L.matchSub(S, e.id)) {formErr = 'Ya hay una clase con ese nombre.'; render(); return}
-    if (nType === 'proyecto') e.horasSem = pjH;
     if (nType === 'trabajo') e.materia = nMat;
     if (k.pd && k.pd.cuat) e.cuat = k.pd.cuat;
     S.subs[e.id] = {...L.emptyProgress(), ...e}; S.app.order.push(e.id); scope = e.id; view = 'config'; nName = ''; nPend = ''; nFecha = ''; commit(); return
@@ -1448,7 +1446,7 @@ document.addEventListener('click', e => {
   else if (d.newproj) {
     const el = $('pj-nom'), nm = el ? el.value.trim() : ''; formErr = '';
     if (!nm) {formErr = 'Escribe el nombre del proyecto.'; render(); return}
-    const e = L.emptySub(nm, '', 'proyecto'); e.horasSem = pjH; if (S.subs[e.id]) {formErr = 'Ya hay uno con ese nombre.'; render(); return}
+    const e = L.emptySub(nm, '', 'proyecto'); if (S.subs[e.id]) {formErr = 'Ya hay uno con ese nombre.'; render(); return}
     S.subs[e.id] = {...L.emptyProgress(), ...e}; S.app.order.push(e.id); scope = e.id; view = 'config'; commit();
   }
   else if (d.copy) {const t = d.copy === 't', u = d.copy === 'u', u2 = d.copy === 'u2', box = t ? 'tpromptbox' : u ? 'upromptbox' : u2 ? 'u2promptbox' : 'promptbox', done = x => {$('copied').textContent = x}; if (navigator.clipboard) navigator.clipboard.writeText(t ? taskPrompt(curSub()) : u ? updAllPrompt(curSub()) : u2 ? updTasksPrompt(curSub()) : promptText()).then(() => done('Copiado'), () => {const r = document.createRange(); r.selectNodeContents($(box)); const s = getSelection(); s.removeAllRanges(); s.addRange(r); done('Seleccionado: cópialo con Ctrl+C')})}

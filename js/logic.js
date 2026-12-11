@@ -647,12 +647,6 @@ function buildItems(S,today){
   const rank=[...active].sort((a,b)=>S.subs[a].prio-S.subs[b].prio||S.app.order.indexOf(a)-S.app.order.indexOf(b));
   for(const sid of active){
     const s=S.subs[sid],sr=rank.indexOf(sid),tg=resolver(S,s,today);
-    /* Proyecto: sus horas de la semana, repartidas entre los días de estudio de esa semana. */
-    if(s.tipo==='proyecto'&&+s.horasSem>0)for(const x of S.app.days){
-      if(x.d<today||!(+x.h>0))continue;
-      const n=S.app.days.filter(y=>+y.h>0&&monday(y.d)===monday(x.d)).length,m=Math.round(+s.horasSem*60/n),key=`${sid}/horas@${x.d}`;
-      out.push({sid,subName:s.nombre,gid:'horas',gName:'Horas de proyecto',gi:-1,sr,key,ti:0,tipo:'proyecto',proyecto:true,name:'Horas de proyecto',det:fmtH(+s.horasSem)+' por semana',...tm(key,m,1),base:m,lvl:1,limit:addDays(x.d,1),notBefore:x.d,deps:[],done:s.done&&s.done[key]||'',mandatory:true,imp:0,w:1,pid:'',tgt:sid+'|horas'});
-    }
     /* Repaso de cada examen que viene: una tarea por día de estudio hasta su fecha. El plan
        la usa en los días de margen sin simulacros y en el tiempo que sobra. Sin cuenta atrás. */
     if(s.tipo!=='proyecto'){

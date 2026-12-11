@@ -2,6 +2,8 @@
 
 ## 3.2.1 (11 de diciembre de 2026)
 
+- Fuera las «Horas de proyecto»: los proyectos ya no reservan horas a la semana (los bloques diarios sumaban tiempo aparte de sus tareas). Un proyecto ocupa solo el tiempo de sus tareas, repartidas hasta cada hito; para asegurar un rato diario, su «Mínimo al día». `horasSem` se queda en los datos guardados pero no se usa.
+
 - Las tareas «cada día hasta acabarla» van en orden dentro de cada clase, también entre grupos: solo sale la primera sin acabar y la siguiente aparece al marcarla «Acabada». En la lista, las que esperan dicen «sale al acabar la anterior».
 
 ## Versión 3.2 (10 de diciembre de 2026)

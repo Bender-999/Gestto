@@ -106,7 +106,6 @@ Genera un único bloque JSON, sin texto alrededor, con esta estructura:
   "proyecto": {
     "id": "{{ID}}",
     "nombre": "{{NOMBRE}}",
-    "horas_semana": 4,
     "hitos": [
       {"id": "hito-1", "nombre": "Qué se entrega o se presenta", "fecha": "AAAA-MM-DD", "detalle": "En una línea"},
       {"id": "final", "nombre": "Entrega final", "final": true}
@@ -124,7 +123,6 @@ Genera un único bloque JSON, sin texto alrededor, con esta estructura:
 Reglas:
 - Un hito por cada entrega, presentación o revisión que diga el material, en orden.
 - El último es el hito final ("final": true). Si su fecha no se sabe todavía, omite "fecha": no la inventes.
-- horas_semana: las que pida el proyecto o, si no lo dice, las que te he dicho.
 - grupos (opcional): las tareas de cada hito, con "prueba" igual al id del hito. Cada tarea lleva minutos (si se sabe cuánto lleva) o minutos_por_dia (rato diario hasta acabarla). Las tareas con minutos_por_dia van en orden: de cada clase solo sale una a la vez y la siguiente aparece cuando se acaba la anterior, también entre grupos. Ponlas en el orden en que se harán. Úsalas cuando no se sepa cuánto llevará algo (lo normal en proyectos); si se sabe, usa minutos.
 - Los id van en minúsculas, sin tildes y con guiones. Usa exactamente el id y el nombre de arriba.
 - No inventes nada que el material no diga. Devuelve JSON válido, sin comentarios.`;
