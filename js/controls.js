@@ -151,7 +151,7 @@ export function slotsTrack({sk, slots, app, edit, label, readonly}) {
       <button type="button" class="btn icon-btn" data-slot="apply" aria-label="Aplicar"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5l4 4 8-9"/></svg></button></div>
       <div class="slot-pop-r"><button type="button" class="btn danger sm" data-slot="del">Borrar franja</button><button type="button" class="btn ghost sm" data-slot="cancel">Cancelar</button></div></div>`;
   }
-  const free = !(slots || []).length ? `<span class="trk-free">${readonly ? 'Sin franjas' : 'Libre · doble clic para añadir una franja'}</span>` : '';
+  const free = !(slots || []).length ? `<span class="trk-free">${readonly ? 'Sin franjas' : 'Libre'}</span>` : '';
   return `<div class="trk ${readonly ? 'ro' : ''}" data-sk="${esc(sk)}" role="group" aria-label="${esc(label)}"><div class="trk-bg">${ticks}${free}</div>${items}${pop}</div>`;
 }
 
@@ -216,4 +216,49 @@ export function bindSlots({get, set, edit}) {
   };
   document.addEventListener('pointerup', end);
   document.addEventListener('pointercancel', end);
+}
+
+/* Icono de ayuda: la explicación sale en una burbuja al pasar el cursor por encima o al tocarlo.
+   El texto va sin escapar (info lo escapa). bindInfo pone los eventos una sola vez. */
+export const info = (text, label = 'Ayuda') => `<button type="button" class="info" data-info="${esc(text)}" aria-label="${esc(label + ': ' + text)}"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><circle cx="9" cy="9" r="7.6" stroke="currentColor" stroke-width="1.3"/><path d="M9 8v4.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="9" cy="5.4" r="1" fill="currentColor"/></svg></button>`;
+
+export function bindInfo() {
+  const tip = document.createElement('div');
+  tip.className = 'infotip'; tip.hidden = true; tip.setAttribute('role', 'tooltip');
+  document.body.appendChild(tip);
+  let cur = null, pinned = false, timer = null;
+  const show = (b, pin) => {
+    clearTimeout(timer);
+    if (!b.isConnected) return;
+    if (cur && cur !== b) cur.classList.remove('on');
+    cur = b; pinned = pin; b.classList.add('on');
+    tip.textContent = b.dataset.info; tip.hidden = false;
+    const r = b.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+    const x = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2));
+    let y = r.bottom + 6; if (y + h > innerHeight - 8) y = Math.max(8, r.top - h - 6);
+    tip.style.left = x + 'px'; tip.style.top = y + 'px';
+  };
+  const hide = () => {clearTimeout(timer); tip.hidden = true; if (cur) cur.classList.remove('on'); cur = null; pinned = false};
+  document.addEventListener('pointerover', e => {
+    if (e.pointerType !== 'mouse') return;
+    const b = e.target.closest('[data-info]');
+    if (b && b !== cur) {clearTimeout(timer); timer = setTimeout(() => show(b, false), 120)}
+  });
+  document.addEventListener('pointerout', e => {
+    if (e.pointerType !== 'mouse') return;
+    const b = e.target.closest('[data-info]');
+    if (b && !b.contains(e.relatedTarget)) {clearTimeout(timer); if (b === cur && !pinned) hide()}
+  });
+  /* En captura: así el clic no abre un desplegable (<summary>) ni llega a los demás manejadores. */
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-info]');
+    if (!b) {if (pinned) hide(); return}
+    e.preventDefault(); e.stopPropagation();
+    if (b === cur && pinned) hide(); else show(b, true);
+  }, true);
+  document.addEventListener('focusin', e => {const b = e.target.closest && e.target.closest('[data-info]'); if (b && e.target.matches(':focus-visible')) show(b, false)});
+  document.addEventListener('focusout', e => {if (e.target === cur && !pinned) hide()});
+  document.addEventListener('keydown', e => {if (e.key === 'Escape' && !tip.hidden) hide()});
+  addEventListener('scroll', () => {if (!tip.hidden) hide()}, {passive: true, capture: true});
+  addEventListener('resize', () => {if (!tip.hidden) hide()});
 }

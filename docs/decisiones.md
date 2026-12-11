@@ -130,3 +130,4 @@ Estas respuestas las dio el usuario. No se cambian sin preguntarle.
 | Cuántas horas añadir | Debajo de Tus días. Dos propuestas como mucho. Lo que no llega ni con el máximo no cuenta para las propuestas y se explica aparte |
 | Margen de examen ya empezado | Las tareas de ese examen cuentan hasta el día de la prueba |
 | Tareas hechas | Se archivan en la asignatura; botón «Archivadas» con «Reabrir» |
+| Explicaciones | Nunca como párrafo a la vista: un icono «i» junto al título, la etiqueta o el botón, con la explicación en una burbuja al pasar el cursor (o al tocarlo en el móvil). Los datos, los avisos y las pantallas vacías siguen a la vista |

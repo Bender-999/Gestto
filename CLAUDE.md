@@ -29,7 +29,7 @@ La Hoja (antes «Hoja de carga de estudio») es un planificador personal de un �
   - Un control que cambia un valor lleva `data-set="<clave>"`, `data-id` opcional y `data-val` ya calculado. Lo procesa `applySet(key, id, val, el)`. Para un ajuste nuevo, añade un `case` ahí.
   - `touch()` pinta y guarda con un pequeño retardo. `commit()` pinta y guarda al momento.
   - Escapa siempre el texto del usuario con `esc()`.
-- `js/controls.js` tiene los controles propios: `stepper`, `seg`, `chips`, `blocks`, `toggle`, `datePick`, `menu` y `slotsTrack` (franjas horarias con arrastre y doble clic, enlazadas con `bindSlots`). **No uses controles nativos** (`select`, `input type=number/time/date`) en pantallas nuevas: al usuario no le encajan con la estética. Los textos libres (`input type=text`, `textarea`) sí valen.
+- `js/controls.js` tiene los controles propios: `stepper`, `seg`, `chips`, `blocks`, `toggle`, `datePick`, `menu`, `slotsTrack` (franjas horarias con arrastre y doble clic, enlazadas con `bindSlots`) e `info` (icono de ayuda; en `ui.js` se importa como `ayuda` y lo enlaza `bindInfo`). **No uses controles nativos** (`select`, `input type=number/time/date`) en pantallas nuevas: al usuario no le encajan con la estética. Los textos libres (`input type=text`, `textarea`) sí valen.
 - `js/storage.js` decide dónde se guarda. Las tres opciones exponen la misma interfaz: `db.doc(ruta).set/delete/onSnapshot` y `db.collection(nombre).onSnapshot`.
 
 ## Datos
@@ -101,3 +101,4 @@ Horario (versión 2 de `app`):
 - Tipografías: Fraunces (con serifa) para títulos y cifras grandes, IBM Plex Sans para el texto e IBM Plex Mono para los datos.
 - Zonas táctiles de 40 a 44 px como mínimo. Comprueba la pantalla a 390 px de ancho.
 - Textos: frases cortas, sin jerga, en español de España.
+- **Las explicaciones no van a la vista:** cómo se usa una pantalla, qué hace un ajuste o qué pasará con lo elegido va en `ayuda(texto)`, un icono junto al título (o a la etiqueta o el botón al que se refiere) que la enseña en una burbuja al pasar el cursor o al tocarlo. Sí van a la vista los datos, los avisos que piden hacer algo y los mensajes de pantalla vacía.

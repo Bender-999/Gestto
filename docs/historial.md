@@ -1,5 +1,9 @@
 # Historial
 
+## 3.2.2 (11 de diciembre de 2026)
+
+- Las explicaciones ya no ocupan sitio: cada una pasa a un icono «i» junto a su título, etiqueta o botón, y se lee en una burbuja al pasar el cursor o al tocarlo (en el iPhone se cierra tocando fuera). Afecta a Tu horario habitual, Tus días, la ventana del día, Pruebas, Hitos, Entrega, Tareas, Hasta dónde llegas, Créditos y horas, Estimado frente a real, las gráficas de Mis datos, Añadir (qué adjuntar a la IA), Añadir tareas (adónde irán), la tarea a mano y la tarea extra de la sesión, entre otras. En la barra vacía del horario queda solo «Libre».
+
 ## 3.2.1 (11 de diciembre de 2026)
 
 - Fuera las «Horas de proyecto»: los proyectos ya no reservan horas a la semana (los bloques diarios sumaban tiempo aparte de sus tareas). Un proyecto ocupa solo el tiempo de sus tareas, repartidas hasta cada hito; para asegurar un rato diario, su «Mínimo al día». `horasSem` se queda en los datos guardados pero no se usa.

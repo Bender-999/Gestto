@@ -6,7 +6,7 @@ import * as L from './logic.js';
 import {SAMPLE} from './sample.js';
 import {PROMPT, PROMPT_CAL, PROMPT_FICHA, PROMPT_TAREAS, PROMPT_PROYECTO, PROMPT_TRABAJO} from './prompt.js';
 import {openStore} from './storage.js';
-import {esc, stepper, seg, chips, blocks, toggle, check, datePick, menu, slotsTrack, axis, bindSlots, parseHM, hm, slotWithHours, longDate} from './controls.js';
+import {esc, stepper, seg, chips, blocks, toggle, check, datePick, menu, slotsTrack, axis, bindSlots, parseHM, hm, slotWithHours, longDate, info as ayuda, bindInfo} from './controls.js';
 
 const {LV, fmt, dec, toTime, toMin, allocate, objectives, subState, buildItems, dayBlocks, makeDay, slotsHours, studyHours} = L;
 
@@ -103,14 +103,15 @@ function renderScopes() {
     return `<button class="sn-i ${w === 'terminada' || w === 'pausa' ? 'wait' : ''} ${s.tipo === 'proyecto' ? 'proj' : s.tipo === 'trabajo' ? 'trab' : ''}" data-scope="${esc(id)}" aria-pressed="${scope === id}" draggable="true" data-sdrag="${esc(id)}">${sw(id)}<span class="sn-t"><span>${esc(s.nombre)}</span>${det ? `<small>${esc(det)}</small>` : ''}</span><i class="sn-grip" aria-hidden="true"></i></button>`;
   };
   const subs = S.app.order.filter(id => L.isMateria(S.subs[id])), prj = S.app.order.filter(id => S.subs[id].tipo === 'proyecto');
+  /* La ayuda de ordenar va solo en el primer grupo que se ve. */
+  const ordTip = k => S.app.order.length > 1 && k === (subs.length ? 'm' : prj.length ? 'p' : 't') ? ayuda('Arrastra para ordenarlas: el orden decide quién va antes si dos empatan.') : '';
   const trbAll = S.app.order.filter(id => S.subs[id].tipo === 'trabajo'), trbDone = trbAll.filter(id => L.finished(S, S.subs[id], TODAY) && id !== scope), trb = showDoneT ? trbAll : trbAll.filter(id => !trbDone.includes(id));
   $('scopes').innerHTML = `<div class="sn-brand"><b>La Hoja</b><small class="num">${today}</small></div>
    <button class="sn-i gen" data-scope="general" aria-pressed="${scope === 'general'}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="8" cy="8" r="2.4"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/></svg><span class="sn-t"><span>General</span></span></button>
-   ${subs.length ? `<div class="sn-g"><span class="sn-l">Materias</span>${subs.map(item).join('')}</div>` : ''}
-   ${prj.length ? `<div class="sn-g"><span class="sn-l">Proyectos</span>${prj.map(item).join('')}</div>` : ''}
-   ${trbAll.length ? `<div class="sn-g"><span class="sn-l">Trabajos</span>${trb.map(item).join('')}${trbDone.length ? `<button class="sn-more" data-showdonet="1">${showDoneT ? 'Ocultar entregados' : 'Entregados (' + trbDone.length + ')'}</button>` : ''}</div>` : ''}
-   <button class="sn-add" data-scope="nueva" aria-pressed="${scope === 'nueva'}">+ Añadir</button>
-   ${S.app.order.length > 1 ? '<p class="sn-tip">Arrastra para ordenarlas: el orden decide quién va antes si dos empatan.</p>' : ''}`;
+   ${subs.length ? `<div class="sn-g"><span class="sn-l">Materias${ordTip('m')}</span>${subs.map(item).join('')}</div>` : ''}
+   ${prj.length ? `<div class="sn-g"><span class="sn-l">Proyectos${ordTip('p')}</span>${prj.map(item).join('')}</div>` : ''}
+   ${trbAll.length ? `<div class="sn-g"><span class="sn-l">Trabajos${ordTip('t')}</span>${trb.map(item).join('')}${trbDone.length ? `<button class="sn-more" data-showdonet="1">${showDoneT ? 'Ocultar entregados' : 'Entregados (' + trbDone.length + ')'}</button>` : ''}</div>` : ''}
+   <button class="sn-add" data-scope="nueva" aria-pressed="${scope === 'nueva'}">+ Añadir</button>`;
 }
 /* Avisos de la sesión. Salen mientras La Hoja está abierta: dentro de la app si la estás
    mirando y, si has dado permiso, como notificación del sistema cuando está detrás o minimizada
@@ -285,7 +286,7 @@ function renderChart(al, ob) {
   $('chart').innerHTML = `<div class="dch-nav"><div class="dch-btns"><button type="button" class="icon round" data-chnav="-1" aria-label="Días anteriores">‹</button><button type="button" class="btn ghost sm" data-chnav="0" ${chartStart === TODAY ? 'disabled' : ''}>Hoy</button><button type="button" class="icon round" data-chnav="1" aria-label="Días siguientes">›</button><span class="dch-rng">${rng}</span></div>
     ${seg({key: 'chartN', value: n, size: 'sm', label: 'Días que se ven', options: [3, 7, 10, 14].map(v => ({v, label: v + ' días'}))})}</div>
     <div class="dch-win ${chartAnim} n${n}">${body}</div>
-    <div class="legend">${legend}${miss ? `<span class="neg"><span class="sw hatch"></span>Sin sitio: ${miss}</span>` : ''}<span class="hint">Toca un día para ver y mover sus tareas.</span></div>`;
+    <div class="legend">${legend}${miss ? `<span class="neg"><span class="sw hatch"></span>Sin sitio: ${miss}</span>` : ''}${ayuda('Toca un día para ver y mover sus tareas.')}</div>`;
   chartAnim = '';
 }
 
@@ -370,8 +371,8 @@ function dayViewModal(al, page) {
   const prev = L.addDays(d, -1), next = L.addDays(d, 1);
   return `<div class="modal-bg" data-modalbg="dv"><div class="modal dv ${selMode ? 'selecting' : ''}" role="dialog" aria-modal="true" aria-label="${esc(dayLabel(d, {weekday: 'long', month: 'long'}))}">
     <div class="modal-h"><button type="button" class="icon round" data-dvgo="${prev}" aria-label="Día anterior">‹</button><h3>${dayLabel(d, {weekday: 'long', month: 'long'})}${d === TODAY ? ' · hoy' : ''}</h3><button type="button" class="icon round" data-dvgo="${next}" aria-label="Día siguiente">›</button><button type="button" class="icon round" data-dvclose="1" aria-label="Cerrar">×</button></div>
-    <div class="dv-sub"><p class="sub">${x ? `${dayLine(dayNums(al, d), past)}${slots ? ' · ' + slots : ''}${closed ? ' · terminado' : ''}` : 'No es uno de tus días de estudio.'}</p>${open.length && !selMode ? '<button type="button" class="btn ghost sm" data-dvbulk="enter">Seleccionar</button>' : ''}</div>
-    ${classesBlock(d, false)}${rows.length ? `<ul class="dv-list" data-dvday="${d}">${list}</ul>${hechas}${addF}${selMode ? '' : '<p class="sub dv-help">Toca el círculo para marcarla hecha. Arrastra los puntos para cambiar el orden. «Mover» la fija en otro día. Mantén pulsada una tarea o usa «Seleccionar» para elegir varias.</p>'}` : `<div class="empty">${x ? 'No hay tareas este día.' : past ? 'Día pasado sin estudio.' : 'Añádelo para que el plan le reparta tareas.'}</div>${x ? addF : ''}`}
+    <div class="dv-sub"><p class="sub">${x ? `${dayLine(dayNums(al, d), past)}${slots ? ' · ' + slots : ''}${closed ? ' · terminado' : ''}` : 'No es uno de tus días de estudio.'}${rows.length && !selMode ? ayuda('Toca el círculo para marcarla hecha. Arrastra los puntos para cambiar el orden. «Mover» la fija en otro día. Mantén pulsada una tarea o usa «Seleccionar» para elegir varias.') : ''}</p>${open.length && !selMode ? '<button type="button" class="btn ghost sm" data-dvbulk="enter">Seleccionar</button>' : ''}</div>
+    ${classesBlock(d, false)}${rows.length ? `<ul class="dv-list" data-dvday="${d}">${list}</ul>${hechas}${addF}` : `<div class="empty">${x ? 'No hay tareas este día.' : past ? 'Día pasado sin estudio.' : 'Añádelo para que el plan le reparta tareas.'}</div>${x ? addF : ''}`}
     ${bar || `<div class="modal-f">${free ? `<span class="sub">Libre: ${fmt(free)}</span>` : '<span></span>'}<div class="row-btns">${x && !past ? `<button type="button" class="btn ghost sm" data-dvslots="${d}">Editar franjas</button>` : ''}${!x && !past ? `<button type="button" class="btn sm" data-dvadd="${d}">Añadir este día</button>` : ''}<button type="button" class="btn sm" data-dvclose="1">Listo</button></div></div>`}
   </div></div>`;
 }
@@ -403,7 +404,7 @@ function renderSimpleDay(al) {
   else if (isToday && !p.x) cta = `<button type="button" class="sp-cta" data-act="go">Empezar sesión</button><p class="sub sp-note">Hoy no está entre tus días. Al empezar se añade con tu horario.</p>`;
   else if (isToday && p.closed) cta = `<button type="button" class="sp-cta alt" data-sp="resumen" data-day="${d}">Ver el resumen de hoy</button><button type="button" class="btn ghost sp-wide" data-act="go">Seguir estudiando hoy</button>`;
   else if (d < TODAY) cta = `<button type="button" class="sp-cta alt" data-sp="resumen" data-day="${d}">Ver el resumen del día</button>`;
-  const list = p.rows.length ? `<div class="sp-listh"><b>Tareas</b>${p.open.length && !selMode ? '<button type="button" class="btn ghost sm" data-dvbulk="enter">Seleccionar</button>' : ''}</div><ul class="dv-list" data-dvday="${d}">${p.list}</ul>${p.hechas}${p.addF}${selMode ? '' : '<p class="sub dv-help">Toca el círculo para marcarla hecha. Arrastra los puntos para ordenarlas. Mantén pulsada una tarea para elegir varias.</p>'}`
+  const list = p.rows.length ? `<div class="sp-listh"><b>Tareas${selMode ? '' : ayuda('Toca el círculo para marcarla hecha. Arrastra los puntos para ordenarlas. Mantén pulsada una tarea para elegir varias.')}</b>${p.open.length && !selMode ? '<button type="button" class="btn ghost sm" data-dvbulk="enter">Seleccionar</button>' : ''}</div><ul class="dv-list" data-dvday="${d}">${p.list}</ul>${p.hechas}${p.addF}`
     : `<div class="empty">${p.x ? 'No hay tareas este día.' : d < TODAY ? 'Día pasado sin estudio.' : 'No es uno de tus días de estudio.'}</div>${p.x ? p.addF : ''}${!p.x && d >= TODAY ? `<button type="button" class="btn ghost sp-wide" data-dvadd="${d}">Añadir este día</button>` : ''}`;
   $('main').innerHTML = `<div class="sp ${spAnim}" data-swipe="1">${isToday ? gradesCard() : ''}
     <div class="sp-head"><button type="button" class="icon round" data-spgo="-1" aria-label="Día anterior">‹</button>
@@ -472,7 +473,7 @@ function classesBlock(d, ask) {
 function creditsCard(sc) {
   const rows = L.creditHours(S, TODAY).filter(r => !sc || r.sid === sc); if (!rows.length) return '';
   const k = +S.app.hCred || 27, h = m => fmt(m);
-  return `<section><h2>Créditos y horas</h2><p class="sub">Desde el inicio del cuatrimestre: clases a las que fuiste + estudio con el temporizador, frente a créditos × ${k} h.</p>
+  return `<section><h2>Créditos y horas${ayuda(`Desde el inicio del cuatrimestre: clases a las que fuiste + estudio con el temporizador, frente a créditos × ${k} h.`)}</h2>
    <div class="fields"><div class="field"><span class="lbl">Horas por crédito</span>${stepper({key: 'hCred', value: k, step: 1, min: 20, max: 35, fmt: v => v + ' h', label: 'Horas por crédito ECTS', size: 'sm'})}</div></div>
    <div class="tw"><table><thead><tr><th>Asignatura</th><th class="r">ECTS</th><th class="r">Clases</th><th class="r">Estudio</th><th class="r">Dedicadas</th><th class="r">Teóricas</th><th class="r">%</th></tr></thead><tbody>
    ${rows.map(r => `<tr><td>${sw(r.sid)}${esc(r.nombre)}</td><td class="r">${r.cred ? dec(r.cred, 1) : '—'}</td><td class="r">${h(r.clase)}</td><td class="r">${h(r.estudio)}</td><td class="r"><b>${h(r.total)}</b></td><td class="r">${r.teo ? h(r.teo) : '—'}</td><td class="r">${r.teo ? Math.round(100 * r.pct) + ' %' : '—'}</td></tr>`).join('')}</tbody></table></div></section>`;
@@ -498,7 +499,7 @@ function notaIn(sid, p) {
 /* Al pasar una prueba sin nota, la app la pide (en el plan y en el día del móvil). */
 function gradesCard() {
   const g = L.pendingGrades(S, TODAY); if (!g.length) return '';
-  return `<section class="card grades"><h2>¿Qué nota sacaste?</h2><p class="sub">Con la nota, la app sabe qué bloques liberas y qué tareas siguen para la siguiente prueba.</p>${g.map(x => `<div class="nota-row"><div class="w"><b>${sw(x.sid)}${esc(S.subs[x.sid].nombre)} · ${esc(x.p.nombre)}</b><small>${x.d ? dayLabel(x.d) : ''}</small></div><div class="pr-ctl">${notaIn(x.sid, x.p)}</div></div>`).join('')}</section>`;
+  return `<section class="card grades"><h2>¿Qué nota sacaste?${ayuda('Con la nota, la app sabe qué bloques liberas y qué tareas siguen para la siguiente prueba.')}</h2>${g.map(x => `<div class="nota-row"><div class="w"><b>${sw(x.sid)}${esc(S.subs[x.sid].nombre)} · ${esc(x.p.nombre)}</b><small>${x.d ? dayLabel(x.d) : ''}</small></div><div class="pr-ctl">${notaIn(x.sid, x.p)}</div></div>`).join('')}</section>`;
 }
 function pruebaRow(s, p) {
   const r = L.pDate(S, s, p), inPath = L.pathOf(s).includes(p.id), past = r.d && r.d < TODAY, n = (s.notasP || {})[p.id], hito = p.tipo === 'hito';
@@ -525,12 +526,11 @@ function fichaCards(s) {
   if (s.tipo === 'trabajo') {
     const p = s.pruebas[0] || {id: 'entrega', nombre: 'Entrega'}, d = L.pDate(S, s, p).d, n = d ? Math.round((Date.parse(d) - Date.parse(TODAY)) / 864e5) : null;
     const mats = S.app.order.filter(id => L.isMateria(S.subs[id]));
-    return `<section class="card"><h2>Entrega</h2><div class="ent"><span class="ent-d">${d ? `<small class="num">${MES[+d.slice(5, 7) - 1].slice(0, 3).toUpperCase()}</small><b>${+d.slice(8)}</b>` : '<b>?</b>'}</span><span class="ent-t"><small class="sn-l">Entrega</small><b>${esc(p.nombre)}</b><span>${d ? dayLabel(d, {weekday: 'long', month: 'long'}) + ' · ' + (n > 0 ? 'faltan ' + n + (n === 1 ? ' día' : ' días') : n === 0 ? 'es hoy' : 'ya pasó') : 'Sin fecha: ponla abajo'}</span>${p.det ? `<small>${esc(p.det)}</small>` : ''}</span></div>
+    return `<section class="card"><h2>Entrega${ayuda('Sus tareas van todas a la entrega, sin margen. Cuando pase la fecha, se archiva solo.')}</h2><div class="ent"><span class="ent-d">${d ? `<small class="num">${MES[+d.slice(5, 7) - 1].slice(0, 3).toUpperCase()}</small><b>${+d.slice(8)}</b>` : '<b>?</b>'}</span><span class="ent-t"><small class="sn-l">Entrega</small><b>${esc(p.nombre)}</b><span>${d ? dayLabel(d, {weekday: 'long', month: 'long'}) + ' · ' + (n > 0 ? 'faltan ' + n + (n === 1 ? ' día' : ' días') : n === 0 ? 'es hoy' : 'ya pasó') : 'Sin fecha: ponla abajo'}</span>${p.det ? `<small>${esc(p.det)}</small>` : ''}</span></div>
      <div class="ptable">${pruebaRow(s, p)}</div>
-     <div class="fields"><div class="field wide"><span class="lbl">De la materia</span>${chips({key: 'tMat', value: s.materia || '', options: [{v: '', label: 'Ninguna'}, ...mats.map(id => ({v: id, label: S.subs[id].nombre, sw: colorOf(id)}))], label: 'Materia del trabajo'})}</div></div>
-     <p class="sub">Sus tareas van todas a la entrega, sin margen. Cuando pase la fecha, se archiva solo.</p></section>`;
+     <div class="fields"><div class="field wide"><span class="lbl">De la materia</span>${chips({key: 'tMat', value: s.materia || '', options: [{v: '', label: 'Ninguna'}, ...mats.map(id => ({v: id, label: S.subs[id].nombre, sw: colorOf(id)}))], label: 'Materia del trabajo'})}</div></div></section>`;
   }
-  if (s.tipo === 'proyecto') return `<section class="card"><h2>Hitos</h2><p class="sub">Sus tareas se reparten hasta la fecha de cada hito. Si quieres asegurar un rato diario, ponle un mínimo al día en Ajustes.</p>${hitosLine(s)}<div class="ptable">${(s.pruebas || []).map(p => pruebaRow(s, p)).join('') || '<p class="sub">Sin hitos.</p>'}</div>${addPrueba('hito')}</section>`;
+  if (s.tipo === 'proyecto') return `<section class="card"><h2>Hitos${ayuda('Sus tareas se reparten hasta la fecha de cada hito. Si quieres asegurar un rato diario, ponle un mínimo al día en Ajustes.')}</h2>${hitosLine(s)}<div class="ptable">${(s.pruebas || []).map(p => pruebaRow(s, p)).join('') || '<p class="sub">Sin hitos.</p>'}</div>${addPrueba('hito')}</section>`;
   const cuats = S.app.cuats || [], cam = L.caminoOf(s), c = L.cuatOf(S, s);
   const ord = [...(s.pruebas || [])].sort((a, b) => (L.pDate(S, s, a).d || 'z').localeCompare(L.pDate(S, s, b).d || 'z'));
   const wk = c && c.semana1 ? Math.floor((Date.parse(TODAY) - Date.parse(L.monday(c.semana1))) / 6048e5) + 1 : 0;
@@ -542,20 +542,19 @@ function fichaCards(s) {
     ${(s.caminos || []).length > 1 ? `<div class="field wide"><span class="lbl">Tu camino</span>${seg({key: 'camino', value: cam ? cam.id : '', options: s.caminos.map(x => ({v: x.id, label: x.nombre})), label: 'Forma de aprobar'})}</div>` : ''}</div>
     ${!+s.creditos ? '<p class="sub">Sin créditos, el plan la cuenta como de 6 ECTS.</p>' : ''}
     ${cam && cam.nota ? `<p class="sub">Nota: ${esc(cam.nota)}</p>` : ''}${prof ? `<p class="sub">Profesores: ${prof}</p>` : ''}
-    <h3 class="h3">Pruebas</h3><p class="sub">Las tareas de cada tema van a la siguiente prueba de tu camino que lo evalúa, y deben estar hechas 3 días antes de un examen. Al pasar la fecha, pon tu nota.</p>
+    <h3 class="h3">Pruebas${ayuda(`Las tareas de cada tema van a la siguiente prueba de tu camino que lo evalúa, y deben estar hechas ${L.MARGEN} días antes de un examen. Al pasar la fecha, pon tu nota.`)}</h3>
     <div class="ptable">${ord.map(p => pruebaRow(s, p)).join('') || '<p class="sub">Sin pruebas. Añádelas aquí o con la ficha de la IA.</p>'}</div>${addPrueba('final')}
     ${tem ? `<h3 class="h3">Temario</h3><div class="tm">${tem}</div>` : ''}</section>`;
 }
 /* Unir asignaturas que parecen la misma (p. ej. «Diseño Gráfico Parcial 1» y «… Final»). */
 function mergeCard() {
   const pr = L.mergeProposal(S); if (!pr.length) return '';
-  return `<section class="card"><h2>Unir asignaturas</h2><p class="sub">Estas parecen la misma asignatura con varias pruebas. Al unirlas, cada una pasa a ser una prueba, con sus tareas, su progreso y su tiempo. Antes se descarga una copia de todos tus datos.</p>${pr.map((x, i) => `<div class="prev"><b>${esc(x.nombre)}</b><span>${x.ids.map(id => esc(S.subs[id].nombre)).join(' + ')} → ${esc(x.nombre)}, con ${x.ids.length} pruebas.</span><div class="row-btns"><button class="btn" data-merge="${i}">Unir</button></div></div>`).join('')}</section>`;
+  return `<section class="card"><h2>Unir asignaturas</h2>${pr.map((x, i) => `<div class="prev"><b>${esc(x.nombre)}</b><span>${x.ids.map(id => esc(S.subs[id].nombre)).join(' + ')} → ${esc(x.nombre)}, con ${x.ids.length} pruebas.</span><div class="row-btns"><button class="btn" data-merge="${i}">Unir</button></div></div>`).join('')}</section>`;
 }
 /* Cuatrimestres que vienen del calendario (texto de la IA). */
 function cuatsCard() {
   const cs = S.app.cuats || [];
-  return `<section class="card"><h2>Cuatrimestres</h2>${cs.length ? `<div class="ptable">${cs.map(c => {const n = S.app.order.filter(id => S.subs[id] && S.subs[id].cuat === c.id).length; return `<div class="pr"><div class="w"><b>${esc(c.nombre)} · ${esc(c.id.split('-').slice(0, 2).join('-'))}</b><small>${c.semana1 ? 'Clases del ' + dayLabel(c.semana1) + ' al ' + dayLabel(c.finClases) : ''}${c.examenes && c.examenes.desde ? ' · exámenes del ' + dayLabel(c.examenes.desde) + ' al ' + dayLabel(c.examenes.hasta) : ''} · ${n} ${n === 1 ? 'asignatura' : 'asignaturas'}</small></div></div>`}).join('')}</div>` : '<p class="sub">Todavía no hay. Vienen con el texto del calendario: + Añadir › Calendario.</p>'}
-   <p class="sub">Al acabar el cuatrimestre, sus asignaturas pasan a terminadas con todos sus datos y salen del plan (si no la apruebas, siguen hasta la extraordinaria).</p></section>`;
+  return `<section class="card"><h2>Cuatrimestres</h2>${cs.length ? `<div class="ptable">${cs.map(c => {const n = S.app.order.filter(id => S.subs[id] && S.subs[id].cuat === c.id).length; return `<div class="pr"><div class="w"><b>${esc(c.nombre)} · ${esc(c.id.split('-').slice(0, 2).join('-'))}</b><small>${c.semana1 ? 'Clases del ' + dayLabel(c.semana1) + ' al ' + dayLabel(c.finClases) : ''}${c.examenes && c.examenes.desde ? ' · exámenes del ' + dayLabel(c.examenes.desde) + ' al ' + dayLabel(c.examenes.hasta) : ''} · ${n} ${n === 1 ? 'asignatura' : 'asignaturas'}</small></div></div>`}).join('')}</div>` : '<p class="sub">Todavía no hay. Vienen con el texto del calendario: + Añadir › Calendario.</p>'}</section>`;
 }
 /* Copia de todos los datos: se descarga y queda también en este navegador. */
 function backupNow(tag) {
@@ -605,14 +604,14 @@ function reviewBlock() {
    <div class="row-btns"><button class="btn ghost" data-check="1">Comprobar</button></div>
    ${r && !r.ok ? `<ul class="errs">${r.errors.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${res}${canApply ? `<div class="row-btns"><button class="btn" data-apply-sub="1">${anyNew ? 'Crear' : 'Aplicar'}</button></div>` : ''}`;
 }
-const stepH = (n, t) => `<div class="sth"><span class="sth-n num">${n}</span><h2>${t}</h2></div>`;
+const stepH = (n, t, tip) => `<div class="sth"><span class="sth-n num">${n}</span><h2>${t}${tip ? ayuda(tip) : ''}</h2></div>`;
 function renderAdd() {
-  const head = `<div class="add-h"><div><h1>Añadir</h1><p class="sub">Aquí se prepara el curso. Las tareas se añaden dentro de cada clase.</p></div>${seg({key: 'addTab', value: addTab, options: [{v: 'clase', label: 'Nueva clase'}, {v: 'cal', label: 'Calendario y horario'}], label: 'Qué vas a preparar'})}</div>`;
+  const head = `<div class="add-h"><div><h1>Añadir${ayuda('Aquí se prepara el curso. Las tareas se añaden dentro de cada clase.')}</h1></div>${seg({key: 'addTab', value: addTab, options: [{v: 'clase', label: 'Nueva clase'}, {v: 'cal', label: 'Calendario y horario'}], label: 'Qué vas a preparar'})}</div>`;
   if (addTab === 'cal') {pKind = 'cal';
-    $('main').innerHTML = head + `<section class="card">${stepH(1, 'Pásale tu calendario a la IA')}<p class="sub">Adjunta el calendario escolar y los horarios de clase en PDF. Saca cuatrimestres, festivos, días con horario cambiado y tus clases. Las materias de tu horario te saldrán después para crearlas.</p>
-     <div class="promptbox" id="promptbox" tabindex="0">${esc(promptText())}</div><div class="row-btns"><button class="btn" data-copy="1">Copiar texto para la IA</button><span class="status" id="copied"></span></div></section>
+    $('main').innerHTML = head + `<section class="card">${stepH(1, 'Pásale tu calendario a la IA')}
+     <div class="promptbox" id="promptbox" tabindex="0">${esc(promptText())}</div><div class="row-btns"><button class="btn" data-copy="1">Copiar texto para la IA</button>${ayuda('Adjunta el calendario escolar y los horarios de clase en PDF. Saca cuatrimestres, festivos, días con horario cambiado y tus clases. Las materias de tu horario te saldrán después para crearlas.')}<span class="status" id="copied"></span></div></section>
      <section class="card">${stepH(2, 'Pega lo que te dé')}${reviewBlock()}</section>
-     <section class="card"><h2>Tu semana</h2><p class="sub">Las franjas en las que estudias están en General › Tu semana.</p><div class="row-btns"><button class="btn ghost" data-scope="general">Ir a General</button></div></section>`;
+     <section class="card"><h2>Tu semana${ayuda('Las franjas en las que estudias están en General › Tu horario habitual.')}</h2><div class="row-btns"><button class="btn ghost" data-scope="general">Ir a General</button></div></section>`;
     return;
   }
   pKind = 'new';
@@ -628,11 +627,11 @@ function renderAdd() {
   const attach = nType === 'materia' ? 'la guía de aprendizaje en PDF (no el texto copiado: las tablas solo se ven en la imagen).' : nType === 'proyecto' ? 'el enunciado, la rúbrica o el calendario del proyecto.' : 'el enunciado del trabajo.';
   $('main').innerHTML = head + `<section class="card">${stepH(1, '¿Qué vas a crear?')}<div class="tcards">${types}</div></section>
    <section class="card">${stepH(2, '¿Cuál?')}${which}</section>
-   <section class="card">${stepH(3, 'Lo que ya sabe La Hoja')}<p class="sub">Va dentro del texto para la IA, así todo queda con los mismos datos. Lo que falte lo saca la IA de lo que le adjuntes.</p>
+   <section class="card">${stepH(3, 'Lo que ya sabe La Hoja', 'Va dentro del texto para la IA, así todo queda con los mismos datos. Lo que falte lo saca la IA de lo que le adjuntes.')}
     <div class="known">${k.rows.map(([l, v]) => `<div><span>${esc(l)}</span><b class="num">${esc(v)}</b></div>`).join('')}</div></section>
-   <section class="card">${stepH(4, 'Pásalo a la IA y pega lo que te dé')}<div class="ia2"><div><p class="sub">Adjunta ${attach}</p>
+   <section class="card">${stepH(4, 'Pásalo a la IA y pega lo que te dé')}<div class="ia2"><div>
     <div class="promptbox" id="promptbox" tabindex="0">${esc(promptText())}</div>
-    <div class="row-btns"><button class="btn" data-copy="1" ${k.nombre ? '' : 'disabled'}>Copiar texto para la IA</button><button class="btn ghost" data-newclass="1" ${k.nombre ? '' : 'disabled'}>Crear sin IA</button><span class="status" id="copied"></span><span class="status neg">${esc(formErr)}</span></div></div>
+    <div class="row-btns"><button class="btn" data-copy="1" ${k.nombre ? '' : 'disabled'}>Copiar texto para la IA</button>${ayuda('Adjunta ' + attach)}<button class="btn ghost" data-newclass="1" ${k.nombre ? '' : 'disabled'}>Crear sin IA</button><span class="status" id="copied"></span><span class="status neg">${esc(formErr)}</span></div></div>
     <div>${reviewBlock()}</div></div></section>`;
 }
 /* Texto para la IA según lo elegido, con lo que ya se sabe dentro. */
@@ -696,8 +695,7 @@ function uCheck() {
 }
 function updPanel(s) {
   const r = uDraft.res, p = uDraft.prev, ls = a => a.slice(0, 8).map(esc).join(', ') + (a.length > 8 ? ' y ' + (a.length - 8) + ' más' : '');
-  return `<section class="card upd"><div class="addt-h"><h2>Actualizar con texto nuevo</h2><button class="icon round" data-update="0" aria-label="Cerrar">×</button></div>
-   <p class="sub">Lo que ya has hecho, el tiempo estudiado, tus notas y tus fechas se quedan siempre.</p>
+  return `<section class="card upd"><div class="addt-h"><h2>Actualizar con texto nuevo${ayuda('Lo que ya has hecho, el tiempo estudiado, tus notas y tus fechas se quedan siempre.')}</h2><button class="icon round" data-update="0" aria-label="Cerrar">×</button></div>
    <div class="upd-main"><p><b>1.</b> Copia este texto y pásaselo a la IA con ${s.tipo === 'proyecto' ? 'lo nuevo del proyecto' : s.tipo === 'trabajo' ? 'el enunciado' : 'la guía docente y lo que tengas nuevo (exámenes, hojas, apuntes)'}. Lleva toda la información de la ${s.tipo === 'proyecto' ? 'clase' : s.tipo === 'trabajo' ? 'clase' : 'materia'} y tus tareas, para que corrija la configuración y reorganice las tareas sin perderlas.</p>
    <div class="promptbox" id="upromptbox" tabindex="0">${esc(updAllPrompt(s))}</div><div class="row-btns"><button class="btn" data-copy="u">Copiar texto para la IA</button></div>
    <details class="upd-p"><summary>Solo las tareas (sin tocar la configuración)</summary><div class="promptbox" id="u2promptbox" tabindex="0">${esc(updTasksPrompt(s))}</div><div class="row-btns"><button class="btn ghost" data-copy="u2">Copiar este texto</button></div></details></div>
@@ -752,14 +750,13 @@ function addTasksPanel(s) {
     sum = `Irán a «${g.p.nombre}»${d ? ' (' + dayLabel(d) + ')' : ', que aún no tiene fecha'}.` + (d ? ex ? ` Tienen que estar hechas el ${dayLabel(L.addDays(d, -L.MARGEN))}: son ${L.MARGEN} días de margen para repasar.` : ' Sin margen: es una entrega.' : ' Irán después de las que tienen fecha.')}
   if (g.kind === 't') sum = `Tema ${g.t.id} · ${g.t.nombre}. La app las manda a la prueba que lo evalúa según tu camino.`;
   const tr = tDraft.res, d = (tDraft.diffs || [])[0];
-  const ia = `<p class="sub">Adjunta hojas de problemas, exámenes de otros años o apuntes${g.kind === 'all' ? '' : ' de ' + esc(g.kind === 'p' ? g.p.nombre : 'ese tema')}.</p>
-   <div class="promptbox" id="tpromptbox" tabindex="0">${esc(taskPrompt(s))}</div><div class="row-btns"><button class="btn" data-copy="t">Copiar texto para la IA</button><span class="status" id="copied"></span></div>
+  const ia = `<div class="promptbox" id="tpromptbox" tabindex="0">${esc(taskPrompt(s))}</div><div class="row-btns"><button class="btn" data-copy="t">Copiar texto para la IA</button>${ayuda('Adjunta hojas de problemas, exámenes de otros años o apuntes' + (g.kind === 'all' ? '' : ' de ' + (g.kind === 'p' ? g.p.nombre : 'ese tema')) + '.')}<span class="status" id="copied"></span></div>
    <label class="lbl" for="tpasted">Resultado de la IA</label><textarea id="tpasted" placeholder="Pega aquí lo que te dé la IA">${esc(tDraft.text)}</textarea>
    <div class="row-btns"><button class="btn ghost" data-tcheck="1">Comprobar</button></div>
    ${tr && !tr.ok ? `<ul class="errs">${tr.errors.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
    ${tr && tr.ok ? `<div class="prev"><b>${tr.grupos.length} ${tr.grupos.length === 1 ? 'grupo' : 'grupos'} con ${tr.grupos.reduce((a, x) => a + (x.tareas || []).length, 0)} tareas</b><span>Los grupos con el mismo id se sustituyen conservando tu progreso; los demás no se tocan.</span>${d ? `<ul>${d.added.length ? `<li>Nuevas: ${d.added.map(esc).join(', ')}</li>` : ''}${d.changed.length ? `<li>Cambian: ${d.changed.map(esc).join(', ')}</li>` : ''}</ul>` : ''}</div><div class="row-btns"><button class="btn" data-tapply="1">Añadir</button></div>` : ''}`;
-  return `<div class="addt-open"><div class="addt-h"><h3>Añadir tareas${s.tipo === 'trabajo' ? ' a la entrega' : ''}</h3><button class="icon round" data-planadd="0" aria-label="Cerrar">×</button></div>
-   <div class="addt-g">${tg}<div class="addt-m"><div class="addt-sum">${esc(sum)}</div>${seg({key: 'tMode', value: tMode, options: [{v: 'ia', label: 'Con la IA'}, {v: 'mano', label: 'A mano'}], label: 'Cómo añadirlas'})}${tMode === 'ia' ? ia : manualForm(scope)}</div></div></div>`;
+  return `<div class="addt-open"><div class="addt-h"><h3>Añadir tareas${s.tipo === 'trabajo' ? ' a la entrega' : ''}${ayuda(sum)}</h3><button class="icon round" data-planadd="0" aria-label="Cerrar">×</button></div>
+   <div class="addt-g">${tg}<div class="addt-m">${seg({key: 'tMode', value: tMode, options: [{v: 'ia', label: 'Con la IA'}, {v: 'mano', label: 'A mano'}], label: 'Cómo añadirlas'})}${tMode === 'ia' ? ia : manualForm(scope)}</div></div></div>`;
 }
 function checkDraft() {
   draft.res = L.parseText(draft.text);
@@ -791,7 +788,7 @@ function scheduleBlock() {
     return `<div class="sched-r"><span class="dpill ${sl.length ? 'on' : ''}" title="${n}">${n.slice(0, 3)}</span>${slotsTrack({sk: 'sched:' + i, slots: sl, app: S.app, edit: slotEdit, label: 'Franjas del ' + n})}<span class="num sched-h ${sl.length ? '' : 'mut'}">${sl.length ? fmt(h * 60) : 'Libre'}</span></div>`;
   }).join('');
   const tot = DAYS.reduce((a, _, i) => a + slotsHours(S.app, L.schedSlots(S.app, i)), 0);
-  return `<section class="card"><h2>Tu horario habitual</h2><p class="sub">Doble clic en un hueco para añadir una franja. Arrástrala para moverla y tira de sus bordes para alargarla. Doble clic sobre una franja para escribir sus horas de estudio (hh:mm) o borrarla. Al marcar un día en el calendario coge el horario de su día de la semana.</p>
+  return `<section class="card"><h2>Tu horario habitual${ayuda('Doble clic en un hueco para añadir una franja. Arrástrala para moverla y tira de sus bordes para alargarla. Doble clic sobre una franja para escribir sus horas de estudio (hh:mm) o borrarla. Al marcar un día en el calendario coge el horario de su día de la semana.')}</h2>
    <div class="sched"><div class="sched-r head"><span></span>${axis()}<span class="num sched-h mut">Estudio</span></div>${rows}</div>
    <div class="sched-foot"><div class="field"><span class="lbl">Descanso por hora de estudio</span>${seg({key: 'brkH', value: S.app.brkH ?? 0, label: 'Descanso por hora de estudio', options: [0, 5, 10, 15, 20].map(v => ({v, label: v + ' min'}))})}</div>
    <div class="tot"><span class="lbl">Total semanal</span><b>${fmt(tot * 60)}</b><small>de estudio, ya sin descansos</small></div></div>
@@ -842,7 +839,7 @@ function daysBlock() {
   }
   const fut = days.filter(x => x.d >= TODAY && !S.app.closed[x.d]), sum = fut.reduce((a, x) => a + (+x.h || 0), 0);
   const ev = monthEvents(month), mName = MES[m - 1];
-  return `<section class="card"><h2>Tus días</h2><p class="sub">Pulsa un día para añadirlo o quitarlo. Deja el cursor encima de un día (o mantenlo pulsado en el móvil) para ver su información, y haz doble clic para editar sus franjas.</p>
+  return `<section class="card"><h2>Tus días${ayuda('Pulsa un día para añadirlo o quitarlo. Deja el cursor encima de un día (o mantenlo pulsado en el móvil) para ver su información, y haz doble clic para editar sus franjas.')}</h2>
    <div class="fields">
     <div class="field"><span class="lbl">Horas si el día no tiene horario</span>${stepper({key: 'defH', value: S.app.defH, step: .25, min: .25, max: 16, fmt: hTxt, label: 'Horas si el día no tiene horario'})}</div>
     <div class="field"><span class="lbl">Máximo de horas al día</span>${stepper({key: 'maxH', value: S.app.maxH, step: .5, min: 1, max: 16, fmt: hTxt, label: 'Máximo de horas al día'})}</div>
@@ -876,8 +873,8 @@ function dayModal() {
   const past = x.d < TODAY, has = x.slots && x.slots.length, sch = L.schedSlots(S.app, L.weekIdx(x.d));
   const hours = has || past ? `<span class="num dl-h big">${fmt(x.h * 60)}</span>` : stepper({key: 'dayh', id: x.d, value: x.h, step: .25, min: 0, max: 16, fmt: hTxt, label: 'Horas del ' + dayLabel(x.d)});
   return `<div class="modal-bg" data-modalbg="1"><div class="modal" role="dialog" aria-modal="true" aria-label="Franjas del ${dayLabel(x.d, {weekday: 'long', month: 'long'})}">
-    <div class="modal-h"><h3>${dayLabel(x.d, {weekday: 'long', month: 'long'})}</h3><button class="icon round" data-dayclose="1" aria-label="Cerrar">×</button></div>
-    <p class="sub">${past ? 'Día pasado: solo se puede consultar.' : 'Doble clic en un hueco para añadir una franja. Arrástrala, estírala por los bordes o haz doble clic sobre ella para escribir sus horas o borrarla.'}</p>
+    <div class="modal-h"><h3>${dayLabel(x.d, {weekday: 'long', month: 'long'})}${past ? '' : ayuda('Doble clic en un hueco para añadir una franja. Arrástrala, estírala por los bordes o haz doble clic sobre ella para escribir sus horas o borrarla.')}</h3><button class="icon round" data-dayclose="1" aria-label="Cerrar">×</button></div>
+    ${past ? '<p class="sub">Día pasado: solo se puede consultar.</p>' : ''}
     <div class="modal-trk">${axis()}${slotsTrack({sk: 'day:' + x.d, slots: x.slots || [], app: S.app, edit: slotEdit, label: 'Franjas del ' + dayLabel(x.d), readonly: past})}</div>
     <div class="modal-f"><div class="field"><span class="lbl">${has ? 'Horas de estudio' : 'Horas de estudio (sin franjas)'}</span>${hours}</div>
     <div class="row-btns"><button class="btn danger sm" data-rm="${x.d}">Quitar este día</button>${!past && sch.length ? `<button class="btn ghost sm" data-dayreset="${x.d}">Usar mi horario de los ${plural(DAYS[L.weekIdx(x.d)].toLowerCase())}</button>` : ''}<button class="btn sm" data-dayclose="1">Listo</button></div></div>
@@ -909,9 +906,9 @@ function hoursCard(al, ob) {
 function moreCard() {
   const cs = S.app.cuats || [], pr = L.mergeProposal(S);
   const acc = store.kind === 'firebase' && store.user ? 'Sincronizado' : store.kind === 'firebase' && store.needLogin ? 'Sin entrar: solo en este navegador' : store.kind === 'claude' ? 'Guardado en Claude' : 'Solo en este navegador';
-  const row = (t, sub, body, open) => `<details class="more-r" ${open ? 'open' : ''}><summary><span><b>${t}</b><small class="num">${esc(sub)}</small></span><i aria-hidden="true"></i></summary><div class="more-b">${body}</div></details>`;
-  return `<section class="card more">${row('Cuatrimestres', cs.length ? cs.map(c => c.nombre + (c.semana1 ? ' ' + dayLabel(c.semana1, {weekday: undefined}) + ' – ' + dayLabel(c.finClases, {weekday: undefined}) : '')).join(' · ') : 'Vienen con el texto del calendario', cuatsCard())}
-   ${pr.length ? row('Unir asignaturas', pr.length + (pr.length === 1 ? ' posible unión' : ' posibles uniones'), mergeCard(), true) : ''}
+  const row = (t, sub, body, open, tip) => `<details class="more-r" ${open ? 'open' : ''}><summary><span><b>${t}${tip ? ayuda(tip) : ''}</b><small class="num">${esc(sub)}</small></span><i aria-hidden="true"></i></summary><div class="more-b">${body}</div></details>`;
+  return `<section class="card more">${row('Cuatrimestres', cs.length ? cs.map(c => c.nombre + (c.semana1 ? ' ' + dayLabel(c.semana1, {weekday: undefined}) + ' – ' + dayLabel(c.finClases, {weekday: undefined}) : '')).join(' · ') : 'Vienen con el texto del calendario', cuatsCard(), false, 'Al acabar el cuatrimestre, sus asignaturas pasan a terminadas con todos sus datos y salen del plan (si no la apruebas, siguen hasta la extraordinaria).')}
+   ${pr.length ? row('Unir asignaturas', pr.length + (pr.length === 1 ? ' posible unión' : ' posibles uniones'), mergeCard(), true, 'Estas parecen la misma asignatura con varias pruebas. Al unirlas, cada una pasa a ser una prueba, con sus tareas, su progreso y su tiempo. Antes se descarga una copia de todos tus datos.') : ''}
    ${row('Cuenta y copias', acc, accountBlock())}</section>`;
 }
 function renderGeneral(al, ob) {
@@ -970,11 +967,11 @@ function renderSubject(al, ob) {
   const meta = s.tipo === 'proyecto' ? ['Proyecto', nx ? nx.p.nombre + ' el ' + dayLabel(nx.d) : ''] : s.tipo === 'trabajo' ? ['Trabajo', S.subs[s.materia] ? 'de ' + S.subs[s.materia].nombre : '', tmd ? 'entrega el ' + dayLabel(tmd) : 'sin fecha de entrega'] : ['Materia', +s.creditos ? dec(+s.creditos, 1) + ' ECTS' : '', cuat ? cuat.nombre : '', cam && (s.caminos || []).length > 1 ? cam.nombre : '', nx ? nx.p.nombre + ' el ' + dayLabel(nx.d) + (nx.aprox ? ' (aprox.)' : '') : ''];
   const i0 = S.app.order.indexOf(scope);
   $('main').innerHTML = `<div class="subhead ${s.tipo === 'proyecto' ? 'proj' : s.tipo === 'trabajo' ? 'trab' : ''}"><h1>${sw(scope)}${esc(s.nombre)}</h1><p class="num">${meta.filter(Boolean).map(esc).join(' · ')}</p></div>
-   <div class="cfg2 subj"><div class="col">${updOpen ? updPanel(s) : ''}<section class="card tasks"><div class="tk-h"><h2>${showArch ? 'Archivadas' : 'Tareas'}</h2><span class="num mut">${showArch ? arch.length + (arch.length === 1 ? ' hecha' : ' hechas') : pendN + (pendN === 1 ? ' pendiente' : ' pendientes')}</span>
+   <div class="cfg2 subj"><div class="col">${updOpen ? updPanel(s) : ''}<section class="card tasks"><div class="tk-h"><h2>${showArch ? 'Archivadas' : 'Tareas' + ayuda('A, M y B son alta, media y baja y deciden el orden. F saca la tarea del plan. En negrita, el tiempo corregido con tu ritmo; a la derecha, el estimado, que puedes cambiar.')}</h2><span class="num mut">${showArch ? arch.length + (arch.length === 1 ? ' hecha' : ' hechas') : pendN + (pendN === 1 ? ' pendiente' : ' pendientes')}</span>
     ${arch.length ? `<button class="btn ghost sm tk-arch" data-arch="1" aria-pressed="${showArch}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="3.5" rx="1"/><path d="M2.8 6v6.5a1 1 0 0 0 1 1h8.4a1 1 0 0 0 1-1V6M6.2 9h3.6"/></svg>${showArch ? 'Volver a pendientes' : 'Archivadas (' + arch.length + ')'}</button>` : ''}</div>
-    ${showArch ? `<div class="arlist">${archRows}</div>` : `<p class="sub">A, M y B son alta, media y baja y deciden el orden. F saca la tarea del plan. En negrita, el tiempo corregido con tu ritmo; a la derecha, el estimado, que puedes cambiar.</p>${groups ? `<div class="ptable">${groups}</div>` : `<div class="empty">${arch.length ? 'Todo hecho. Lo tienes en Archivadas.' : 'Sin tareas todavía. Añade una aquí o actualiza con un texto de la IA.'}</div>`}${planAdd ? addTasksPanel(s) : `<button class="btn addt" data-planadd="1" aria-expanded="false">+ Añadir tareas</button>`}`}</section>
+    ${showArch ? `<div class="arlist">${archRows}</div>` : `${groups ? `<div class="ptable">${groups}</div>` : `<div class="empty">${arch.length ? 'Todo hecho. Lo tienes en Archivadas.' : 'Sin tareas todavía. Añade una aquí o actualiza con un texto de la IA.'}</div>`}${planAdd ? addTasksPanel(s) : `<button class="btn addt" data-planadd="1" aria-expanded="false">+ Añadir tareas</button>`}`}</section>
    ${fichaCards(s)}</div>
-   <div class="col"><section class="card"><h2>Hasta dónde llegas</h2><p class="sub">Elige hasta qué fila es tu objetivo en ${esc(s.nombre)}.</p><div class="lad">${lad || '<div class="empty">Nada pendiente.</div>'}</div></section>
+   <div class="col"><section class="card"><h2>Hasta dónde llegas${ayuda(`Elige hasta qué fila es tu objetivo en ${s.nombre}.`)}</h2><div class="lad">${lad || '<div class="empty">Nada pendiente.</div>'}</div></section>
    <section class="card"><h2>Ajustes</h2><div class="fields">
     <div class="field wide"><label class="lbl" for="f-nombre">Nombre</label><input id="f-nombre" type="text" value="${esc(s.nombre)}"></div>
     <div class="field"><span class="lbl">Prioridad</span>${seg({key: 'prio', value: s.prio, options: PRIO, label: 'Prioridad de ' + s.nombre})}</div>
@@ -991,10 +988,9 @@ function manualForm(fixed, day) {
   const dia = ma.tipo === 'dia';
   return `<div class="addbox">${fixed ? '' : `<div class="field wide"><span class="lbl">Asignatura</span>${chips({key: 'maSub', value: ma.sid, options: subOptions(), label: 'Asignatura de la tarea'})}</div>`}
    <div class="field wide"><label class="lbl" for="ma-nom">Tarea</label><input id="ma-nom" type="text" value="${esc(ma.nom)}" placeholder="Qué hay que hacer"></div>
-   <div class="field wide"><span class="lbl">Cuándo</span>${seg({key: 'maTipo', value: ma.tipo, options: TIPO, label: 'Cuándo se hace'})}</div>
+   <div class="field wide"><span class="lbl">Cuándo${dia ? ayuda(`Sale cada día de estudio${day ? ' desde el ' + dayLabel(day) : ''} con ese rato, hasta que la marques acabada.`) : day ? ayuda(`Se queda fija el ${dayLabel(day)}.`) : ''}</span>${seg({key: 'maTipo', value: ma.tipo, options: TIPO, label: 'Cuándo se hace'})}</div>
    <div class="field"><span class="lbl">${dia ? 'Rato al día' : 'Minutos aprox.'}</span>${stepper({key: 'maMin', value: ma.min, step: 5, min: 5, max: 600, fmt: v => v + (dia ? ' min al día' : ' min'), label: dia ? 'Minutos al día' : 'Minutos aproximados'})}</div>
    <div class="field"><span class="lbl">Prioridad</span>${seg({key: 'maPri', value: ma.pri, options: PRIO, label: 'Prioridad de la tarea'})}</div>
-   ${dia ? `<p class="sub">Sale cada día de estudio${day ? ' desde el ' + dayLabel(day) : ''} con ese rato, hasta que la marques acabada.</p>` : day ? `<p class="sub">Se queda fija el ${dayLabel(day)}.</p>` : ''}
    <div class="row-btns"><button class="btn" data-addman="${esc(fixed || '')}"${day ? ` data-day="${day}"` : ''}>Añadir tarea</button>${day ? '<button type="button" class="btn ghost" data-dvaddtask="0">Cancelar</button>' : ''}<span class="status neg">${esc(formErr)}</span></div></div>`;
 }
 
@@ -1027,8 +1023,8 @@ function extraForm() {
   if (!S.subs[ex.sid]) ex.sid = S.app.run && S.subs[S.app.run.sid] ? S.app.run.sid : (S.app.order[0] || '');
   const dia = ex.tipo === 'dia';
   return `<div class="addbox"><div class="field wide"><span class="lbl">Asignatura</span>${chips({key: 'exSub', value: ex.sid, options: subOptions(), label: 'Asignatura'})}</div><div class="field wide"><label class="lbl" for="ex-nom">Qué vas a hacer</label><input id="ex-nom" type="text" value="${esc(ex.nom)}"></div>
-   <div class="field wide"><span class="lbl">Cuánto dura</span>${seg({key: 'exTipo', value: ex.tipo, options: [{v: 'hoy', label: 'Solo ahora'}, {v: 'dia', label: 'Varios días'}], label: 'Cuánto dura'})}</div>
-   ${dia ? `<div class="field"><span class="lbl">Rato al día</span>${stepper({key: 'exMin', value: ex.min, step: 5, min: 5, max: 600, fmt: v => v + ' min al día', label: 'Minutos al día'})}</div><p class="sub">Seguirá saliendo cada día hasta que pulses «Acabada».</p>` : '<p class="sub">Sin tiempo previsto: cuenta lo que tardes y se cierra al acabar la sesión.</p>'}
+   <div class="field wide"><span class="lbl">Cuánto dura${ayuda(dia ? 'Seguirá saliendo cada día hasta que pulses «Acabada».' : 'Sin tiempo previsto: cuenta lo que tardes y se cierra al acabar la sesión.')}</span>${seg({key: 'exTipo', value: ex.tipo, options: [{v: 'hoy', label: 'Solo ahora'}, {v: 'dia', label: 'Varios días'}], label: 'Cuánto dura'})}</div>
+   ${dia ? `<div class="field"><span class="lbl">Rato al día</span>${stepper({key: 'exMin', value: ex.min, step: 5, min: 5, max: 600, fmt: v => v + ' min al día', label: 'Minutos al día'})}</div>` : ''}
    <div class="row-btns"><button class="btn" data-extra="1">${dia ? 'Empezar' : 'Empezar con cronómetro'}</button><span class="status neg">${esc(formErr)}</span></div></div>`;
 }
 function renderSession(al) {
@@ -1122,7 +1118,7 @@ function renderData() {
    ${sb ? `<section><h2>Por asignatura</h2><div class="tw"><table style="min-width:360px"><thead><tr><th>Asignatura</th><th class="r">Estudio</th><th class="r">Tareas</th><th class="r">Parte</th></tr></thead><tbody>${sb}</tbody></table></div></section>` : ''}
    ${dt && dPer !== 'dia' ? `<section><h2>Tabla por día</h2><div class="tw"><table><thead><tr><th>Día</th>${sc ? '' : '<th class="r">Previsto</th>'}<th class="r">Estudio</th><th class="r">Descanso</th><th class="r">Tareas</th></tr></thead><tbody>${dt}</tbody></table></div></section>` : ''}
    ${creditsCard(sc)}
-   ${rows ? `<section><h2>Estimado frente a real</h2><p class="sub">Solo tareas acabadas con el temporizador. Compara el estimado de la IA (o el tuyo) con lo que tardaste. Con esto se corrige solo el tiempo de lo que queda.</p><div class="tw"><table><thead><tr><th>${sc ? 'Grupo' : 'Asignatura'}</th><th class="r">Tareas</th><th class="r">Estimado</th><th class="r">Real</th><th class="r">Desviación</th></tr></thead><tbody>${rows}</tbody></table></div></section>` : ''}`;
+   ${rows ? `<section><h2>Estimado frente a real${ayuda('Solo tareas acabadas con el temporizador. Compara el estimado de la IA (o el tuyo) con lo que tardaste. Con esto se corrige solo el tiempo de lo que queda.')}</h2><div class="tw"><table><thead><tr><th>${sc ? 'Grupo' : 'Asignatura'}</th><th class="r">Tareas</th><th class="r">Estimado</th><th class="r">Real</th><th class="r">Desviación</th></tr></thead><tbody>${rows}</tbody></table></div></section>` : ''}`;
 }
 /* Tarjeta de gráficas de Mis datos y del resumen del móvil. ref: día elegido; dayMode: el día va en
    color y el resto en gris; wkFrom: lunes de la semana a enseñar; o: stats del periodo (leyenda y total). */
@@ -1152,7 +1148,7 @@ function stChart(ref, dayMode, rng, o, sc, head, wkFrom) {
     <div class="stw"><div class="stw-g"><div class="stw-cols">${wCols}</div>${avg ? `<i class="stw-avg" style="bottom:${24 + 150 * Math.min(1, avg / wMax)}px"></i>` : ''}<div class="stw-ax"><span style="bottom:100%">${fmt(wMax)}</span>${avg ? `<span class="avg" style="bottom:${hp(avg)}">media</span>` : ''}<span style="bottom:0">0</span></div></div></div>
     <div class="sth"><div class="sth-t">${dayLabel(ref)} por horas${dayTot ? ' · ' + fmt(dayTot) : ''}</div><div class="sth-g"><div class="sth-cols">${hCols}</div><div class="sth-ax"><span style="bottom:100%">60 min</span><span style="bottom:50%">30 min</span><span style="bottom:0">0</span></div></div><div class="sth-x"><span>0</span><span>6</span><span>12</span><span>18</span></div></div>
     ${leg ? `<div class="stl">${leg}</div>` : ''}
-    <p class="sub stc-help">Toca un día para verlo. Pasa el cursor o toca una barra para ver el detalle.${sc ? '' : ' El contorno es lo previsto.'}</p></section>`;
+    <div class="stc-help">${ayuda('Toca un día para verlo. Pasa el cursor o toca una barra para ver el detalle.' + (sc ? '' : ' El contorno es lo previsto.'))}</div></section>`;
 }
 /* Detalle al pasar el cursor (o tocar) por un tramo de la gráfica de Mis datos. */
 let dataDays = {}, dtipT = null, hourData = {d: '', H: []};
@@ -1531,6 +1527,7 @@ document.addEventListener('click', e => {
   else if (d.undo && undo) {S.app.days = undo; undo = null; touch()}
 });
 bindSlots({get: getSlots, set: setSlots, edit: openSlotEdit});
+bindInfo();
 /* Calendario de «Tus días»: un clic añade o quita el día (con una breve espera por si llega
    el segundo clic), doble clic abre sus franjas y dejar el cursor encima muestra su ficha. */
 let calTimer = null, calLast = null, tipTimer = null, tipSuppress = false;
