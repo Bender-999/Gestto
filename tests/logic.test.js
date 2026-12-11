@@ -457,12 +457,15 @@ test('unir asignaturas: una con dos pruebas, con su progreso y sus tramos', () =
   assert.equal(L.buildItems(S, '2026-10-01').find(i => i.key === a + '/e1').limit, '2026-11-17');
 });
 
-test('proyecto: sus horas de la semana se reparten entre los días de estudio', () => {
-  const S = L.newState(), r = L.parseText(JSON.stringify({formato: 'hoja-carga/2', tipo: 'proyecto', proyecto: {nombre: 'TFG', horas_semana: 6, hitos: [{nombre: 'Entrega', fecha: '2027-06-15'}]}}));
-  assert.ok(r.ok); L.applyFicha(S, r.subs[0]);
+test('proyecto: sin horas reservadas, solo sus tareas, que se reparten', () => {
+  const S = L.newState(), r = L.parseText(JSON.stringify({formato: 'hoja-carga/2', tipo: 'proyecto', proyecto: {nombre: 'TFG', horas_semana: 6, hitos: [{id: 'h1', nombre: 'Entrega', fecha: '2026-12-20'}],
+    grupos: [{id: 'g', nombre: 'Fase 1', prueba: 'h1', tipo: 'bloque', tareas: [{id: 'a', nombre: 'Leer', minutos_por_dia: 60}, {id: 'b', nombre: 'Escribir', minutos: 120}]}]}}));
+  assert.ok(r.ok, JSON.stringify(r.errors)); L.applyFicha(S, r.subs[0]);
   S.app.days = ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10'].map(d => ({d, h: 4}));
-  const its = L.buildItems(S, '2026-12-07').filter(i => i.proyecto);
-  assert.equal(its.length, 4); assert.equal(its[0].m, 90, '6 h entre 4 días');
+  const its = L.buildItems(S, '2026-12-07').filter(i => i.sid === 'tfg');
+  assert.ok(!its.some(i => i.proyecto), 'no hay bloques de horas de proyecto');
+  const al = L.allocate(S, '2026-12-07'), got = Object.values(al.plan).flat().filter(x => x.it.sid === 'tfg');
+  assert.ok(got.some(x => x.it.open) && got.some(x => x.it.key === 'tfg/b'), 'sus tareas entran en el plan');
 });
 
 /* Clases, asistencia y créditos (remodelación, parte 4). */
@@ -519,18 +522,13 @@ test('peso: reparte entre pruebas, acaba el temario 3 días antes y luego simula
   assert.ok(full.every(m => m >= 299), 'llena el día: ' + full);
 });
 
-test('peso: rescate y proyecto primero', () => {
+test('peso: rescate', () => {
   const S = pesoState();
   // Poco tiempo para la PEI2: 3 días de 2 h antes del margen.
   S.app.days = S.app.days.map(x => ({...x, h: x.d < '2026-12-15' ? 2 : 5}));
   const al = L.allocate(S, '2026-12-09');
   const e = d => (al.plan[d] || []).filter(r => r.it.sid === 'estructuras' && !r.rep).reduce((a, r) => a + r.m, 0);
   assert.ok(e('2026-12-09') >= 100, 'la PEI2, que no llegaría, se lleva casi todo el día: ' + e('2026-12-09'));
-  // Proyecto de 7 h por semana: 1 h cada día antes que nada.
-  const T = pesoState();
-  L.applyFicha(T, L.parseText(JSON.stringify({formato: 'hoja-carga/2', tipo: 'proyecto', proyecto: {nombre: 'TFG', horas_semana: 7}})).subs[0]);
-  const a2 = L.allocate(T, '2026-12-09'), tfg = (a2.plan['2026-12-14'] || []).filter(r => r.it.sid === 'tfg');
-  assert.equal(tfg.reduce((a, r) => a + r.m, 0), 60);
 });
 
 test('margen ya empezado: las tareas del examen van hasta el día de la prueba', () => {

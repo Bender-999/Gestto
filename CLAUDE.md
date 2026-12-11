@@ -69,7 +69,7 @@ Modelo de asignaturas (versión 5 de `app`):
 - Grupos y tareas enlazan con `tema`, `bloque` o `prueba`. `resolver(S, s, hoy)` da su límite (fecha de la prueba menos `MARGEN` si es examen), prueba e importancia; `out` si está liberada. `pendingGrades`, `finished`, `subEnd`.
 - `migrateSub` pasa los datos antiguos (fechas límite → pruebas) y se aplica al cargar. `mergeProposal` y `mergeSubs` unen asignaturas.
 - Tipos de clase: materia (`tipo: 'asignatura'`, usa `isMateria`), proyecto y trabajo.
-- Proyecto: `tipo: 'proyecto'`, `horasSem` y pruebas de tipo `hito` (`final` para el último; puede ir sin fecha). `buildItems` saca un bloque «Horas de proyecto» por día de estudio.
+- Proyecto: `tipo: 'proyecto'` y pruebas de tipo `hito` (`final` para el último; puede ir sin fecha). Sin horas reservadas: solo el tiempo de sus tareas (el `horasSem` antiguo se ignora).
 - Trabajo: `tipo: 'trabajo'`, `materia` (id, opcional) y una sola prueba `entrega` (sin margen). `finished` lo da por terminado al pasar la entrega. Sale de la columna salvo con «Entregados».
 - `pendingFromCal(S)`: clases del horario cuya materia no está creada (para «Nueva clase»).
 - Reparto: cada tarea lleva `tgt` (asignatura|prueba), `imp` (créditos × %), `w` (frecuencia × prioridad) y `pid`. `buildItems` saca también tareas de repaso por día (`repaso`, `crono`: la sesión cuenta hacia arriba), que no van en `pend`: `allocate` las usa en los días de margen y en el tiempo que sobra.
