@@ -1104,3 +1104,4 @@ body.foc .snav{display:none}
 .upd-k small{font-size:13px;color:var(--muted)}
 .upd-main{display:grid;gap:10px}
 .card.upd>p,.upd-main>p{font-size:14px}
+.wait-t{font-weight:500;color:var(--low)}

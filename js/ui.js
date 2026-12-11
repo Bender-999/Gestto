@@ -931,6 +931,7 @@ function renderSubject(al, ob) {
     return `<label class="lr ${r === t ? 'tg' : ''}" for="tg-${i}"><input type="radio" name="target" id="tg-${i}" data-target="${esc(r.key)}" ${r === t ? 'checked' : ''}><span class="w"><span>${chip(r.lvl)}${esc(r.name)}</span><small>${r.n} ${r.n === 1 ? 'tarea' : 'tareas'} · ${fmt(r.m)}</small></span>${st}</label>`;
   }).join('') : '';
   const isDone = t => !!(s.done && s.done[scope + '/' + t.id]);
+  let firstOpen = ''; for (const g of s.grupos) {if (g.tipo === 'recurrente' || g.tipo === 'diaria' || g.sim) continue; const t = (g.tareas || []).find(x => x.minDia > 0 && !isDone(x)); if (t) {firstOpen = t.id; break}}
   const arch = [];
   const groups = s.grupos.map((g, i) => {
     const l = items.filter(x => x.gid === g.id), rec = g.tipo === 'recurrente', dia = g.tipo === 'diaria', open = expanded.has(scope + g.id), lv = rec || dia || g.sim ? [l[0] ? l[0].lvl : g.prio] : [...new Set(l.map(x => x.lvl))], mix = lv.length > 1, m = rec ? g.minSem : dia ? g.minDia : 0;
@@ -947,7 +948,7 @@ function renderSubject(al, ob) {
       const k = scope + '/' + t.id, ti = t.minDia ? null : tt(t);
       const tm = !ti ? '' : `<b class="tm">${ti.spent ? 'Quedan ' + fmt(ti.left) + ' de ' + fmt(ti.m) : fmt(ti.m)}</b>${ti.m !== ti.est ? ' con tu ritmo' : ''} · `;
       const chk = g.sim ? '' : `<button type="button" class="dv-chk" data-sdone="${esc(k)}" aria-pressed="false" aria-label="Marcar hecha ${esc(t.nombre)}">${CHECK}</button>`;
-      return `<div class="si">${chk}<div class="w"><span>${esc(t.nombre)}</span><small>${tm}${t.minDia ? `Cada día hasta acabarla${t.desde ? ', desde el ' + dayLabel(t.desde) : ''}${t.det ? ' · ' : ''}` : ''}${esc(t.det)}${t.limite ? ' · hasta ' + dayLabel(t.limite) : ''}${t.dep.length ? ' · tras ' + t.dep.map(esc).join(', ') : ''}</small></div>
+      return `<div class="si">${chk}<div class="w"><span>${esc(t.nombre)}</span><small>${tm}${t.minDia ? `Cada día hasta acabarla${t.desde ? ', desde el ' + dayLabel(t.desde) : ''}${t.id !== firstOpen ? ' · <b class="wait-t">sale al acabar la anterior</b>' : ''}${t.det ? ' · ' : ''}` : ''}${esc(t.det)}${t.limite ? ' · hasta ' + dayLabel(t.limite) : ''}${t.dep.length ? ' · tras ' + t.dep.map(esc).join(', ') : ''}</small></div>
       <div class="si-ctl">${stepper({key: 'min', id: k, base: t.minDia || t.min, value: +s.mins[k] || t.minDia || t.min, step: 5, min: 5, max: 900, fmt: v => v + (t.minDia ? ' min/día' : ' min'), label: (t.minDia ? 'Minutos al día de ' : 'Minutos de ') + t.nombre, size: 'sm'})}
       ${g.sim ? '' : seg({key: 'ilvl', id: k, value: s.lvl[k] ?? t.prio ?? g.prio, options: PRIO4, label: 'Prioridad de ' + t.nombre, size: 'xs'})}${t.manual ? `<button class="icon round" data-delman="${esc(k)}" aria-label="Quitar ${esc(t.nombre)}">×</button>` : ''}</div></div>`;
     }).join('') : '';
