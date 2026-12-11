@@ -1,5 +1,9 @@
 # Historial
 
+## 3.2.1 (11 de diciembre de 2026)
+
+- Las tareas «cada día hasta acabarla» van en orden dentro de cada clase, también entre grupos: solo sale la primera sin acabar y la siguiente aparece al marcarla «Acabada». En la lista, las que esperan dicen «sale al acabar la anterior».
+
 ## Versión 3.2 (10 de diciembre de 2026)
 
 - Actualizar: un solo texto para la IA con toda la información de la clase (pruebas, fechas, temario) y sus tareas, para que corrija la configuración y reorganice las tareas conservando sus id. La ficha puede traer `grupos`. La vista previa dice qué pruebas entran, se quitan o cambian de fecha.

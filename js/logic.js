@@ -667,6 +667,10 @@ function buildItems(S,today){
           out.push({sid,subName:s.nombre,gid:'rep-'+id,gName:'Repaso',gi:999,sr,key,ti:0,tipo:'repaso',repaso:true,crono:true,name:'Repaso · '+p.nombre,det:'Repasa lo que más te cueste o haz un examen de otros años.',...tm(key,REPASO_MIN,1),base:REPASO_MIN,lvl:3,limit:addDays(x.d,1),notBefore:x.d,deps:[],done:s.done&&s.done[key]||'',pid:id,pName:p.nombre,date:dt,ex:true,imp:0,w:0,tgt:sid+'|'+id})}
       }
     }
+    /* Tareas «cada día hasta acabarla»: van en orden dentro de la clase (grupos y tareas tal como
+       están). Solo sale la primera sin acabar; la siguiente, cuando la marques «Acabada». */
+    let firstOpen='';
+    for(const g of s.grupos){if(g.tipo==='recurrente'||g.tipo==='diaria'||g.sim)continue;const t=(g.tareas||[]).find(x=>x.minDia>0&&!s.done[sid+'/'+x.id]);if(t){firstOpen=sid+'/'+t.id;break}}
     s.grupos.forEach((g,gi)=>{
       const gT=tg({prueba:g.prueba,tema:g.tema,bloque:g.bloque}),lim=minDate(g.limite,gT.lim),gk=sid+'/g:'+g.id;
       const base={sid,subName:s.nombre,gid:g.id,gName:g.nombre,gi,sr};
@@ -706,7 +710,7 @@ function buildItems(S,today){
         /* Tarea abierta: un rato cada día de estudio hasta que se marque acabada (s.done[key]).
            Cada día es su propia tarea, con clave key@AAAA-MM-DD; «Por hoy» marca solo esa. */
         if(t.minDia>0){
-          if(s.done[key])return;
+          if(s.done[key]||key!==firstOpen)return;
           const oT=tg({prueba:t.prueba||g.prueba,tema:t.tema||g.tema,bloque:t.bloque||g.bloque}),tLim=minDate(t.limite,oT.lim),from=t.desde||'';
           for(const {d} of S.app.days){
             if(d<today||(from&&d<from)||(tLim&&d>=tLim))continue;

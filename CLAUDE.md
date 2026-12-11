@@ -53,6 +53,7 @@ Plan a mano (versión 3 de `app`):
 Tareas de cada día (abiertas):
 - Una tarea con `minDia` (y `desde` opcional) en vez de `min`. En el texto de la IA: `minutos_por_dia` y `desde`.
 - `buildItems` saca una tarea por día de estudio con clave `<sid>/<id>@AAAA-MM-DD`, `open: true` y `taskKey: '<sid>/<id>'`. «Por hoy» marca `done` de la del día; «Acabada» (`closeOpen`, `finishOpen`) marca también `done[taskKey]` y deja de salir. `unmarkDone` la reabre. `startOpen` la crea desde la sesión.
+- Van en orden dentro de la clase (orden de grupos y de tareas): `buildItems` solo saca la primera sin acabar (`firstOpen`).
 - Campo nuevo y opcional: no hace falta conversión ni subir `app.v`.
 
 Tareas flexibles (sesión):

@@ -604,3 +604,13 @@ test('ficha con tareas dentro: se leen los grupos', () => {
   const r = L.parseText(JSON.stringify({formato: 'hoja-carga/2', tipo: 'asignatura', asignatura: {id: 'estructuras', nombre: 'Estructuras', creditos: 6, bloques: [{id: 'b1', nombre: 'A', temas: [{id: '1.2', nombre: 'Monocasco'}]}], pruebas: [{id: 'pei1', nombre: 'PEI1', tipo: 'parcial', fecha: '2026-11-13', bloques: ['b1'], peso_pct: 50}, {id: 'pei3', nombre: 'PEI3', tipo: 'parcial', fecha: '2027-01-15', bloques: ['b1'], peso_pct: 50}], grupos: [{id: 'mono', nombre: 'Monocasco', tema: '1.2', tipo: 'ejercicios', tareas: [{id: 'm1', nombre: 'Ej 1', minutos: 40}]}]}}));
   assert.ok(r.ok, JSON.stringify(r.errors)); assert.equal(r.kind, 'ficha'); assert.equal(r.subs[0].grupos[0].tareas[0].id, 'm1');
 });
+
+test('tareas de cada día en orden: la siguiente sale al acabar la anterior, también entre grupos', () => {
+  const S = pesoState(), s = S.subs.estructuras;
+  s.grupos.push({id: 'pa', nombre: 'Fase A', tipo: 'bloque', prio: 2, tareas: [{id: 'a1', nombre: 'Leer', det: '', min: 0, minDia: 60, limite: '', dep: []}, {id: 'a2', nombre: 'Modelo', det: '', min: 0, minDia: 60, limite: '', dep: []}]},
+    {id: 'pb', nombre: 'Fase B', tipo: 'bloque', prio: 2, tareas: [{id: 'b1', nombre: 'Controlador', det: '', min: 0, minDia: 45, limite: '', dep: []}]});
+  const open = () => [...new Set(L.buildItems(S, '2026-12-10').filter(x => x.open && x.sid === 'estructuras').map(x => x.taskKey))];
+  assert.deepEqual(open(), ['estructuras/a1']);
+  s.done['estructuras/a1'] = '2026-12-10'; assert.deepEqual(open(), ['estructuras/a2']);
+  s.done['estructuras/a2'] = '2026-12-11'; assert.deepEqual(open(), ['estructuras/b1']);
+});
