@@ -130,3 +130,5 @@ Estas respuestas las dio el usuario. No se cambian sin preguntarle.
 | Cuántas horas añadir | Debajo de Tus días. Dos propuestas como mucho. Lo que no llega ni con el máximo no cuenta para las propuestas y se explica aparte |
 | Margen de examen ya empezado | Las tareas de ese examen cuentan hasta el día de la prueba |
 | Tareas hechas | Se archivan en la asignatura; botón «Archivadas» con «Reabrir» |
+| Stress-O'meter | Barra vertical a la izquierda del gráfico de días, con tres tramos: relajado (azul, 1–4), moderado (naranja, 4–7) y alto (rojo, 7–10), y una marca en la puntuación. Cuentan el examen más cercano y los que caen hasta dos semanas después. Para cada uno, lo que queda de sus tareas y de las de los anteriores frente a tus días marcados hasta 3 días antes; manda el más justo. Un día vale la media de tus días marcados hasta esos exámenes. Sobran 7 días = 1; faltan 7 días = 10 |
+| Explicaciones | Nunca como párrafo a la vista: un icono «i» junto al título, la etiqueta o el botón, con la explicación en una burbuja al pasar el cursor (o al tocarlo en el móvil). Los datos, los avisos y las pantallas vacías siguen a la vista |

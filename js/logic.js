@@ -857,6 +857,61 @@ function allocate(S,today,opt){
   return {days,plan,rem,cap,pend,lost,late,items,study,studyBy,byKey,warn};
 }
 
+/* Stress-O'meter: cuánto aprietan los exámenes que vienen.
+   - Exámenes: los de tu camino (como el repaso de buildItems) con fecha después de hoy. Cuentan
+     el más cercano y todos los que caen hasta STRESS_WIN días después de él.
+   - Cada examen tiene su límite: la fecha menos MARGEN (o la fecha, si el margen ya empezó).
+   - Para cada examen, por orden de límite: lo que queda de sus tareas y de las de los exámenes
+     anteriores, frente a lo que queda de tus días marcados hasta su límite. Manda el más justo.
+   - Un día vale la media de horas de tus días marcados desde hoy hasta el último examen
+     (sin días marcados, «Horas si el día no tiene horario»).
+   - Escala: sobran STRESS_DAYS días = 1, faltan STRESS_DAYS días = 10, en línea recta.
+     Niveles en tercios: menos de 4 relajado, menos de 7 moderado y desde 7 alto.
+   Devuelve null si no hay exámenes por delante. */
+const STRESS_WIN=14,STRESS_DAYS=7;
+function stress(S,today,items){
+  items=items||buildItems(S,today);
+  const app=S.app,exams=new Map();
+  for(const sid of app.order){
+    const s=S.subs[sid];if(!s||s.activa===false||finished(S,s,today)||s.tipo==='proyecto'||s.tipo==='trabajo')continue;
+    const bs=(s.bloques||[]).length?s.bloques.map(b=>b.id):[''];
+    const ids=[...bs.map(b=>{const w=walk(S,s,b,today);return w.p&&w.p.id}).filter(Boolean),...s.grupos.map(g=>g.prueba).filter(Boolean)];
+    for(const id of ids){
+      const p=(s.pruebas||[]).find(x=>x.id===id),k=sid+'|'+id;
+      if(!p||exams.has(k)||p.voluntario||!EXAM_TIPOS.includes(p.tipo)||passes(s,p)===true)continue;
+      const d=pDate(S,s,p).d;if(!d||d<=today)continue;
+      const mg=addDays(d,-MARGEN);
+      exams.set(k,{sid,pid:id,name:p.nombre,subName:s.nombre,date:d,lim:today>=mg?d:mg,need:0});
+    }
+  }
+  if(!exams.size)return null;
+  const first=[...exams.values()].map(x=>x.date).sort()[0],to=addDays(first,STRESS_WIN);
+  const list=[...exams.values()].filter(x=>x.date<=to);
+  for(const it of items){
+    if(it.done||!(it.lvl>0)||it.libre||it.lib||it.repaso)continue;
+    const e=exams.get(it.sid+'|'+it.pid);if(e&&e.date<=to)e.need+=it.left;
+  }
+  /* Lo que queda de cada día marcado: horas del día menos lo ya estudiado (las tareas ya
+     descuentan lo estudiado en su «left»). */
+  const studied={};for(const x of allSegs(S))if(x.t==='d'||x.t==='r')studied[x.d]=(studied[x.d]||0)+(x.e-x.s)/60000;
+  const days=app.days.filter(x=>x.d>=today&&!app.closed[x.d]&&+x.h>0);
+  const rem=x=>Math.max(0,(+x.h)*60-(x.d===today?studied[x.d]||0:0));
+  const last=list.reduce((a,x)=>x.date>a?x.date:a,'');
+  const inWin=days.filter(x=>x.d<last);
+  const dayM=inWin.length?inWin.reduce((a,x)=>a+(+x.h)*60,0)/inWin.length:(+app.defH||4)*60;
+  list.sort((a,b)=>a.lim<b.lim?-1:a.lim>b.lim?1:a.date<b.date?-1:1);
+  let need=0,worst=null;
+  for(const e of list){
+    need+=e.need;
+    const cap=days.filter(x=>x.d<e.lim).reduce((a,x)=>a+rem(x),0);
+    e.cum=need;e.cap=cap;e.bal=cap-need;
+    if(!worst||e.bal<worst.bal)worst=e;
+  }
+  const bal=worst.bal/dayM,score=Math.min(10,Math.max(1,1+9*(STRESS_DAYS-bal)/(2*STRESS_DAYS)));
+  const level=score<4?'relajado':score<7?'moderado':'alto';
+  return {score,level,bal,dayM,worst,exams:list,from:first,to};
+}
+
 /* Objetivos */
 function ladder(S,sid,al){
   const list=al.pend.filter(p=>p.it.sid===sid).sort((a,b)=>cmpItems(a.it,b.it)),rows=[];let cum=0,miss=0;
@@ -1169,4 +1224,4 @@ function nh(x){return x%1?dec(x,2).replace(/0$/,''):String(x)}
 function hh(x){return nh(x)+' h'}
 
 
-export {keepWorked,EXAM_TIPOS,isMateria,pendingFromCal,proposeStuck,missWith,REPASO_MIN,RESCATE,specialDays,classesOn,attended,askAsis,classMins,creditHours,subEnd,freqOf,FORMATO2,MARGEN,parseV2,normFicha,normCal,matchSub,applyFicha,applyTareas,applyCal,migrateSub,cuatOf,pDate,caminoOf,pathOf,passes,walk,resolver,pendingGrades,passed,finished,cutName,mergeProposal,mergeSubs,postpone,leaveTask,OVER_LEFT,times,rhythm,segsByKey,taskList,hourly,closeOpen,finishOpen,startOpen,alerts,BRK_EVERY,BRK_LEN,dayStats,pinTask,setDayOrder,DAY_START,DAY_END,FAR,FORMATO,LVIN,LV,MIN_CHUNK,addDays,addManual,allSegs,allocate,applySub,brkK,buildItems,carryOver,changes,cleanSlots,clock,clockAt,closeLibre,closeSeg,cmpItems,dayBlocks,dec,diffSub,discardRun,emptyProgress,emptySub,endDay,exportSub,findItem,finishTask,fmt,fmtClock,freeLog,goBreak,goPause,hh,isDate,ladder,makeDay,markDone,migrateApp,minDate,monday,newState,nextKey,nextStep,nh,normalize,objectives,okWith,parseText,proposeNew,proposeStretch,pushSeg,removeManual,resumeWork,schedSlots,slotsHours,slug,startDay,startExtra,stats,studyHours,subState,switchTask,targetRow,taskCount,taskIndex,toClock,toMin,toTime,trimRun,unmarkDone,unpause,weekIdx,weeksOf,withHours};
+export {stress,STRESS_WIN,STRESS_DAYS,keepWorked,EXAM_TIPOS,isMateria,pendingFromCal,proposeStuck,missWith,REPASO_MIN,RESCATE,specialDays,classesOn,attended,askAsis,classMins,creditHours,subEnd,freqOf,FORMATO2,MARGEN,parseV2,normFicha,normCal,matchSub,applyFicha,applyTareas,applyCal,migrateSub,cuatOf,pDate,caminoOf,pathOf,passes,walk,resolver,pendingGrades,passed,finished,cutName,mergeProposal,mergeSubs,postpone,leaveTask,OVER_LEFT,times,rhythm,segsByKey,taskList,hourly,closeOpen,finishOpen,startOpen,alerts,BRK_EVERY,BRK_LEN,dayStats,pinTask,setDayOrder,DAY_START,DAY_END,FAR,FORMATO,LVIN,LV,MIN_CHUNK,addDays,addManual,allSegs,allocate,applySub,brkK,buildItems,carryOver,changes,cleanSlots,clock,clockAt,closeLibre,closeSeg,cmpItems,dayBlocks,dec,diffSub,discardRun,emptyProgress,emptySub,endDay,exportSub,findItem,finishTask,fmt,fmtClock,freeLog,goBreak,goPause,hh,isDate,ladder,makeDay,markDone,migrateApp,minDate,monday,newState,nextKey,nextStep,nh,normalize,objectives,okWith,parseText,proposeNew,proposeStretch,pushSeg,removeManual,resumeWork,schedSlots,slotsHours,slug,startDay,startExtra,stats,studyHours,subState,switchTask,targetRow,taskCount,taskIndex,toClock,toMin,toTime,trimRun,unmarkDone,unpause,weekIdx,weeksOf,withHours};

@@ -612,3 +612,28 @@ test('tareas de cada día en orden: la siguiente sale al acabar la anterior, tam
   s.done['estructuras/a1'] = '2026-12-10'; assert.deepEqual(open(), ['estructuras/a2']);
   s.done['estructuras/a2'] = '2026-12-11'; assert.deepEqual(open(), ['estructuras/b1']);
 });
+
+test("Stress-O'meter: exámenes cercanos, el más justo manda y escala de 1 a 10", () => {
+  const S = pesoState(), r = L.stress(S, '2026-12-09');
+  assert.deepEqual(r.exams.map(e => e.pid), ['pei2'], 'la final de Fluidos (14 ene) cae fuera de las dos semanas');
+  const e = r.exams[0];
+  assert.equal(e.lim, '2026-12-15'); assert.equal(e.cap, 6 * 300, '6 días de 5 h antes del margen');
+  assert.ok(e.need >= 8 * 60, 'cuenta las tareas de la PEI2: ' + e.need);
+  assert.equal(r.dayM, 300);
+  assert.ok(Math.abs(r.score - (1 + 9 * (7 - (1800 - e.need) / 300) / 14)) < 1e-9);
+  // Días de media hora: faltan más de 7 días de media hora, así que se queda en 10.
+  S.app.days = S.app.days.map(x => ({...x, h: .5}));
+  const t = L.stress(S, '2026-12-09');
+  assert.equal(t.dayM, 30); assert.ok(t.bal < -7, 'faltan ' + t.bal + ' días'); assert.equal(t.score, 10); assert.equal(t.level, 'alto');
+  // Mucho tiempo: empezando el 1 de diciembre sobran más de 7 días.
+  S.app.days = []; for (let d = '2026-12-01'; d <= '2027-01-20'; d = L.addDays(d, 1)) S.app.days.push({d, h: 8});
+  const l = L.stress(S, '2026-12-01');
+  assert.equal(l.score, 1); assert.equal(l.level, 'relajado');
+  // Con la Fluidos a menos de dos semanas de la PEI2 entran las dos, y su límite cuenta lo de ambas.
+  S.subs.fluidos.fechas = {final: '2026-12-28'};
+  const b = L.stress(S, '2026-12-01');
+  assert.deepEqual(b.exams.map(x => x.pid), ['pei2', 'final']);
+  assert.equal(b.exams[1].cum, b.exams[0].need + b.exams[1].need);
+  // Sin exámenes por delante.
+  assert.equal(L.stress(S, '2027-02-01'), null);
+});
