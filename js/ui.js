@@ -245,11 +245,10 @@ function dayLine(n, past) {
 /* Stress-O'meter, a la izquierda del gráfico de días: tres tramos (relajado, moderado, alto) y
    una marca a la altura de la puntuación de L.stress (de 1 a 10). */
 const STRESS_LV = {relajado: 'Relajado', moderado: 'Moderado', alto: 'Alto'};
-function stressMeter(al) {
+function stressData(al) {
   const r = L.stress(S, TODAY, al.items);
-  if (!r) return `<div class="stm none"><div class="stm-h">Estrés${ayuda('Mide cuánto aprietan los exámenes que vienen. Ahora no tienes ninguno con fecha por delante.')}</div>
-    <div class="stm-bar" role="img" aria-label="Stress-O'meter: sin exámenes por delante"><i class="hi"></i><i class="mid"></i><i class="lo"></i></div><div class="stm-l"><span>Sin exámenes</span></div></div>`;
-  const w = r.worst, dh = fmt(r.dayM), sc = dec(r.score, 1), days = Math.abs(r.bal), dd = dec(days, 1).replace(/,0$/, '');
+  if (!r) return {r, tip: 'Mide cuánto aprietan los exámenes que vienen. Ahora no tienes ninguno con fecha por delante.'};
+  const w = r.worst, dh = fmt(r.dayM), days = Math.abs(r.bal), dd = dec(days, 1).replace(/,0$/, '');
   const names = r.exams.map(e => `${e.name} de ${e.subName} (${dayLabel(e.date, {weekday: undefined})})`);
   const ex = names.length > 1 ? names.slice(0, -1).join(', ') + ' y ' + names[names.length - 1] : names[0];
   const how = w.bal >= 0 ? `sobran ${fmt(w.bal)}` : `faltan ${fmt(-w.bal)}`;
@@ -257,10 +256,26 @@ function stressMeter(al) {
     `Compara lo que queda de sus tareas con tus días marcados hasta ${L.MARGEN} días antes de cada uno. ` +
     `El más justo, ${w.name} de ${w.subName}: ${how} (${dd} ${days === 1 ? 'día' : 'días'} de ${dh}). ` +
     `1 = sobran 7 días; 10 = faltan 7.`;
-  const pos = (r.score - 1) / 9 * 100;
+  return {r, tip};
+}
+function stressMeter(al) {
+  const {r, tip} = stressData(al);
+  if (!r) return `<div class="stm none"><div class="stm-h">Estrés${ayuda(tip)}</div>
+    <div class="stm-bar" role="img" aria-label="Stress-O'meter: sin exámenes por delante"><i class="hi"></i><i class="mid"></i><i class="lo"></i></div><div class="stm-l"><span>Sin exámenes</span></div></div>`;
+  const sc = dec(r.score, 1), pos = (r.score - 1) / 9 * 100;
   return `<div class="stm lv-${r.level}"><div class="stm-h">Estrés${ayuda(tip)}</div>
     <div class="stm-bar" role="meter" aria-valuemin="1" aria-valuemax="10" aria-valuenow="${r.score.toFixed(1)}" aria-label="Stress-O'meter: ${STRESS_LV[r.level]}, ${sc} de 10"><i class="hi"></i><i class="mid"></i><i class="lo"></i><span class="stm-mk" style="bottom:${pos.toFixed(1)}%"></span></div>
     <div class="stm-l"><b class="num">${sc}</b><span>${STRESS_LV[r.level]}</span></div></div>`;
+}
+/* Versión simplificada: el mismo medidor en horizontal (relajado a la izquierda, alto a la derecha). */
+function stressMeterH(al) {
+  const {r, tip} = stressData(al);
+  const head = `<div class="stmh-h"><b>Estrés</b>${ayuda(tip)}`;
+  if (!r) return `<div class="stmh none">${head}<span class="stmh-v">Sin exámenes</span></div>
+    <div class="stmh-bar" role="img" aria-label="Stress-O'meter: sin exámenes por delante"><i class="lo"></i><i class="mid"></i><i class="hi"></i></div></div>`;
+  const sc = dec(r.score, 1), pos = (r.score - 1) / 9 * 100;
+  return `<div class="stmh lv-${r.level}">${head}<span class="stmh-v"><b class="num">${sc}</b> ${STRESS_LV[r.level]}</span></div>
+    <div class="stmh-bar" role="meter" aria-valuemin="1" aria-valuemax="10" aria-valuenow="${r.score.toFixed(1)}" aria-label="Stress-O'meter: ${STRESS_LV[r.level]}, ${sc} de 10"><i class="lo"></i><i class="mid"></i><i class="hi"></i><span class="stmh-mk" style="left:${pos.toFixed(1)}%"></span></div></div>`;
 }
 function renderChart(al, ob) {
   const n = chartN, dates = [...Array(n)].map((_, i) => L.addDays(chartStart, i)), byDay = {};
@@ -430,6 +445,7 @@ function renderSimpleDay(al) {
     <div class="sp-head"><button type="button" class="icon round" data-spgo="-1" aria-label="Día anterior">‹</button>
       <div class="sp-date"><b>${isToday ? 'Hoy' : wd[0].toUpperCase() + wd.slice(1)}</b><span>${dayLabel(d, {weekday: isToday ? 'long' : undefined, month: 'long'})}</span></div>
       <button type="button" class="icon round" data-spgo="1" aria-label="Día siguiente">›</button></div>
+    ${isToday ? stressMeterH(al) : ''}
     ${isToday ? '' : '<div class="sp-back"><button type="button" class="btn ghost sm" data-spgo="0">Volver a hoy</button></div>'}
     ${p.x ? `<div class="sp-sum"><div><b>${fmt(showReal ? real : planM)}</b><span>${showReal ? 'de estudio' + (planM ? ' de ' + fmt(planM) + ' previstas' : '') : 'previstas'}${p.slots ? ' · ' + p.slots : ''}</span></div><div class="sp-prog" role="img" aria-label="${pct} % de las tareas hechas"><i style="width:${pct}%"></i></div><small>${done.length} de ${p.rows.length} ${p.rows.length === 1 ? 'tarea hecha' : 'tareas hechas'}${p.free ? ' · libre ' + fmt(p.free) : ''}</small></div>` : ''}
     ${cta}${classesBlock(d, isToday && p.closed && L.askAsis(S, d))}${list}${p.bar}</div>`;

@@ -78,7 +78,7 @@ Modelo de asignaturas (versión 5 de `app`):
 
 Versión simplificada (móvil):
 - Se activa por dispositivo con `uiPref.simple` (también en `la-hoja-ui`). `render()` llama a `renderSimple` y oculta la versión completa.
-- Pantallas según `sp`: `'dia'` (`renderSimpleDay`, usa `dayView` y la lista de `dayViewModal(al, true)`), `'sesion'` (`renderSimpleSession`, mismos `data-act` que la sesión completa) y `'resumen'` (`renderSimpleSummary`, con `dayStats` de `logic.js` y las gráficas de `stChart`).
+- Pantallas según `sp`: `'dia'` (`renderSimpleDay`, usa `dayView` y la lista de `dayViewModal(al, true)`; en hoy, el Stress-O'meter en horizontal con `stressMeterH`, que comparte el cálculo y la ayuda con `stressMeter` vía `stressData`), `'sesion'` (`renderSimpleSession`, mismos `data-act` que la sesión completa) y `'resumen'` (`renderSimpleSummary`, con `dayStats` de `logic.js` y las gráficas de `stChart`).
 - Cambiar de día: `spGo`, botones `data-spgo` y deslizar (eventos táctiles).
 
 Sesión y avisos:
