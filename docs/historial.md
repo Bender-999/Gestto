@@ -1,5 +1,9 @@
 # Historial
 
+## 3.2.3 (12 de diciembre de 2026)
+
+- Versión simplificada: el Stress-O'meter sale en la pantalla de hoy, debajo de la fecha, como barra horizontal (azul, naranja y rojo de izquierda a derecha) con la cifra, el nivel y el mismo icono de ayuda.
+
 ## 3.2.2 (11 de diciembre de 2026)
 
 - Stress-O'meter a la izquierda del gráfico de días: de 1 a 10 según cuánto aprietan los exámenes de las dos próximas semanas (desde el más cercano). Azul relajado, naranja moderado y rojo alto. El icono explica qué exámenes cuentan y cuál es el más justo.
