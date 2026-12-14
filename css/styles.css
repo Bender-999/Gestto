@@ -1113,8 +1113,8 @@ body.foc .snav{display:none}
 .sn-more:hover{color:var(--ink);background:var(--track)}
 .add-h{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px}
 .add-h h1{font-size:clamp(28px,4vw,36px)}
-.sth{display:flex;align-items:center;gap:12px}
-.sth-n{flex:none;width:28px;height:28px;border-radius:50%;background:var(--track);display:flex;align-items:center;justify-content:center;font-size:13px}
+.steph{display:flex;align-items:center;gap:12px}
+.steph-n{flex:none;width:28px;height:28px;border-radius:50%;background:var(--track);display:flex;align-items:center;justify-content:center;font-size:13px}
 .tcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px}
 .tcard{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:18px;border:1px solid var(--line);border-radius:var(--r-l);background:var(--bg);text-align:left;cursor:pointer;color:var(--ink)}
 .tcard:hover{border-color:var(--muted)}
