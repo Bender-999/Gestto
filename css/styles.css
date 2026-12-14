@@ -209,6 +209,20 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px;margin:0;accent-co
 .sp-navw .sz svg{width:22px;height:48px;margin:0 6px}
 .sp-navw .sz .lb{display:none}
 @media (prefers-reduced-motion:reduce){.sz,.snow{transition:none}}
+/* Botones de control: con ratón, solo al pasar por encima; suben desde abajo, primero la fila
+   grande y luego la pequeña. La fila más cerca del ratón crece y la otra se encoge y se aclara. */
+.ctl{display:grid;gap:10px;justify-items:center;padding:16px 28px 10px;margin-top:-8px;max-width:100%}
+.ctl .actions{padding-top:0}
+@media (hover:hover){
+  .ctl .actions{gap:14px}
+  .ctl .flex-acts{gap:18px}
+  .ctl>*{opacity:0;transform:translateY(40px);transition:opacity .28s ease,transform .28s cubic-bezier(.2,.7,.2,1)}
+  .ctl:hover>*,.ctl:focus-within>*{opacity:1;transform:none}
+  .ctl:hover>.flex-acts,.ctl:focus-within>.flex-acts{transition-delay:.1s}
+  .ctl .actions .btn{scale:var(--sa,1);opacity:var(--oa,1);transition:scale .14s ease,opacity .14s ease}
+  .ctl .flex-acts .btn{scale:var(--sb,1);opacity:var(--ob,.85);transition:scale .14s ease,opacity .14s ease}
+}
+@media (hover:hover) and (prefers-reduced-motion:reduce){.ctl>*{transform:none;transition:opacity .15s}.ctl .btn{transition:none}}
 /* La tarea en curso, arriba en pequeño, mientras se mira otra. */
 .snow{display:flex;align-items:center;gap:10px;max-width:100%;min-height:40px;padding:6px 14px 6px 12px;border:1.5px solid currentColor;border-radius:999px;background:transparent;color:inherit;opacity:.55;cursor:pointer;font-size:13px;line-height:1.25;transition:opacity .15s}
 .snow:hover,.snow:focus-visible{opacity:1}
