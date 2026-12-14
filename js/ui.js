@@ -483,14 +483,17 @@ function taskPicker(pend) {
 }
 function renderSimpleSession(al) {
   const r = S.app.run, it = runItem(), ph = r.phase, brk = ph === 'break', pa = ph === 'pause', op = it && it.open;
-  const B = (act, label, cls = '') => `<button type="button" class="sp-btn ${cls}" data-act="${act}">${label}</button>`;
+  /* Botones con signos: el principal arriba, a lo ancho; los demás en una fila debajo. */
+  const B = (act, ic, label, cls = '') => `<button type="button" class="sp-btn sp-ic ${cls}" data-act="${act}" aria-label="${label}" title="${label}">${ICON(ic)}</button>`;
+  const row = (main, ...rest) => main + `<div class="sp-icr">${rest.join('')}</div>`;
   let acts;
-  if (pa) acts = B('unpause', 'Reanudar', 'main') + B('end', 'Acabar día', 'ghost');
-  else if (parar) acts = B('pause', 'Pausa', 'main') + B('end', 'Acabar día', 'alt') + B('noparar', 'Cancelar', 'ghost');
-  else if (ph === 'free') acts = `<button type="button" class="sp-btn main" data-showextra="1">Tarea fuera del plan</button>` + B('parar', 'Parar', 'ghost');
-  else if (brk) acts = B('resume', 'Reanudar', 'main') + B('parar', 'Parar', 'ghost');
-  else if (op) acts = B('next', 'Por hoy', 'main') + B('finopen', 'Acabada', 'alt') + B('break', 'Descanso', 'alt') + B('parar', 'Parar', 'ghost');
-  else acts = B('next', 'Tarea hecha', 'main') + B('break', 'Descanso', 'alt') + B('parar', 'Parar', 'ghost');
+  if (pa) acts = row(B('unpause', 'play', 'Reanudar', 'main'), B('end', 'flag', 'Acabar día', 'ghost'));
+  else if (parar) acts = row(B('pause', 'pause', 'Pausa', 'main'), B('end', 'flag', 'Acabar día', 'alt'), B('noparar', 'x', 'Cancelar', 'ghost'));
+  else if (ph === 'free') acts = `<button type="button" class="sp-btn main" data-showextra="1">Tarea fuera del plan</button>` + row('', B('parar', 'stop', 'Parar', 'ghost'));
+  else if (brk) acts = row(B('resume', 'play', 'Reanudar', 'main'), B('next', 'check', op ? 'Hecha por hoy' : 'Tarea hecha', 'alt'), B('parar', 'stop', 'Parar', 'ghost'));
+  else if (op) acts = row(B('next', 'check', 'Hecha por hoy', 'main'), B('finopen', 'check2', 'Acabada del todo', 'alt'), B('break', 'cup', 'Descanso', 'alt'), B('parar', 'stop', 'Parar', 'ghost'));
+  else acts = row(B('next', 'check', 'Tarea hecha', 'main'), B('break', 'cup', 'Descanso', 'alt'), B('parar', 'stop', 'Parar', 'ghost'));
+  const fx = pa || parar ? '' : flexActs(it, ph, 'sp-flex sp-ic').replace(/data-act="(\w+)">([^<]+)</g, (m, a, l) => `data-act="${a}" aria-label="${l}" title="${l}">${ICON({medias: 'half', dada: 'checkc', saltar: 'skip'}[a])}<`);
   const pend = al.pend.filter(p => p.it.key !== r.key), nxt = L.nextKey(S, r.day, r.sid, r.key), n = navState(al), nb = n && n.browsing ? navBody(n, true) : null;
   const stale = r.day < TODAY ? `<div class="banner"><span>Esta sesión sigue abierta desde el ${dayLabel(r.day)}.</span><div class="row-btns"><button class="btn alt sm" data-act="carry">Seguir hoy</button><button class="btn alt sm" data-act="discard">Cerrarla sin contar el último tramo</button></div></div>` : '';
   const more = spMore ? `<div class="sp-more">
@@ -499,10 +502,10 @@ function renderSimpleSession(al) {
   $('main').innerHTML = stale + `<div class="sp-ses" data-phase="${ph === 'free' ? '' : ph}">
     <div class="sp-ses-top"><button type="button" class="btn ghost sm" data-sp="dia">‹ Día</button><span class="state"><i></i>${STATE[ph]}</span><button type="button" class="btn ghost sm" data-spmore="1" aria-expanded="${spMore}">Más</button></div>
     ${more}
-    <div class="sp-navw${n ? ' has-nav' : ''}" data-sesswipe="1">${navZones(n)}<div class="sp-ses-main">${nb ? nb.main : `<div class="sp-ses-sub">${it ? sw(it.sid) + esc(it.subName) : ''}</div><h2>${it ? esc(it.name) : 'Has acabado lo previsto'}</h2>
+    <div class="sp-navw" data-sesswipe="1"><div class="sp-ses-main">${nb ? nb.main : `<div class="sp-ses-sub">${it ? sw(it.sid) + esc(it.subName) : ''}</div><h2>${it ? esc(it.name) : 'Has acabado lo previsto'}</h2>
     <button type="button" class="big" id="bigT" data-fs="1" aria-label="Pantalla completa: activar o quitar"></button><div class="bigsub" id="bigS"></div>`}</div></div>
     ${navDots(n)}
-    <div class="sp-acts">${nb ? nb.acts : acts + (pa || parar ? '' : flexActs(it, ph, 'sp-flex'))}</div>
+    <div class="sp-acts">${nb ? nb.acts : acts + fx}</div>
     <div class="sp-today"><span>Hoy <b id="miStudy"></b></span><span>Descanso <b id="miBreak"></b></span></div>
     ${nxt ? `<p class="sub sp-next">Después: ${esc(nxt.subName)} · ${esc(nxt.name)}</p>` : ''}
     ${showExtra || !it ? extraForm() : ''}</div>`;
@@ -1109,7 +1112,10 @@ function navState(al) {
   if (!r || !r.key || parar || r.phase === 'free') {sesNav = null; return null}
   const rows = [], seen = new Set();
   for (const x of al.plan[r.day] || []) if (!seen.has(x.it.key)) {seen.add(x.it.key); rows.push({it: x.it, m: x.m, done: !!x.done})}
-  if (!seen.has(r.key)) {const it = runItem(); if (!it) return null; let j = rows.findIndex(x => !x.done); if (j < 0) j = rows.length; rows.splice(j, 0, {it, m: it.m, done: false})}
+  let curRow = rows.find(x => x.it.key === r.key);
+  if (!curRow) {const it = runItem(); if (!it) return null; curRow = {it, m: it.m, done: false}}
+  /* Hacia atrás, las hechas (o dadas por hechas) de hoy; hacia delante, solo las pendientes. */
+  rows.splice(0, rows.length, ...rows.filter(x => x.done && x !== curRow), curRow, ...rows.filter(x => !x.done && x !== curRow));
   if (rows.length < 2) {sesNav = null; return null}
   const cur = rows.findIndex(x => x.it.key === r.key);
   let sel = sesNav ? rows.findIndex(x => x.it.key === sesNav) : cur;
@@ -1120,6 +1126,17 @@ function navStep(k) {
   const n = navNow, t = n && n.rows[n.sel + k]; if (!t) return;
   sesNav = t.it.key === S.app.run.key ? null : t.it.key; render();
 }
+/* Signos de los botones de la sesión en la versión simplificada. */
+const ICONS = {
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', check2: '<path d="M2.5 12.5l4.5 4.5 9-9.5M11 16.5l.5.5 10-10"/>',
+  checkc: '<circle cx="12" cy="12" r="9"/><path d="M8 12.3l3 3 5-5.6"/>', half: '<circle cx="12" cy="12" r="9"/><path d="M12 3v18" /><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/>',
+  skip: '<path d="M5 6l7 6-7 6zM13 6l7 6-7 6z" fill="currentColor" stroke-linejoin="round"/>',
+  cup: '<path d="M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM16 10.5h1.5a2.5 2.5 0 0 1 0 5H16M8 3.5c-.8 1 .8 2 0 3M12 3.5c-.8 1 .8 2 0 3"/>',
+  stop: '<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/>', play: '<path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke-linejoin="round"/>',
+  pause: '<path d="M8 5.5v13M16 5.5v13" stroke-width="3.2"/>', flag: '<path d="M6 21V4M6 4.5h11l-2.5 4 2.5 4H6"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  back: '<path d="M9 7L4 12l5 5M4.5 12H15a5 5 0 0 1 0 10h-2"/>', reopen: '<path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5"/>'
+};
+const ICON = k => `<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k] || ''}</svg>`;
 const NAV_ARROW = d => `<svg viewBox="0 0 44 88" aria-hidden="true"><path d="${d > 0 ? 'M12 8 L34 44 L12 80' : 'M32 8 L10 44 L32 80'}" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 function navZones(n) {
   if (!n) return '';
@@ -1135,7 +1152,9 @@ const bigMin = m => {m = Math.max(0, Math.round(m)); return m < 60 ? `${m}<small
 function navBody(n, simple) {
   const r = S.app.run, cur = n.rows[n.cur].it, x = n.rows[n.sel], it = x.it, before = n.sel < n.cur;
   let lbl, sub, big;
-  if (x.done) {const sp = it.spent || x.m; lbl = 'Hecha'; big = sp; sub = `${fmt(sp)} estudiados de ${fmt(it.m)} previstos`}
+  const dada = x.done && S.subs[it.sid] && S.subs[it.sid].norit && S.subs[it.sid].norit[it.key] === 'dada';
+  if (dada) {lbl = 'Dada por hecha'; big = it.spent || 0; sub = it.spent ? `${fmt(it.spent)} estudiados` : 'Sin tiempo estudiado'}
+  else if (x.done) {const sp = it.spent || x.m; lbl = 'Hecha'; big = sp; sub = `${fmt(sp)} estudiados de ${fmt(it.m)} previstos`}
   else {
     lbl = before ? 'Pendiente' : n.sel === n.cur + 1 ? 'La siguiente' : 'Más adelante'; big = x.m;
     if (before) sub = 'Prevista para hoy';
@@ -1147,11 +1166,11 @@ function navBody(n, simple) {
   }
   const back = `data-sesnav="${esc(cur.key)}"`, go = `data-set="switchTask" data-val="${esc(it.key)}"`, re = `data-sdone="${esc(it.key)}"`;
   const acts = simple
-    ? (x.done ? `<button type="button" class="sp-btn main" ${back}>Volver a la actual</button><button type="button" class="sp-btn ghost" ${re}>Reabrir</button>` : `<button type="button" class="sp-btn main" ${go}>Empezar esta</button><button type="button" class="sp-btn alt" ${back}>Volver a la actual</button>`)
+    ? (x.done ? `<button type="button" class="sp-btn sp-ic main" ${back} aria-label="Volver a la actual" title="Volver a la actual">${ICON('back')}</button><div class="sp-icr"><button type="button" class="sp-btn sp-ic ghost" ${re} aria-label="Reabrir" title="Reabrir">${ICON('reopen')}</button></div>` : `<button type="button" class="sp-btn sp-ic main" ${go} aria-label="Empezar esta" title="Empezar esta">${ICON('play')}</button><div class="sp-icr"><button type="button" class="sp-btn sp-ic alt" ${back} aria-label="Volver a la actual" title="Volver a la actual">${ICON('back')}</button></div>`)
     : (x.done ? `<button type="button" class="btn alt" ${back}>Volver a la actual</button><button type="button" class="btn ghost" ${re}>Reabrir</button>` : `<button type="button" class="btn" ${go}>Empezar esta</button><button type="button" class="btn alt" ${back}>Volver a la actual</button>`);
   const now = `<button type="button" class="snow" ${back} aria-label="Volver a la tarea en curso"><i></i><span class="k">${STATE[r.phase]}</span><span class="n">${esc(cur.subName)} · ${esc(cur.name)}</span><span class="t" id="nowT"></span></button>`;
   const main = `${now}<span class="stag">${lbl}</span><div class="phase">${esc(it.subName)}</div><h2>${esc(it.name)}</h2>${it.det ? `<p>${esc(it.det)}</p>` : ''}<div class="big">${bigMin(big)}</div><div class="bigsub">${esc(sub)}</div>`;
-  return simple ? {main, acts} : `${main}<div class="actions">${acts}</div>`;
+  return simple ? {main, acts} : `${main}<div class="ctl" data-ctl="1"><div class="actions">${acts}</div></div>`;
 }
 function renderSession(al) {
   const v = $('main'), r = S.app.run, now = Date.now();

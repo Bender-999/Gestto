@@ -1,5 +1,11 @@
 # Historial
 
+## 3.2.9 (14 de diciembre de 2026)
+
+- Sesión: hacia la derecha solo salen tareas pendientes; las hechas (o dadas por hechas) de hoy quedan hacia atrás. Una dada por hecha se marca así.
+- Sesión en el ordenador: con los botones escondidos, el cronómetro es más grande y encoge a la vez que suben los botones. «Volver a la actual» y «Reabrir» también salen al pasar el ratón.
+- Móvil: sin flechas en la sesión, solo se desliza el dedo. Versión simplificada: los botones de la sesión llevan signos en vez de texto (✓ hecha, taza de descanso, ■ parar, ▶ reanudar…), con el nombre al mantener o con el lector de pantalla. En horizontal vuelve a caber todo en una pantalla: cronómetro a la izquierda y botones a la derecha.
+
 ## 3.2.8 (14 de diciembre de 2026)
 
 - Sesión en el ordenador: los botones de control (Tarea acabada, Descanso, Parar y la fila de Dejar a medias, Dar por hecha y Saltar por ahora) solo salen al pasar el ratón por su sitio. Suben desde abajo, primero la fila grande y luego la pequeña. La fila más cerca del ratón crece y la otra se hace más pequeña y transparente. Sin ratón (iPhone) se ven siempre.
