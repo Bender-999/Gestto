@@ -35,6 +35,7 @@ if (!uiPref.dev) {uiPref.dev = Math.random().toString(36).slice(2, 10); saveUi()
 /* Sesión a pantalla completa: el recuadro de la sesión con sus botones, sin lo de debajo.
    Se entra y se sale tocando el cronómetro, o con Esc. */
 let fsOn = false;
+let sesNav = null, navNow = null;
 function fsEnter() {
   fsOn = true; document.body.classList.add('fs-on'); render();
   const el = document.documentElement;
@@ -490,7 +491,7 @@ function renderSimpleSession(al) {
   else if (brk) acts = B('resume', 'Reanudar', 'main') + B('parar', 'Parar', 'ghost');
   else if (op) acts = B('next', 'Por hoy', 'main') + B('finopen', 'Acabada', 'alt') + B('break', 'Descanso', 'alt') + B('parar', 'Parar', 'ghost');
   else acts = B('next', 'Tarea hecha', 'main') + B('break', 'Descanso', 'alt') + B('parar', 'Parar', 'ghost');
-  const pend = al.pend.filter(p => p.it.key !== r.key), nxt = L.nextKey(S, r.day, r.sid, r.key);
+  const pend = al.pend.filter(p => p.it.key !== r.key), nxt = L.nextKey(S, r.day, r.sid, r.key), n = navState(al), nb = n && n.browsing ? navBody(n, true) : null;
   const stale = r.day < TODAY ? `<div class="banner"><span>Esta sesión sigue abierta desde el ${dayLabel(r.day)}.</span><div class="row-btns"><button class="btn alt sm" data-act="carry">Seguir hoy</button><button class="btn alt sm" data-act="discard">Cerrarla sin contar el último tramo</button></div></div>` : '';
   const more = spMore ? `<div class="sp-more">
       ${it ? `<button type="button" class="btn ghost" data-showextra="1">Tarea fuera del plan</button><button type="button" class="btn ghost" data-act="minus5">Quitar 5 min a este tramo</button>` : ''}
@@ -498,9 +499,10 @@ function renderSimpleSession(al) {
   $('main').innerHTML = stale + `<div class="sp-ses" data-phase="${ph === 'free' ? '' : ph}">
     <div class="sp-ses-top"><button type="button" class="btn ghost sm" data-sp="dia">‹ Día</button><span class="state"><i></i>${STATE[ph]}</span><button type="button" class="btn ghost sm" data-spmore="1" aria-expanded="${spMore}">Más</button></div>
     ${more}
-    <div class="sp-ses-main"><div class="sp-ses-sub">${it ? sw(it.sid) + esc(it.subName) : ''}</div><h2>${it ? esc(it.name) : 'Has acabado lo previsto'}</h2>
-    <button type="button" class="big" id="bigT" data-fs="1" aria-label="Pantalla completa: activar o quitar"></button><div class="bigsub" id="bigS"></div></div>
-    <div class="sp-acts">${acts}${pa || parar ? '' : flexActs(it, ph, 'sp-flex')}</div>
+    <div class="sp-navw${n ? ' has-nav' : ''}" data-sesswipe="1">${navZones(n)}<div class="sp-ses-main">${nb ? nb.main : `<div class="sp-ses-sub">${it ? sw(it.sid) + esc(it.subName) : ''}</div><h2>${it ? esc(it.name) : 'Has acabado lo previsto'}</h2>
+    <button type="button" class="big" id="bigT" data-fs="1" aria-label="Pantalla completa: activar o quitar"></button><div class="bigsub" id="bigS"></div>`}</div></div>
+    ${navDots(n)}
+    <div class="sp-acts">${nb ? nb.acts : acts + (pa || parar ? '' : flexActs(it, ph, 'sp-flex'))}</div>
     <div class="sp-today"><span>Hoy <b id="miStudy"></b></span><span>Descanso <b id="miBreak"></b></span></div>
     ${nxt ? `<p class="sub sp-next">Después: ${esc(nxt.subName)} · ${esc(nxt.name)}</p>` : ''}
     ${showExtra || !it ? extraForm() : ''}</div>`;
@@ -1099,6 +1101,58 @@ function extraForm() {
    ${dia ? `<div class="field"><span class="lbl">Rato al día</span>${stepper({key: 'exMin', value: ex.min, step: 5, min: 5, max: 600, fmt: v => v + ' min al día', label: 'Minutos al día'})}</div>` : ''}
    <div class="row-btns"><button class="btn" data-extra="1">${dia ? 'Empezar' : 'Empezar con cronómetro'}</button><span class="status neg">${esc(formErr)}</span></div></div>`;
 }
+/* Moverse por las tareas del día en la sesión sin acabar la que está en curso. sesNav es la
+   clave de la tarea que se está mirando (null: la actual). navNow guarda lo último pintado
+   para las teclas ← → y el deslizar. Las dos variables están arriba, con el resto. */
+function navState(al) {
+  const r = S.app.run; navNow = null;
+  if (!r || !r.key || parar || r.phase === 'free') {sesNav = null; return null}
+  const rows = [], seen = new Set();
+  for (const x of al.plan[r.day] || []) if (!seen.has(x.it.key)) {seen.add(x.it.key); rows.push({it: x.it, m: x.m, done: !!x.done})}
+  if (!seen.has(r.key)) {const it = runItem(); if (!it) return null; let j = rows.findIndex(x => !x.done); if (j < 0) j = rows.length; rows.splice(j, 0, {it, m: it.m, done: false})}
+  if (rows.length < 2) {sesNav = null; return null}
+  const cur = rows.findIndex(x => x.it.key === r.key);
+  let sel = sesNav ? rows.findIndex(x => x.it.key === sesNav) : cur;
+  if (sel < 0 || sel === cur) {sesNav = null; sel = cur}
+  return navNow = {rows, cur, sel, browsing: sel !== cur};
+}
+function navStep(k) {
+  const n = navNow, t = n && n.rows[n.sel + k]; if (!t) return;
+  sesNav = t.it.key === S.app.run.key ? null : t.it.key; render();
+}
+const NAV_ARROW = d => `<svg viewBox="0 0 44 88" aria-hidden="true"><path d="${d > 0 ? 'M12 8 L34 44 L12 80' : 'M32 8 L10 44 L32 80'}" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+function navZones(n) {
+  if (!n) return '';
+  const z = (k, x, lbl) => x ? `<button type="button" class="sz ${k < 0 ? 'l' : 'r'}" data-sesnav="${esc(x.it.key)}" aria-label="${lbl}: ${esc(x.it.subName + ' · ' + x.it.name)}">${NAV_ARROW(k)}<span class="lb">${esc(x.it.subName)}</span></button>` : '';
+  return z(-1, n.rows[n.sel - 1], 'Tarea anterior') + z(1, n.rows[n.sel + 1], 'Tarea siguiente');
+}
+function navDots(n) {
+  if (!n || n.rows.length > 16) return '';
+  return `<div class="sdots" role="group" aria-label="Tareas de hoy">${n.rows.map((x, i) => `<button type="button" data-sesnav="${esc(x.it.key)}" class="${x.done ? 'done' : ''}${i === n.cur ? ' cur' : ''}${i === n.sel && n.browsing ? ' sel' : ''}" aria-label="${esc(x.it.subName + ' · ' + x.it.name)}${i === n.cur ? ' (en curso)' : x.done ? ' (hecha)' : ''}"></button>`).join('')}</div>`;
+}
+/* Minutos en grande: «35 min» o «1 h 30». */
+const bigMin = m => {m = Math.max(0, Math.round(m)); return m < 60 ? `${m}<small>min</small>` : `${Math.floor(m / 60)}<small>h</small>${m % 60 ? pad(m % 60) : ''}`};
+function navBody(n, simple) {
+  const r = S.app.run, cur = n.rows[n.cur].it, x = n.rows[n.sel], it = x.it, before = n.sel < n.cur;
+  let lbl, sub, big;
+  if (x.done) {const sp = it.spent || x.m; lbl = 'Hecha'; big = sp; sub = `${fmt(sp)} estudiados de ${fmt(it.m)} previstos`}
+  else {
+    lbl = before ? 'Pendiente' : n.sel === n.cur + 1 ? 'La siguiente' : 'Más adelante'; big = x.m;
+    if (before) sub = 'Prevista para hoy';
+    else {
+      const ahead = Math.max(0, cur.left || 0) + n.rows.slice(n.cur + 1, n.sel).filter(y => !y.done).reduce((a, y) => a + y.m, 0);
+      const at = new Date(Date.now() + ahead * 60000);
+      sub = `Prevista para hoy · empezarías hacia las ${pad(at.getHours())}:${pad(at.getMinutes())}`;
+    }
+  }
+  const back = `data-sesnav="${esc(cur.key)}"`, go = `data-set="switchTask" data-val="${esc(it.key)}"`, re = `data-sdone="${esc(it.key)}"`;
+  const acts = simple
+    ? (x.done ? `<button type="button" class="sp-btn main" ${back}>Volver a la actual</button><button type="button" class="sp-btn ghost" ${re}>Reabrir</button>` : `<button type="button" class="sp-btn main" ${go}>Empezar esta</button><button type="button" class="sp-btn alt" ${back}>Volver a la actual</button>`)
+    : (x.done ? `<button type="button" class="btn alt" ${back}>Volver a la actual</button><button type="button" class="btn ghost" ${re}>Reabrir</button>` : `<button type="button" class="btn" ${go}>Empezar esta</button><button type="button" class="btn alt" ${back}>Volver a la actual</button>`);
+  const now = `<button type="button" class="snow" ${back} aria-label="Volver a la tarea en curso"><i></i><span class="k">${STATE[r.phase]}</span><span class="n">${esc(cur.subName)} · ${esc(cur.name)}</span><span class="t" id="nowT"></span></button>`;
+  const main = `${now}<span class="stag">${lbl}</span><div class="phase">${esc(it.subName)}</div><h2>${esc(it.name)}</h2>${it.det ? `<p>${esc(it.det)}</p>` : ''}<div class="big">${bigMin(big)}</div><div class="bigsub">${esc(sub)}</div>`;
+  return simple ? {main, acts} : `${main}<div class="actions">${acts}</div>`;
+}
 function renderSession(al) {
   const v = $('main'), r = S.app.run, now = Date.now();
   if (!r) {
@@ -1112,7 +1166,7 @@ function renderSession(al) {
      <p>${day ? `Hoy tienes ${fmt(day.h * 60)} de estudio${blocks.length ? ': ' + blocks.map(b => esc(b.name) + (b.ini !== null ? ' a las ' + toTime(b.ini) : '')).join(', luego ') : ''}.` : 'Hoy no está entre tus días. Al empezar se añade con tu horario.'}</p>
      <div class="actions"><button class="btn" data-act="go">Empezar día</button></div></div>`; return;
   }
-  const it = runItem(), ph = r.phase, brk = ph === 'break', pa = ph === 'pause', from = r.back, nxt = L.nextKey(S, r.day, r.sid, r.key);
+  const it = runItem(), ph = r.phase, brk = ph === 'break', pa = ph === 'pause', from = r.back;
   const base = pa ? r.pb.phase : (brk ? from : ph), op = it && it.open, lbl = op ? 'Por hoy' : 'Tarea acabada';
   const fin = op ? '<button class="btn alt" data-act="finopen">Acabada</button>' : '';
   let b = '';
@@ -1124,12 +1178,11 @@ function renderSession(al) {
     b += '<button class="btn ghost" data-act="parar">Parar</button>';
   }
   const stale = r.day < TODAY ? `<div class="banner"><span>Esta sesión sigue abierta desde el ${dayLabel(r.day)}.</span><div class="row-btns"><button class="btn alt" data-act="carry">Seguir hoy</button><button class="btn alt" data-act="discard">Cerrarla sin contar el último tramo</button></div></div>` : '';
-  const pend = al.pend.filter(p => p.it.key !== r.key);
-  const changes = nxt && nxt.sid !== r.sid;
-  v.innerHTML = stale + `<div class="focus" data-phase="${ph === 'free' ? '' : ph}"><div class="state"><i></i>${STATE[ph]}</div><div class="phase">${it ? esc(it.subName) : ''}${brk ? ' · parado en ' + PHASE[from].toLowerCase() : ''}${pa ? ' · parado en ' + PHASE[base === 'break' ? 'break' : base].toLowerCase() : ''}${it && it.extra ? ' · fuera del plan' : ''}${op ? ' · ' + fmt(it.m) + ' al día hasta que la acabes' : ''}</div>
+  const pend = al.pend.filter(p => p.it.key !== r.key), n = navState(al);
+  const body = n && n.browsing ? navBody(n, false) : `<div class="state"><i></i>${STATE[ph]}</div><div class="phase">${it ? esc(it.subName) : ''}${brk ? ' · parado en ' + PHASE[from].toLowerCase() : ''}${pa ? ' · parado en ' + PHASE[base === 'break' ? 'break' : base].toLowerCase() : ''}${it && it.extra ? ' · fuera del plan' : ''}${op ? ' · ' + fmt(it.m) + ' al día hasta que la acabes' : ''}</div>
     <h2>${it ? esc(it.name) : 'Has acabado lo previsto'}</h2>${it && it.det ? `<p>${esc(it.det)}</p>` : ''}${it ? '' : '<p>Si sigues estudiando, añade abajo lo que vas a hacer. Si no, pulsa Parar.</p>'}
-    <button type="button" class="big" id="bigT" data-fs="1" aria-label="Pantalla completa: activar o quitar"></button><div class="bigsub" id="bigS"></div><div class="actions">${b}</div>${pa || parar ? '' : flexActs(it, ph, 'btn ghost sm')}</div>
-   <div class="minis"><div><small>Estudio hoy</small><b id="miStudy"></b></div><div><small>Descanso hoy</small><b id="miBreak"></b></div><div><small>Esta tarea</small><b id="miTask"></b></div><div><small>${changes ? 'Después cambias a' : 'Después'}</small><span class="nx">${nxt ? esc(nxt.subName) + ' · ' + esc(nxt.name) : 'Nada más pendiente'}</span></div></div>
+    <button type="button" class="big" id="bigT" data-fs="1" aria-label="Pantalla completa: activar o quitar"></button><div class="bigsub" id="bigS"></div><div class="actions">${b}</div>${pa || parar ? '' : flexActs(it, ph, 'btn ghost sm')}`;
+  v.innerHTML = stale + `<div class="focus${n ? ' has-nav' : ''}" data-phase="${ph === 'free' ? '' : ph}" data-sesswipe="1">${navZones(n)}${body}${navDots(n)}</div>
    <div class="row-btns">${it ? `<button class="btn ghost" data-showextra="1">Tarea fuera del plan</button><button class="btn ghost" data-act="minus5">Quitar 5 min a este tramo</button>` : ''}</div>
    ${showExtra || !it ? extraForm() : ''}
    ${it && pend.length ? `<div class="aux"><div class="field wide"><span class="lbl">Cambiar de tarea</span>${taskPicker(pend)}</div></div>` : ''}`;
@@ -1144,14 +1197,14 @@ function tick() {
     $('rbT').textContent = L.fmtClock(t); $('rbT').classList.toggle('over', base === 'do' && !lib && c.left < 0);
   }
   if (fsOn && (!r || (uiPref.simple ? sp !== 'sesion' : view !== 'sesion'))) fsExit();
-  if (!r || !$('bigT')) return;
+  if (!r || (!$('bigT') && !$('nowT'))) return;
   const c = L.clock(S, now, TODAY, runItem()); let big = 0, sub = '', over = false;
   const lib = c.it && (c.it.libre || c.it.crono), base = r.phase === 'pause' ? r.pb.phase : r.phase;
   if (r.phase === 'pause') {big = base === 'break' ? c.cur : lib ? c.doM : c.left; sub = 'En pausa desde hace ' + L.fmtClock(c.cur) + '. No cuenta como estudio ni como descanso'}
   else if (r.phase === 'do') {if (lib) {big = c.doM; sub = (c.it.crono ? 'Repaso, sin cuenta atrás. ' : 'Cronómetro. ') + 'Cuenta como estudio de ' + c.it.subName} else {big = c.left; over = c.left < 0; sub = over ? '<span class="pill">Tiempo superado</span>' : (c.it && c.it.spent >= c.it.m ? 'Ya pasaste de ' + fmt(c.it.m) + ': ' + L.OVER_LEFT + ' min más' : 'Queda de ' + fmt(c.it ? c.it.m : 0))}}
   else if (r.phase === 'break') {big = c.cur; sub = 'Estudio y tarea parados'}
-  $('bigT').textContent = L.fmtClock(big);
-  $('bigS').innerHTML = sub.startsWith('<') ? sub : esc(sub);
+  if ($('nowT')) $('nowT').textContent = L.fmtClock(big);
+  if ($('bigT')) {$('bigT').textContent = L.fmtClock(big); $('bigS').innerHTML = sub.startsWith('<') ? sub : esc(sub)}
   const day = S.app.days.find(x => x.d === r.day);
   const put = (id, t) => {const el = $(id); if (el) el.textContent = t};
   put('miStudy', L.fmtClock(c.sDay) + (day ? ' de ' + fmt(day.h * 60) : '')); put('miBreak', L.fmtClock(c.bDay)); put('miTask', L.fmtClock(c.doM) + (c.it && !lib ? ' de ' + fmt(c.it.m) : ''));
@@ -1345,7 +1398,7 @@ function applySet(key, id, val, el) {
     case 'moveTo': {L.pinTask(S, id, val); moveAsk = null; pick = null; setStatus('Tarea fijada el ' + dayLabel(val) + '.'); break}
     case 'doneOnSel': {const l = []; for (const k of sel) {const it = L.findItem(S, k, TODAY); if (it && !it.done) l.push([it, val])} markWithUndo(l); exitSel(); pick = null; break}
     case 'moveToSel': {const n = sel.size; for (const k of sel) L.pinTask(S, k, val); exitSel(); pick = null; setStatus((n === 1 ? 'Tarea fijada' : n + ' tareas fijadas') + ' el ' + dayLabel(val) + '.'); break}
-    case 'switchTask': menuOpen = null; L.switchTask(S, val, Date.now()); commit(); return;
+    case 'switchTask': menuOpen = null; sesNav = null; L.switchTask(S, val, Date.now()); commit(); return;
     default: return;
   }
   touch();
@@ -1389,6 +1442,8 @@ document.addEventListener('keydown', e => {
   } else if (e.key === 'Escape' && fsOn) {fsExit()
   } else if (e.key === 'Escape' && (pick || menuOpen || slotEdit)) {pick = null; menuOpen = null; slotEdit = null; render()}
   else if (e.key === 'Escape' && dayPop) {dayPop = null; render()}
+  else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && navNow && sesOnScreen() && (uiPref.simple || !dayView) && !e.target.closest('input,textarea,[contenteditable],.mn')) {e.preventDefault(); navStep(e.key === 'ArrowLeft' ? -1 : 1)}
+  else if (e.key === 'Escape' && sesNav && sesOnScreen()) {sesNav = null; render()}
   else if (e.key === 'Escape' && dayView) {if (doneAsk || moveAsk || selAsk) {doneAsk = moveAsk = selAsk = null} else if (selMode) exitSel(); else dayView = null; render()}
 });
 document.addEventListener('change', e => {
@@ -1411,6 +1466,7 @@ document.addEventListener('click', e => {
   if (slotEdit && !e.target.closest('.slot-pop') && !e.target.closest('.slot')) {slotEdit = null; render(); return}
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.set !== undefined) {applySet(d.set, d.id, d.val, b); return}
+  if (d.sesnav !== undefined) {sesNav = S.app.run && d.sesnav !== S.app.run.key ? d.sesnav : null; render(); return}
   if (d.dp !== undefined) {pick = pick === d.dp ? null : d.dp; pickMonth = null; render(); return}
   if (d.dpm) {const s = curSub(), m0 = pickMonth || (s && L.subEnd(S, s, TODAY) || TODAY).slice(0, 7), [y, m] = m0.split('-').map(Number); pickMonth = new Date(Date.UTC(y, m - 1 + +d.dpm, 1)).toISOString().slice(0, 7); render(); return}
   if (d.swf) {const [k, v] = d.swf.split('|'); if (k === 'sid') swF = {sid: v, k: '', p: '', b: ''}; else {swF[k] = v; if (k === 'k') swF.p = ''} render(); return}
@@ -1559,7 +1615,7 @@ document.addEventListener('click', e => {
   else if (d.del === '0') {confirmDel = false; render()}
   else if (d.del === '2') {const id = scope; delete S.subs[id]; S.app.order = S.app.order.filter(x => x !== id); if (S.app.run && S.app.run.sid === id) S.app.run = null; scope = 'general'; confirmDel = false; commit()}
   else if (d.act) {
-    const now = Date.now();
+    const now = Date.now(); sesNav = null;
     if (d.act === 'go') {if (!S.app.run) {L.startDay(S, TODAY, now); wake()} view = 'sesion'; sp = 'sesion'; spMore = false}
     else if (SES_DONE[d.act]) {
       /* Acabar, dejar o saltar la tarea, con aviso para deshacer. */
@@ -1705,16 +1761,20 @@ const dvEnd = e => {
 };
 document.addEventListener('pointerup', dvEnd);
 document.addEventListener('pointercancel', dvEnd);
-/* Versión simplificada: deslizar a izquierda o derecha cambia de día. */
+/* Versión simplificada: deslizar a izquierda o derecha cambia de día. En la sesión (las dos
+   versiones), pasa a la tarea anterior o siguiente. */
 let swipe = null;
+const sesOnScreen = () => !!S.app.run && (uiPref.simple ? sp === 'sesion' : view === 'sesion');
 document.addEventListener('touchstart', e => {
+  if (e.touches.length === 1 && navNow && sesOnScreen() && e.target.closest('[data-sesswipe]')) {const t = e.touches[0]; swipe = {x: t.clientX, y: t.clientY, t: Date.now(), ses: true}; return}
   if (!uiPref.simple || sp !== 'dia' || dvDrag || selMode || e.touches.length !== 1 || !e.target.closest('[data-swipe]')) {swipe = null; return}
   const t = e.touches[0]; swipe = {x: t.clientX, y: t.clientY, t: Date.now()};
 }, {passive: true});
 document.addEventListener('touchend', e => {
   const g = swipe; swipe = null; if (!g || dvDrag) return;
   const t = e.changedTouches[0], dx = t.clientX - g.x, dy = t.clientY - g.y;
-  if (Math.abs(dx) > 70 && Math.abs(dy) < 50 && Date.now() - g.t < 700) spGo(L.addDays(dayView || TODAY, dx < 0 ? 1 : -1), dx < 0 ? 1 : -1);
+  if (Math.abs(dx) > 70 && Math.abs(dy) < 50 && Date.now() - g.t < 700 && g.ses) navStep(dx < 0 ? 1 : -1);
+  else if (Math.abs(dx) > 70 && Math.abs(dy) < 50 && Date.now() - g.t < 700) spGo(L.addDays(dayView || TODAY, dx < 0 ? 1 : -1), dx < 0 ? 1 : -1);
 }, {passive: true});
 setInterval(tick, 500);
 /* Ordenar asignaturas arrastrándolas en la columna de la izquierda. */

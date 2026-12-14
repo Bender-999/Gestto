@@ -82,6 +82,7 @@ Versión simplificada (móvil):
 - Cambiar de día: `spGo`, botones `data-spgo` y deslizar (eventos táctiles).
 
 Sesión y avisos:
+- Moverse por las tareas del día (`navState`, `navZones`, `navBody`, `navDots`, `navStep` en `ui.js`): lista de `al.plan[r.day]` más la tarea en curso. `sesNav` es la clave que se mira (null: la actual); botones `data-sesnav`, teclas ← → y deslizar en `[data-sesswipe]`. Mirar no cambia la sesión; «Empezar esta» usa `switchTask`. Zonas `.sz` con degradado que solo se ven con `:hover` (finas y fijas con `hover:none`).
 - Cambiar de tarea (`taskPicker` en `ui.js`): desplegable con filtros por clase y, dentro, tipo (examen, práctica, trabajo), prueba y bloque, o grupo si no hay bloques (`swF`, botones `data-swf`). Los filtros salen de `switchFilters` y `filterSwitch`; el tipo de cada tarea, de `taskKind`, y su bloque, de `taskBlock`.
 - `#runbar` (`renderRunbar` en `ui.js`): barra fija abajo mientras hay `S.app.run` y no se está en la pantalla de sesión. Usa los mismos `data-act`; `data-runbar` abre la sesión. `tick()` actualiza `#rbT`.
 - `alerts(S)` en `logic.js` calcula los avisos que vienen en la fase actual (`BRK_EVERY` 50 min, `BRK_LEN` 10 min). Solo depende del estado.
