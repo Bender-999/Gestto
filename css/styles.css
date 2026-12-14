@@ -30,7 +30,7 @@
   --st-lo:#78a8da; --st-mid:#f0a04f; --st-hi:#ee6b5a; color-scheme:dark
 }
 body{background:var(--bg);color:var(--ink);font:400 15px/1.5 var(--f-body)}
-.wrap{max-width:1160px;margin:0 auto;padding-block:26px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;grid-template-columns:minmax(0,1fr);gap:22px}
+.wrap{max-width:1160px;margin:0 auto;align-content:start;padding-block:26px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;grid-template-columns:minmax(0,1fr);gap:22px}
 h1,h2,h3{font-family:var(--f-display);margin:0;text-wrap:balance}
 h1{font-size:clamp(30px,5vw,46px);line-height:1.05;font-weight:700;max-width:26ch}
 h2{font-size:27px;line-height:1.1;font-weight:600}
@@ -967,7 +967,7 @@ h1,h2,h3{font-weight:600;letter-spacing:-.01em}
 
 /* ---------- Distribución con columna lateral (3.1) ---------- */
 .app{display:flex;align-items:stretch;min-height:100vh}
-.app>.wrap{flex:1 1 0;min-width:0;max-width:1280px}
+.app>.wrap{flex:1 1 0;min-width:0;max-width:1280px;align-content:start}
 .snav{flex:0 0 264px;box-sizing:border-box;padding:26px 14px 32px;padding-left:max(14px,env(safe-area-inset-left,0px));border-right:1px solid var(--line);display:flex;flex-direction:column;gap:14px}
 .snav[hidden]{display:none}
 .sn-brand{display:grid;gap:2px;padding:0 10px 6px}
@@ -994,7 +994,10 @@ h1,h2,h3{font-weight:600;letter-spacing:-.01em}
 .sn-i.over-b{box-shadow:inset 0 -2px 0 var(--accent)}
 .sn-add{min-height:44px;padding:0 14px;border:1px dashed var(--line);border-radius:var(--r);background:transparent;color:var(--muted);font-size:14px;text-align:left;cursor:pointer}
 .sn-add:hover,.sn-add[aria-pressed=true]{color:var(--ink);border-color:var(--muted)}
-body.foc .snav{display:none}
+/* En Sesión la columna se pliega hacia la izquierda (arriba en pantallas estrechas). */
+.snav{min-width:0;overflow-x:clip;transition:flex-basis var(--dur-pant) var(--ease-pant),padding var(--dur-pant) var(--ease-pant),opacity var(--dur-pant) var(--ease-pant),border-color var(--dur-pant),visibility 0s}
+@media (min-width:901px){.snav>*{min-width:236px}}
+body.foc .snav{flex-basis:0;padding-left:0;padding-right:0;opacity:0;border-right-color:transparent;visibility:hidden;transition-property:flex-basis,padding,opacity,border-color,visibility;transition-delay:0s,0s,0s,0s,var(--dur-pant)}
 .tabs-today{margin-left:auto;font-size:13px;color:var(--muted);padding:0 4px}
 .tabs-today:empty{display:none}
 .tabs-today+.top-start{margin-left:8px}
@@ -1007,6 +1010,27 @@ body.foc .snav{display:none}
   .sn-i,.sn-add{width:auto;flex:none;white-space:nowrap;border:1px solid var(--line);border-radius:999px;min-height:42px;padding:4px 14px}
   .sn-t small,.sn-grip{display:none}
   .tabs-today{display:none}
+  .snav{max-height:90px;transition-property:max-height,padding,opacity,border-color,visibility}
+  body.foc .snav{max-height:0;padding-top:0;padding-bottom:0;padding-left:12px;padding-right:12px;border-bottom-color:transparent;transition-property:max-height,padding,opacity,border-color,visibility}
+}
+
+/* Cambio de pantalla: la píldora de la pestaña se desliza y las tarjetas de la pantalla nueva
+   suben una tras otra (clase .entra con retardo, ver enterScreen en ui.js). */
+:root{--dur-pant:400ms;--ease-pant:cubic-bezier(.2,.7,.2,1)}
+.tabs{position:relative}
+.tab{position:relative;z-index:1}
+.tab-pill{position:absolute;left:0;top:0;width:0;height:0;border-radius:999px;background:var(--panel);box-shadow:0 1px 3px rgba(28,35,23,.14);pointer-events:none;display:none;transition:transform var(--dur-pant) var(--ease-pant),width var(--dur-pant) var(--ease-pant),height var(--dur-pant) var(--ease-pant)}
+.tabs.glide .tab-pill{display:block}
+.tabs.glide .tab[aria-selected=true]{background:transparent;box-shadow:none}
+.tab{transition:color var(--dur-pant) var(--ease-pant)}
+@keyframes entra{from{opacity:0;transform:translateY(10px)}}
+.entra{animation:entra var(--dur-pant) var(--ease-pant) both}
+@keyframes sale{to{opacity:0}}
+.sale{position:absolute;margin:0;z-index:-1;pointer-events:none;animation:sale calc(var(--dur-pant)*.4) ease both}
+@media (prefers-reduced-motion:reduce){
+  .entra{animation:none}
+  .sale{display:none}
+  .snav,.tab-pill,.tab{transition:none}
 }
 
 /* General: Tus días a todo el ancho y debajo dos columnas. */

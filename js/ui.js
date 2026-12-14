@@ -69,6 +69,7 @@ function render() {
   const a = document.activeElement && document.activeElement.id, al = allocate(S, TODAY);
   runItC = null;
   document.body.classList.toggle('simple', !!uiPref.simple);
+  leaveScreen(uiPref.simple ? 's|' + sp : view + '|' + scope);
   /* Pie solo en la versión simplificada (para volver). En la completa, estos ajustes están en Configuración (moreCard). */
   $('modeSwitch').innerHTML = uiPref.simple ? '<button type="button" class="btn ghost sm" data-simple="off">Versión completa</button>' : '';
   $('modeSwitch').hidden = !uiPref.simple;
@@ -76,6 +77,7 @@ function render() {
     ['chart', 'scopes', 'tabs'].forEach(id => {$(id).hidden = true});
     $('overlay').innerHTML = '';
     renderSimple(al); renderAccount(); renderRunbar(); tick();
+    enterScreen('s|' + sp);
     if (a && $(a) && $(a) !== document.activeElement) $(a).focus();
     return;
   }
@@ -85,7 +87,7 @@ function render() {
   const add = scope === 'nueva', foc = view === 'sesion' && !add;
   renderScopes();
   document.body.classList.toggle('foc', foc);
-  $('scopes').hidden = foc; $('chart').hidden = foc || none || add || scope !== 'general'; $('tabs').hidden = add || none;
+  $('scopes').hidden = false; $('chart').hidden = foc || none || add || scope !== 'general'; $('tabs').hidden = add || none;
   ['config', 'sesion', 'datos'].forEach(v => $('v-' + v).setAttribute('aria-selected', v === view));
   if (!foc) renderHead(al, ob);
   if (none && !add && !(view === 'config' && scope === 'general')) renderWelcome();
@@ -97,9 +99,53 @@ function render() {
   $('overlay').innerHTML = view === 'sesion' || scope === 'nueva' ? '' : dayViewModal(al);
   renderAccount(); renderRunbar();
   tick();
+  placePill();
+  enterScreen(view + '|' + scope);
   if (a && $(a) && $(a) !== document.activeElement) $(a).focus();
   if (slotEdit && slotEdit.focus) {const i = $('slotEditTxt'); if (i) {i.focus(); i.setSelectionRange(i.value.length, i.value.length)} slotEdit.focus = false}
 }
+/* Cambio de pantalla. placePill lleva la píldora a la pestaña elegida (se desliza si ya estaba a la
+   vista). enterScreen hace subir una tras otra las tarjetas de la pantalla nueva, solo cuando cambia
+   la pantalla (no al repintar la misma). */
+let pillOn = false, lastScreen = null;
+function placePill(anim = true) {
+  const t = $('tabs'), p = $('tabPill'), b = t.querySelector('.tab[aria-selected=true]');
+  if (t.hidden || !b || !b.offsetWidth) {pillOn = false; return}
+  if (!anim || !pillOn) p.style.transition = 'none';
+  p.style.width = b.offsetWidth + 'px'; p.style.height = b.offsetHeight + 'px';
+  p.style.transform = `translate(${b.offsetLeft}px,${b.offsetTop}px)`;
+  t.classList.add('glide');
+  if (!anim || !pillOn) {p.offsetWidth; p.style.transition = ''}
+  pillOn = true;
+}
+/* La pantalla que se va: una copia quieta de lo que había se apaga encima mientras llega la nueva. */
+function leaveScreen(key) {
+  if (lastScreen === null || key === lastScreen || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  document.querySelectorAll('.sale').forEach(g => g.remove());
+  [$('chart'), $('main')].forEach(e => {
+    if (!e || e.hidden || !e.offsetParent || !e.childElementCount) return;
+    const r = e.getBoundingClientRect(), g = e.cloneNode(true);
+    g.removeAttribute('id'); g.querySelectorAll('[id]').forEach(x => x.removeAttribute('id'));
+    g.className += ' sale'; g.inert = true; g.setAttribute('aria-hidden', 'true');
+    Object.assign(g.style, {top: r.top + scrollY + 'px', left: r.left + scrollX + 'px', width: r.width + 'px'});
+    g.addEventListener('animationend', () => g.remove(), {once: true});
+    document.body.appendChild(g);
+  });
+}
+function enterScreen(key) {
+  if (key === lastScreen) return;
+  const first = lastScreen === null; lastScreen = key;
+  if (first) return;
+  const els = [$('chart'), ...$('main').children].filter(e => e && !e.hidden && e.offsetParent !== null);
+  els.forEach((e, i) => {
+    e.classList.remove('entra'); e.style.animationDelay = Math.min(i, 3) * 70 + 'ms';
+    e.offsetWidth; e.classList.add('entra');
+    const end = ev => {if (ev.target !== e) return; e.removeEventListener('animationend', end); e.classList.remove('entra'); e.style.animationDelay = ''};
+    e.addEventListener('animationend', end);
+  });
+}
+addEventListener('resize', () => placePill(false));
+if (document.fonts) document.fonts.ready.then(() => placePill(false));
 /* Columna de la izquierda: General, asignaturas, proyectos y + Añadir. Se ordenan arrastrando. */
 function renderScopes() {
   const today = new Date(TODAY + 'T00:00:00Z').toLocaleDateString('es-ES', {timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'short'});
