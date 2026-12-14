@@ -815,7 +815,9 @@ body:has(.dv-bar) .runbar,body:has(.modal-bg) .runbar{display:none}
 
 /* Avisos en este dispositivo (pie de la página). */
 .mode-switch{flex-direction:column;align-items:center;gap:12px}
-.push-opt{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 10px;max-width:520px;font-size:13px;color:var(--muted);text-align:center}
+.push-opt{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;font-size:13px;color:var(--muted)}
+.mode-switch[hidden]{display:none}
+.dev-opt{display:grid;justify-items:start;gap:10px}
 
 /* Aviso dentro de la app (descanso, fin del descanso, tiempo cumplido). */
 .toast-wrap{position:fixed;left:0;right:0;top:calc(12px + env(safe-area-inset-top,0px));z-index:90;padding:0 12px;pointer-events:none}

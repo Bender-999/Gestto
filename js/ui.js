@@ -56,6 +56,9 @@ const LOADED = Date.now();
 let chartN = [3, 7, 10, 14].includes(uiPref.n) ? uiPref.n : (innerWidth < 640 ? 7 : 14), chartStart = TODAY, chartAnim = '';
 let dayView = null, doneAsk = null, moveAsk = null, selMode = false, selAsk = null;
 const sel = new Set();
+/* Filas de «Más ajustes» abiertas: siguen abiertas al volver a pintar. */
+const moreOpen = new Set();
+document.addEventListener('toggle', e => {const t = e.target; if (t.dataset && t.dataset.more) t.open ? moreOpen.add(t.dataset.more) : moreOpen.delete(t.dataset.more)}, true);
 const exitSel = () => {selMode = false; selAsk = null; sel.clear()};
 let ma = {sid: '', nom: '', min: 30, pri: 1, tipo: 'una'}, ex = {sid: '', nom: '', tipo: 'hoy', min: 30}, dvAdd = false;
 const TIPO = [{v: 'una', label: 'Una vez'}, {v: 'dia', label: 'Cada día hasta acabarla'}];
@@ -66,7 +69,9 @@ function render() {
   const a = document.activeElement && document.activeElement.id, al = allocate(S, TODAY);
   runItC = null;
   document.body.classList.toggle('simple', !!uiPref.simple);
-  $('modeSwitch').innerHTML = (uiPref.simple ? '<button type="button" class="btn ghost sm" data-simple="off">Versión completa</button>' : '<button type="button" class="btn ghost sm" data-simple="on">Usar la versión simplificada en este dispositivo</button>') + notifBlock();
+  /* Pie solo en la versión simplificada (para volver). En la completa, estos ajustes están en Configuración (moreCard). */
+  $('modeSwitch').innerHTML = uiPref.simple ? '<button type="button" class="btn ghost sm" data-simple="off">Versión completa</button>' : '';
+  $('modeSwitch').hidden = !uiPref.simple;
   if (uiPref.simple) {
     ['chart', 'scopes', 'tabs'].forEach(id => {$(id).hidden = true});
     $('overlay').innerHTML = '';
@@ -127,6 +132,15 @@ function notifBlock() {
   else x = '<button type="button" class="btn ghost sm" data-notif="on">Avisar también con La Hoja minimizada</button>';
   return `<div class="push-opt">${x}</div>`;
 }
+/* Ajustes de este dispositivo (Configuración › General): versión simplificada y avisos. */
+function deviceBlock() {
+  return `<div class="dev-opt"><button type="button" class="btn ghost sm" data-simple="on">Usar la versión simplificada en este dispositivo</button>${notifBlock()}</div>`;
+}
+const deviceSub = () => {
+  if (!canNotify()) return 'Versión completa';
+  const p = Notification.permission;
+  return 'Versión completa · ' + (p === 'granted' && uiPref.notif !== false ? 'Avisos del sistema activados' : p === 'denied' ? 'Avisos bloqueados' : 'Avisos solo dentro de la app');
+};
 function planAlerts() {alertList = L.alerts(S)}
 function checkAlerts(now) {
   for (const x of alertList) if (x.at <= now && x.at > LOADED && x.at > now - 10 * 60000 && !alertShown.has(x.id)) {alertShown.add(x.id); fireAlert(x)}
@@ -983,10 +997,11 @@ function hoursCard(al, ob) {
 function moreCard() {
   const cs = S.app.cuats || [], pr = L.mergeProposal(S);
   const acc = store.kind === 'firebase' && store.user ? 'Sincronizado' : store.kind === 'firebase' && store.needLogin ? 'Sin entrar: solo en este navegador' : store.kind === 'claude' ? 'Guardado en Claude' : 'Solo en este navegador';
-  const row = (t, sub, body, open, tip) => `<details class="more-r" ${open ? 'open' : ''}><summary><span><b>${t}${tip ? ayuda(tip) : ''}</b><small class="num">${esc(sub)}</small></span><i aria-hidden="true"></i></summary><div class="more-b">${body}</div></details>`;
+  const row = (t, sub, body, open, tip) => `<details class="more-r" data-more="${esc(t)}" ${open || moreOpen.has(t) ? 'open' : ''}><summary><span><b>${t}${tip ? ayuda(tip) : ''}</b><small class="num">${esc(sub)}</small></span><i aria-hidden="true"></i></summary><div class="more-b">${body}</div></details>`;
   return `<section class="card more">${row('Cuatrimestres', cs.length ? cs.map(c => c.nombre + (c.semana1 ? ' ' + dayLabel(c.semana1, {weekday: undefined}) + ' – ' + dayLabel(c.finClases, {weekday: undefined}) : '')).join(' · ') : 'Vienen con el texto del calendario', cuatsCard(), false, 'Al acabar el cuatrimestre, sus asignaturas pasan a terminadas con todos sus datos y salen del plan (si no la apruebas, siguen hasta la extraordinaria).')}
    ${pr.length ? row('Unir asignaturas', pr.length + (pr.length === 1 ? ' posible unión' : ' posibles uniones'), mergeCard(), true, 'Estas parecen la misma asignatura con varias pruebas. Al unirlas, cada una pasa a ser una prueba, con sus tareas, su progreso y su tiempo. Antes se descarga una copia de todos tus datos.') : ''}
-   ${row('Cuenta y copias', acc, accountBlock())}</section>`;
+   ${row('Cuenta y copias', acc, accountBlock())}
+   ${row('Este dispositivo', deviceSub(), deviceBlock(), false, 'Solo cambia en este dispositivo. La versión simplificada está pensada para el móvil. Los avisos del sistema salen con La Hoja abierta aunque esté detrás o minimizada (en el iPhone no se puede).')}</section>`;
 }
 function renderGeneral(al, ob) {
   const welcome = S.app.order.length ? '' : `<section class="card"><h2>Empieza aquí</h2><p class="sub">Ajusta tu horario y marca tus días. Después pulsa <b>+ Añadir</b>, copia el prompt, pásalo a tu IA con tus materiales y pega el resultado: la hoja reparte tu tiempo y aparece en Sesión y Mis datos.</p>
