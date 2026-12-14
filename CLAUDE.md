@@ -77,7 +77,7 @@ Modelo de asignaturas (versión 5 de `app`):
 - Clases: `classesOn(S, día)` (clave `<sid>@HH:MM`). Asistencia en `app.asis[día][clave] = 0` si no fuiste y `_ok` cuando contestaste (`askAsis`). Horas: `classMins`, `creditHours`.
 
 Versión simplificada (móvil):
-- Se activa por dispositivo con `uiPref.simple` (también en `la-hoja-ui`). `render()` llama a `renderSimple` y oculta la versión completa.
+- Se activa por dispositivo con `uiPref.simple` (también en `la-hoja-ui`). El botón para activarla y los avisos del sistema están en General › «Este dispositivo» (`moreCard`, `deviceBlock`); el pie `#modeSwitch` solo sale en la simplificada, con «Versión completa». `render()` llama a `renderSimple` y oculta la versión completa.
 - Pantallas según `sp`: `'dia'` (`renderSimpleDay`, usa `dayView` y la lista de `dayViewModal(al, true)`; en hoy, el Stress-O'meter en horizontal con `stressMeterH`, que comparte el cálculo y la ayuda con `stressMeter` vía `stressData`), `'sesion'` (`renderSimpleSession`, mismos `data-act` que la sesión completa) y `'resumen'` (`renderSimpleSummary`, con `dayStats` de `logic.js` y las gráficas de `stChart`).
 - Cambiar de día: `spGo`, botones `data-spgo` y deslizar (eventos táctiles).
 
