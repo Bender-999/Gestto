@@ -1,5 +1,9 @@
 # Historial
 
+## 3.2.10 (14 de diciembre de 2026)
+
+- Sesión en el ordenador: al quitar el ratón, los botones esperan 2,5 segundos antes de esconderse (y el cronómetro, antes de crecer).
+
 ## 3.2.9 (14 de diciembre de 2026)
 
 - Sesión: hacia la derecha solo salen tareas pendientes; las hechas (o dadas por hechas) de hoy quedan hacia atrás. Una dada por hecha se marca así.
