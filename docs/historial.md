@@ -1,5 +1,10 @@
 # Historial
 
+## 3.2.4 (14 de diciembre de 2026)
+
+- Trabajos voluntarios: con «Lo hago» activado sale el botón «Entregado». Entregado, el trabajo sale del plan y se le puede poner la nota de 0 a 10; la app enseña los puntos que suma (un 8 en uno de 0,2 puntos: +0,16 de 0,2). «Deshacer» lo vuelve a poner como no entregado.
+- La casilla de la nota vuelve a su ancho (se estiraba a 220 px).
+
 ## 3.2.3 (12 de diciembre de 2026)
 
 - Versión simplificada: el Stress-O'meter sale en la pantalla de hoy, debajo de la fecha, como barra horizontal (azul, naranja y rojo de izquierda a derecha) con la cifra, el nivel y el mismo icono de ayuda.

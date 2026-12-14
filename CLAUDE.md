@@ -66,7 +66,7 @@ Tareas flexibles (sesión):
 
 Modelo de asignaturas (versión 5 de `app`):
 - `app.cuats` (cuatrimestres), `app.cal` (días especiales y horarios de clase), `app.asis`, `app.hCred`. Vienen del texto de calendario (`applyCal`).
-- Asignatura: `creditos`, `cuat`, `bloques[{id, nombre, temas[{id, nombre, semanas}]}]`, `pruebas[{id, nombre, tipo, semana, fecha, bloques, partes, peso, libera, compensa, voluntario, puntos}]`, `caminos[{id, pruebas, siNo}]`. Progreso nuevo: `camino`, `notasP` (`'x'` = no lleva nota), `fechas` (fecha real), `hago`, `terminada`. `minH` es el mínimo de horas al día.
+- Asignatura: `creditos`, `cuat`, `bloques[{id, nombre, temas[{id, nombre, semanas}]}]`, `pruebas[{id, nombre, tipo, semana, fecha, bloques, partes, peso, libera, compensa, voluntario, puntos}]`, `caminos[{id, pruebas, siNo}]`. Progreso nuevo: `camino`, `notasP` (`'x'` = no lleva nota; en un voluntario, entregado sin nota todavía, y con nota suma `extraPts`), `fechas` (fecha real), `hago`, `terminada`. `minH` es el mínimo de horas al día.
 - Grupos y tareas enlazan con `tema`, `bloque` o `prueba`. `resolver(S, s, hoy)` da su límite (fecha de la prueba menos `MARGEN` si es examen), prueba e importancia; `out` si está liberada. `pendingGrades`, `finished`, `subEnd`.
 - `migrateSub` pasa los datos antiguos (fechas límite → pruebas) y se aplica al cargar. `mergeProposal` y `mergeSubs` unen asignaturas.
 - Tipos de clase: materia (`tipo: 'asignatura'`, usa `isMateria`), proyecto y trabajo.

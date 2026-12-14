@@ -846,7 +846,7 @@ body.fs-on .toast-wrap{z-index:130}
 /* Modelo nuevo: ficha, pruebas, notas y temario */
 .h3{font:700 18px/1.2 var(--f-display);margin:18px 0 6px;letter-spacing:.01em}
 .pr.prueba.off{opacity:.55}
-.nota-in{width:76px;min-height:40px;padding:6px 10px;border-radius:var(--r);border:1.5px solid var(--line);background:var(--panel);color:var(--ink);font:500 15px/1 var(--f-data);text-align:center}
+input.nota-in{width:76px;min-height:40px;padding:6px 10px;border-radius:var(--r);border:1.5px solid var(--line);background:var(--panel);color:var(--ink);font:500 15px/1 var(--f-data);text-align:center}
 .nota-in:focus{outline:2px solid var(--accent);outline-offset:1px}
 .nota-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
 .nota-row:first-of-type{border-top:0}
