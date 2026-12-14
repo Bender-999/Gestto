@@ -681,7 +681,7 @@ function reviewBlock() {
    <div class="row-btns"><button class="btn ghost" data-check="1">Comprobar</button></div>
    ${r && !r.ok ? `<ul class="errs">${r.errors.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${res}${canApply ? `<div class="row-btns"><button class="btn" data-apply-sub="1">${anyNew ? 'Crear' : 'Aplicar'}</button></div>` : ''}`;
 }
-const stepH = (n, t, tip) => `<div class="sth"><span class="sth-n num">${n}</span><h2>${t}${tip ? ayuda(tip) : ''}</h2></div>`;
+const stepH = (n, t, tip) => `<div class="steph"><span class="steph-n num">${n}</span><h2>${t}${tip ? ayuda(tip) : ''}</h2></div>`;
 function renderAdd() {
   const head = `<div class="add-h"><div><h1>Añadir${ayuda('Aquí se prepara el curso. Las tareas se añaden dentro de cada clase.')}</h1></div>${seg({key: 'addTab', value: addTab, options: [{v: 'clase', label: 'Nueva clase'}, {v: 'cal', label: 'Calendario y horario'}], label: 'Qué vas a preparar'})}</div>`;
   if (addTab === 'cal') {pKind = 'cal';
@@ -1271,7 +1271,7 @@ function stChart(ref, dayMode, rng, o, sc, head, wkFrom) {
      como contorno) y abajo el día elegido por horas. Tocar un día de la semana lo elige. */
   const wk0 = L.monday(wkFrom || ref), wd = L.stats(S, TODAY, Date.now(), sc, {from: wk0, to: L.addDays(wk0, 6)});
   const wBy = Object.fromEntries(wd.days.map(x => [x.d, x]));
-  const blank = d => ({d, plan: 0, dom: 0, rev: 0, brk: 0, tasks: 0, logged: false, bySub: {}, tasksBy: {}});
+  const blank = d => ({d, plan: 0, study: 0, dom: 0, rev: 0, brk: 0, tasks: 0, logged: false, bySub: {}, tasksBy: {}});
   const week = Array.from({length: 7}, (_, i) => {const d = L.addDays(wk0, i); return wBy[d] || blank(d)});
   const past = week.filter(x => x.d <= TODAY && (x.logged || x.plan)), avg = past.length ? past.reduce((a, x) => a + x.study, 0) / past.length : 0;
   const wMax = Math.max(60, Math.ceil(Math.max(...week.map(x => Math.max(sc ? 0 : x.plan, x.study))) / 60) * 60), hp = m => Math.min(100, 100 * m / wMax) + '%';
