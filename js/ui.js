@@ -66,6 +66,7 @@ function render() {
   const a = document.activeElement && document.activeElement.id, al = allocate(S, TODAY);
   runItC = null;
   document.body.classList.toggle('simple', !!uiPref.simple);
+  leaveScreen(uiPref.simple ? 's|' + sp : view + '|' + scope);
   $('modeSwitch').innerHTML = (uiPref.simple ? '<button type="button" class="btn ghost sm" data-simple="off">Versión completa</button>' : '<button type="button" class="btn ghost sm" data-simple="on">Usar la versión simplificada en este dispositivo</button>') + notifBlock();
   if (uiPref.simple) {
     ['chart', 'scopes', 'tabs'].forEach(id => {$(id).hidden = true});
@@ -111,6 +112,20 @@ function placePill(anim = true) {
   t.classList.add('glide');
   if (!anim || !pillOn) {p.offsetWidth; p.style.transition = ''}
   pillOn = true;
+}
+/* La pantalla que se va: una copia quieta de lo que había se apaga encima mientras llega la nueva. */
+function leaveScreen(key) {
+  if (lastScreen === null || key === lastScreen || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  document.querySelectorAll('.sale').forEach(g => g.remove());
+  [$('chart'), $('main')].forEach(e => {
+    if (!e || e.hidden || !e.offsetParent || !e.childElementCount) return;
+    const r = e.getBoundingClientRect(), g = e.cloneNode(true);
+    g.removeAttribute('id'); g.querySelectorAll('[id]').forEach(x => x.removeAttribute('id'));
+    g.className += ' sale'; g.inert = true; g.setAttribute('aria-hidden', 'true');
+    Object.assign(g.style, {top: r.top + scrollY + 'px', left: r.left + scrollX + 'px', width: r.width + 'px'});
+    g.addEventListener('animationend', () => g.remove(), {once: true});
+    document.body.appendChild(g);
+  });
 }
 function enterScreen(key) {
   if (key === lastScreen) return;

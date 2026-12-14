@@ -1019,8 +1019,11 @@ body.foc .snav{flex-basis:0;padding-left:0;padding-right:0;opacity:0;border-righ
 .tab{transition:color var(--dur-pant) var(--ease-pant)}
 @keyframes entra{from{opacity:0;transform:translateY(10px)}}
 .entra{animation:entra var(--dur-pant) var(--ease-pant) both}
+@keyframes sale{to{opacity:0}}
+.sale{position:absolute;margin:0;z-index:-1;pointer-events:none;animation:sale calc(var(--dur-pant)*.4) ease both}
 @media (prefers-reduced-motion:reduce){
   .entra{animation:none}
+  .sale{display:none}
   .snav,.tab-pill,.tab{transition:none}
 }
 
