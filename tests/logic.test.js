@@ -416,6 +416,10 @@ test('ficha, calendario y tareas por tema: cada tarea va a su prueba con 3 días
   assert.equal(it('p1').pid, 'pei2');
   assert.ok(it('v1').lib, 'voluntario sin marcar: fuera del plan');
   s.hago.tiv1 = true; assert.ok(!it('v1').lib); assert.equal(it('v1').limit, '2026-11-30', 'una entrega no lleva margen');
+  const tiv = s.pruebas.find(p => p.id === 'tiv1');
+  s.notasP.tiv1 = 'x'; assert.ok(it('v1').lib, 'entregado: sale del plan'); assert.equal(L.extraPts(s, tiv), null, 'sin nota todavía');
+  s.notasP.tiv1 = 8; assert.ok(it('v1').lib); assert.equal(L.extraPts(s, tiv), 0.4, 'un 8 de 0,5 puntos suma 0,4');
+  delete s.notasP.tiv1; assert.ok(!it('v1').lib, 'deshecho: vuelve al plan');
 });
 
 test('notas: liberar, suspender, compensar y pedir la nota', () => {

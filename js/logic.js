@@ -418,6 +418,9 @@ function passes(s,p){
     if(ps.some(x=>s.notasP[x.id]===undefined))return false;const w=ps.reduce((a,x)=>a+(x.peso||0),0);return w>0&&ps.reduce((a,x)=>a+(+s.notasP[x.id])*(x.peso||0),0)/w>=5}
   return false;
 }
+/* Trabajo voluntario entregado: puntos que suma con su nota (de 0 a 10, proporcional a sus
+   puntos). null si aún no está entregado o no tiene nota. */
+function extraPts(s,p){const n=s.notasP&&s.notasP[p.id];if(n===undefined||n===null||n===''||n==='x')return null;return Math.round((p.puntos||0)*(+n)/10*100)/100}
 /* Recorre el camino para un bloque (o para toda la asignatura si no hay bloque): la primera
    prueba que no ha pasado es su objetivo; una aprobada lo libera; una pasada sin nota se pide. */
 function walk(S,s,b,today){
@@ -442,6 +445,7 @@ function resolver(S,s,today){
     const ps=s.pruebas||[],dp=ref.prueba&&ps.find(x=>x.id===ref.prueba);
     if(dp){
       if(dp.voluntario&&!(s.hago&&s.hago[dp.id]))r={out:true,why:'voluntario'};
+      else if(dp.voluntario&&passes(s,dp)!==null)r={out:true,why:'entregado'};
       else if(passes(s,dp)===true&&!dp.voluntario&&dp.tipo!=='hito')r={out:true,why:'liberado'};
       else r=res(dp,b,pDate(S,s,dp));
     }else if(ps.length){const w=walk(S,s,b,today);if(w.lib)r={out:true,why:'liberado'};else if(w.p)r=res(w.p,b,w.d)}
@@ -1253,4 +1257,4 @@ function nh(x){return x%1?dec(x,2).replace(/0$/,''):String(x)}
 function hh(x){return nh(x)+' h'}
 
 
-export {taskBlock,switchFilters,filterSwitch,stress,STRESS_WIN,STRESS_DAYS,keepWorked,EXAM_TIPOS,isMateria,pendingFromCal,proposeStuck,missWith,REPASO_MIN,RESCATE,specialDays,classesOn,attended,askAsis,classMins,creditHours,subEnd,freqOf,FORMATO2,MARGEN,parseV2,normFicha,normCal,matchSub,applyFicha,applyTareas,applyCal,migrateSub,cuatOf,pDate,caminoOf,pathOf,passes,walk,resolver,pendingGrades,passed,finished,cutName,mergeProposal,mergeSubs,postpone,leaveTask,OVER_LEFT,times,rhythm,segsByKey,taskList,hourly,closeOpen,finishOpen,startOpen,alerts,BRK_EVERY,BRK_LEN,dayStats,pinTask,setDayOrder,DAY_START,DAY_END,FAR,FORMATO,LVIN,LV,MIN_CHUNK,addDays,addManual,allSegs,allocate,applySub,brkK,buildItems,carryOver,changes,cleanSlots,clock,clockAt,closeLibre,closeSeg,cmpItems,dayBlocks,dec,diffSub,discardRun,emptyProgress,emptySub,endDay,exportSub,findItem,finishTask,fmt,fmtClock,freeLog,goBreak,goPause,hh,isDate,ladder,makeDay,markDone,migrateApp,minDate,monday,newState,nextKey,nextStep,nh,normalize,objectives,okWith,parseText,proposeNew,proposeStretch,pushSeg,removeManual,resumeWork,schedSlots,slotsHours,slug,startDay,startExtra,stats,studyHours,subState,switchTask,targetRow,taskCount,taskIndex,toClock,toMin,toTime,trimRun,unmarkDone,unpause,weekIdx,weeksOf,withHours};
+export {taskBlock,switchFilters,filterSwitch,extraPts,stress,STRESS_WIN,STRESS_DAYS,keepWorked,EXAM_TIPOS,isMateria,pendingFromCal,proposeStuck,missWith,REPASO_MIN,RESCATE,specialDays,classesOn,attended,askAsis,classMins,creditHours,subEnd,freqOf,FORMATO2,MARGEN,parseV2,normFicha,normCal,matchSub,applyFicha,applyTareas,applyCal,migrateSub,cuatOf,pDate,caminoOf,pathOf,passes,walk,resolver,pendingGrades,passed,finished,cutName,mergeProposal,mergeSubs,postpone,leaveTask,OVER_LEFT,times,rhythm,segsByKey,taskList,hourly,closeOpen,finishOpen,startOpen,alerts,BRK_EVERY,BRK_LEN,dayStats,pinTask,setDayOrder,DAY_START,DAY_END,FAR,FORMATO,LVIN,LV,MIN_CHUNK,addDays,addManual,allSegs,allocate,applySub,brkK,buildItems,carryOver,changes,cleanSlots,clock,clockAt,closeLibre,closeSeg,cmpItems,dayBlocks,dec,diffSub,discardRun,emptyProgress,emptySub,endDay,exportSub,findItem,finishTask,fmt,fmtClock,freeLog,goBreak,goPause,hh,isDate,ladder,makeDay,markDone,migrateApp,minDate,monday,newState,nextKey,nextStep,nh,normalize,objectives,okWith,parseText,proposeNew,proposeStretch,pushSeg,removeManual,resumeWork,schedSlots,slotsHours,slug,startDay,startExtra,stats,studyHours,subState,switchTask,targetRow,taskCount,taskIndex,toClock,toMin,toTime,trimRun,unmarkDone,unpause,weekIdx,weeksOf,withHours};

@@ -567,9 +567,16 @@ function pruebaRow(s, p) {
   const r = L.pDate(S, s, p), inPath = L.pathOf(s).includes(p.id), past = r.d && r.d < TODAY, n = (s.notasP || {})[p.id], hito = p.tipo === 'hito';
   const bl = [...(p.bloques || []), ...(p.partes || []).flatMap(x => x.bloques)].map(b => ((s.bloques || []).find(x => x.id === b) || {nombre: b}).nombre);
   const ed = pEdit === p.id;
-  const info = [p.voluntario ? '+' + dec(p.puntos || 0, 1) + ' puntos' : hito || ed || s.tipo === 'trabajo' ? '' : (p.peso ?? 100) + ' % de la nota', bl.join(', '), r.aprox && r.d ? 'fecha aproximada: pon la real' : '', !r.d ? 'sin fecha' : ''].filter(Boolean).join(' · ');
-  return `<div class="pr prueba ${inPath || hito || p.voluntario ? '' : 'off'}"><div class="w"><span class="pn">${ed ? `<input type="text" class="pn-in" data-pname="${esc(p.id)}" value="${esc(p.nombre)}" aria-label="Nombre de la prueba">` : `<button type="button" class="pn-b" data-pedit="${esc(p.id)}" aria-label="Editar ${esc(p.nombre)}">${esc(p.nombre)}</button>`}${n !== undefined ? `<span class="tagst">${n === 'x' ? 'Sin nota' : dec(+n, 2)}</span>` : ''}</span>${info ? `<small>${esc(info)}</small>` : ''}</div>
-   <div class="pr-ctl">${ed && !p.voluntario && !hito && s.tipo !== 'trabajo' ? `<div class="pw"><span class="lbl">Cuenta</span>${stepper({key: 'pPeso', id: p.id, value: p.peso ?? 100, step: 5, min: 0, max: 100, fmt: v => v + ' %', label: 'Porcentaje de la nota de ' + p.nombre, size: 'sm'})}</div>` : ''}${datePick({key: 'pFecha', id: p.id, value: r.d, open: pick === 'pFecha|' + p.id, month: pickMonth, today: TODAY, label: 'Fecha de ' + p.nombre, foot: ''})}${p.voluntario ? toggle({key: 'hago', id: p.id, value: !!(s.hago || {})[p.id], label: 'Lo hago'}) : ''}${(past || n !== undefined) && !p.voluntario && !hito ? notaIn(scope, p) : ''}${ed ? `<button class="btn sm" data-pedit="">Listo</button>` : `<button class="icon round" data-pedit="${esc(p.id)}" aria-label="Editar nombre y porcentaje de ${esc(p.nombre)}"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.8 2.7l2.5 2.5L5.6 12.9 2.5 13.5l.6-3.1z"/></svg></button>`}${s.tipo === 'trabajo' ? '' : `<button class="icon round" data-pdel="${esc(p.id)}" aria-label="Quitar ${esc(p.nombre)}">×</button>`}</div></div>`;
+  const xp = p.voluntario ? L.extraPts(s, p) : null;
+  const info = [p.voluntario ? (xp !== null ? '+' + dec(xp, 2) + ' de ' + dec(p.puntos || 0, 1) + ' puntos' : '+' + dec(p.puntos || 0, 1) + ' puntos') : hito || ed || s.tipo === 'trabajo' ? '' : (p.peso ?? 100) + ' % de la nota', bl.join(', '), r.aprox && r.d ? 'fecha aproximada: pon la real' : '', !r.d ? 'sin fecha' : ''].filter(Boolean).join(' · ');
+  return `<div class="pr prueba ${inPath || hito || p.voluntario ? '' : 'off'}"><div class="w"><span class="pn">${ed ? `<input type="text" class="pn-in" data-pname="${esc(p.id)}" value="${esc(p.nombre)}" aria-label="Nombre de la prueba">` : `<button type="button" class="pn-b" data-pedit="${esc(p.id)}" aria-label="Editar ${esc(p.nombre)}">${esc(p.nombre)}</button>`}${n !== undefined ? `<span class="tagst">${p.voluntario ? 'Entregado' + (n === 'x' ? '' : ' · ' + dec(+n, 2)) : n === 'x' ? 'Sin nota' : dec(+n, 2)}</span>` : ''}</span>${info ? `<small>${esc(info)}</small>` : ''}</div>
+   <div class="pr-ctl">${ed && !p.voluntario && !hito && s.tipo !== 'trabajo' ? `<div class="pw"><span class="lbl">Cuenta</span>${stepper({key: 'pPeso', id: p.id, value: p.peso ?? 100, step: 5, min: 0, max: 100, fmt: v => v + ' %', label: 'Porcentaje de la nota de ' + p.nombre, size: 'sm'})}</div>` : ''}${datePick({key: 'pFecha', id: p.id, value: r.d, open: pick === 'pFecha|' + p.id, month: pickMonth, today: TODAY, label: 'Fecha de ' + p.nombre, foot: ''})}${p.voluntario ? volCtl(s, p, n) : ''}${(past || n !== undefined) && !p.voluntario && !hito ? notaIn(scope, p) : ''}${ed ? `<button class="btn sm" data-pedit="">Listo</button>` : `<button class="icon round" data-pedit="${esc(p.id)}" aria-label="Editar nombre y porcentaje de ${esc(p.nombre)}"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.8 2.7l2.5 2.5L5.6 12.9 2.5 13.5l.6-3.1z"/></svg></button>`}${s.tipo === 'trabajo' ? '' : `<button class="icon round" data-pdel="${esc(p.id)}" aria-label="Quitar ${esc(p.nombre)}">×</button>`}</div></div>`;
+}
+/* Trabajo voluntario: «Lo hago», luego «Entregado» y, ya entregado, su nota (o deshacerlo). */
+function volCtl(s, p, n) {
+  if (n !== undefined) return `<input id="${esc('nota-' + scope + '-' + p.id)}" class="nota-in" type="text" inputmode="decimal" placeholder="Nota" value="${n === 'x' ? '' : n}" aria-label="Nota de ${esc(p.nombre)}"><button class="btn sm ghost" data-nota="${esc(p.id)}" data-sid="${esc(scope)}" data-keep="1">Guardar</button><button class="btn sm ghost" data-noentrega="${esc(p.id)}">Deshacer</button>`;
+  const hago = !!(s.hago || {})[p.id];
+  return toggle({key: 'hago', id: p.id, value: hago, label: 'Lo hago'}) + (hago ? `<button class="btn sm" data-nonota="${esc(p.id)}" data-sid="${esc(scope)}">Entregado</button>` : '');
 }
 function addPrueba(tipo) {return `<div class="addp"><input id="p-nom" type="text" placeholder="${tipo === 'hito' ? 'Nuevo hito' : 'Nueva prueba, p. ej. Parcial 2'}" aria-label="${tipo === 'hito' ? 'Nombre del hito' : 'Nombre de la prueba'}"><button class="btn sm" data-padd="${tipo}">Añadir</button></div>`}
 /* Línea de tiempo de los hitos del proyecto: hechos, el siguiente y los que no tienen fecha. */
@@ -604,7 +611,7 @@ function fichaCards(s) {
     ${(s.caminos || []).length > 1 ? `<div class="field wide"><span class="lbl">Tu camino</span>${seg({key: 'camino', value: cam ? cam.id : '', options: s.caminos.map(x => ({v: x.id, label: x.nombre})), label: 'Forma de aprobar'})}</div>` : ''}</div>
     ${!+s.creditos ? '<p class="sub">Sin créditos, el plan la cuenta como de 6 ECTS.</p>' : ''}
     ${cam && cam.nota ? `<p class="sub">Nota: ${esc(cam.nota)}</p>` : ''}${prof ? `<p class="sub">Profesores: ${prof}</p>` : ''}
-    <h3 class="h3">Pruebas${ayuda(`Las tareas de cada tema van a la siguiente prueba de tu camino que lo evalúa, y deben estar hechas ${L.MARGEN} días antes de un examen. Al pasar la fecha, pon tu nota.`)}</h3>
+    <h3 class="h3">Pruebas${ayuda(`Las tareas de cada tema van a la siguiente prueba de tu camino que lo evalúa, y deben estar hechas ${L.MARGEN} días antes de un examen. Al pasar la fecha, pon tu nota. Un trabajo voluntario se marca «Entregado» y, cuando sepas la nota (de 0 a 10), la app calcula los puntos que suma.`)}</h3>
     <div class="ptable">${ord.map(p => pruebaRow(s, p)).join('') || '<p class="sub">Sin pruebas. Añádelas aquí o con la ficha de la IA.</p>'}</div>${addPrueba('final')}
     ${tem ? `<h3 class="h3">Temario</h3><div class="tm">${tem}</div>` : ''}</section>`;
 }
@@ -1481,12 +1488,13 @@ document.addEventListener('click', e => {
     const s = S.subs[d.sid]; if (!s) return;
     const el = document.getElementById('nota-' + d.sid + '-' + d.nota), v = el ? el.value.trim().replace(',', '.') : '';
     s.notasP = s.notasP || {};
-    if (v === '') delete s.notasP[d.nota];
+    if (v === '') {if (d.keep) s.notasP[d.nota] = 'x'; else delete s.notasP[d.nota]}
     else if (isNaN(+v) || +v < 0 || +v > 10) {showToast({title: 'Nota no válida', body: 'Escribe un número de 0 a 10, como 6,5.'}); return}
     else s.notasP[d.nota] = +v;
     commit();
   }
   else if (d.asisok) {S.app.asis = S.app.asis || {}; (S.app.asis[d.asisok] = S.app.asis[d.asisok] || {})._ok = 1; commit()}
+  else if (d.noentrega) {const s = curSub(); if (s && s.notasP) {delete s.notasP[d.noentrega]; commit()}}
   else if (d.nonota) {const s = S.subs[d.sid]; if (s) {s.notasP = s.notasP || {}; s.notasP[d.nonota] = 'x'; commit()}}
   else if (d.padd) {
     const s = curSub(), el = $('p-nom'), nm = el ? el.value.trim() : ''; if (!s || !nm) return;
