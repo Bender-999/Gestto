@@ -82,7 +82,7 @@ Versión simplificada (móvil):
 - Cambiar de día: `spGo`, botones `data-spgo` y deslizar (eventos táctiles).
 
 Sesión y avisos:
-- Cambiar de tarea (`taskPicker` en `ui.js`): desplegable con filtros por clase, examen y bloque (`swF`, botones `data-swf`). Los filtros salen de `switchFilters` y `filterSwitch`; el bloque de cada tarea, de `taskBlock`.
+- Cambiar de tarea (`taskPicker` en `ui.js`): desplegable con filtros por clase y, dentro, tipo (examen, práctica, trabajo), prueba y bloque, o grupo si no hay bloques (`swF`, botones `data-swf`). Los filtros salen de `switchFilters` y `filterSwitch`; el tipo de cada tarea, de `taskKind`, y su bloque, de `taskBlock`.
 - `#runbar` (`renderRunbar` en `ui.js`): barra fija abajo mientras hay `S.app.run` y no se está en la pantalla de sesión. Usa los mismos `data-act`; `data-runbar` abre la sesión. `tick()` actualiza `#rbT`.
 - `alerts(S)` en `logic.js` calcula los avisos que vienen en la fase actual (`BRK_EVERY` 50 min, `BRK_LEN` 10 min). Solo depende del estado.
 - Los avisos salen solo con la app abierta: `tick()` llama a `checkAlerts`, que muestra `showToast` y, si la app no está a la vista y hay permiso (`uiPref.notif`), la notificación del sistema. No hay servidor: se descartó Web Push por necesitar el plan Blaze.

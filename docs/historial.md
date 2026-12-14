@@ -1,5 +1,9 @@
 # Historial
 
+## 3.2.6 (14 de diciembre de 2026)
+
+- Cambiar de tarea: dentro de una clase salen siempre los filtros que tiene. Tipo (examen, práctica, trabajo), prueba y bloque del temario. Antes solo salían si las tareas iban a dos pruebas o dos bloques distintos. Una tarea sin tema toma el bloque de su prueba si esa prueba es de un solo bloque. Si la asignatura no tiene bloques, se filtra por grupo de tareas. Los bloques sin tareas pendientes salen apagados.
+
 ## 3.2.5 (14 de diciembre de 2026)
 
 - Cambiar de tarea en la sesión: el desplegable trae filtros arriba. Primero la clase (materia o proyecto) y, dentro, el examen (o hito) y el bloque. La lista de abajo solo enseña lo que encaja, sin el tope de 80 tareas de antes en la clase elegida.
