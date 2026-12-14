@@ -214,17 +214,21 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px;margin:0;accent-co
 .ctl{display:grid;gap:10px;justify-items:center;padding:16px 28px 10px;margin-top:-8px;max-width:100%}
 .ctl .actions{padding-top:0}
 @media (hover:hover){
-  .ctl .actions{gap:14px}
-  .ctl .flex-acts{gap:18px}
+  .focus .ctl .actions{gap:16px}
+  .focus .ctl .flex-acts{gap:24px}
   .ctl>*{opacity:0;transform:translateY(40px);transition:opacity .28s ease,transform .28s cubic-bezier(.2,.7,.2,1)}
-  .ctl:hover>*,.ctl:focus-within>*{opacity:1;transform:none}
+  .ctl>*{transition-delay:2.5s}
+  .ctl:hover>*,.ctl:focus-within>*{opacity:1;transform:none;transition-delay:0s}
   .ctl:hover>.flex-acts,.ctl:focus-within>.flex-acts{transition-delay:.1s}
-  /* Con los botones escondidos, el cronómetro es más grande y baja; encoge a la vez que suben. */
+  /* Al quitar el ratón, los botones esperan 2,5 s antes de esconderse (transition-delay).
+     Con los botones escondidos, el cronómetro es más grande y baja; encoge a la vez que suben. */
   .ctl{position:relative;z-index:1}
   .focus:has(.ctl) .big{transform-origin:50% 0;transition:scale .28s cubic-bezier(.2,.7,.2,1),opacity .15s;scale:1.3}
   .focus:has(.ctl) .bigsub{transition:translate .28s cubic-bezier(.2,.7,.2,1);translate:0 calc(.285 * clamp(88px,20vw,200px))}
-  .focus:has(.ctl:hover,.ctl:focus-within) .big{scale:1}
-  .focus:has(.ctl:hover,.ctl:focus-within) .bigsub{translate:none}
+  .focus:has(.ctl) .big{transition-delay:2.5s,0s}
+  .focus:has(.ctl) .bigsub{transition-delay:2.5s}
+  .focus:has(.ctl:hover,.ctl:focus-within) .big{scale:1;transition-delay:0s}
+  .focus:has(.ctl:hover,.ctl:focus-within) .bigsub{translate:none;transition-delay:0s}
   .ctl .actions .btn{scale:var(--sa,1);opacity:var(--oa,1);transition:scale .14s ease,opacity .14s ease}
   .ctl .flex-acts .btn{scale:var(--sb,1);opacity:var(--ob,.85);transition:scale .14s ease,opacity .14s ease}
 }
@@ -815,7 +819,9 @@ body:has(.dv-bar) .runbar,body:has(.modal-bg) .runbar{display:none}
 
 /* Avisos en este dispositivo (pie de la página). */
 .mode-switch{flex-direction:column;align-items:center;gap:12px}
-.push-opt{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 10px;max-width:520px;font-size:13px;color:var(--muted);text-align:center}
+.push-opt{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;font-size:13px;color:var(--muted)}
+.mode-switch[hidden]{display:none}
+.dev-opt{display:grid;justify-items:start;gap:10px}
 
 /* Aviso dentro de la app (descanso, fin del descanso, tiempo cumplido). */
 .toast-wrap{position:fixed;left:0;right:0;top:calc(12px + env(safe-area-inset-top,0px));z-index:90;padding:0 12px;pointer-events:none}
@@ -1137,8 +1143,8 @@ body.foc .snav{flex-basis:0;padding-left:0;padding-right:0;opacity:0;border-righ
 .sn-more:hover{color:var(--ink);background:var(--track)}
 .add-h{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px}
 .add-h h1{font-size:clamp(28px,4vw,36px)}
-.sth{display:flex;align-items:center;gap:12px}
-.sth-n{flex:none;width:28px;height:28px;border-radius:50%;background:var(--track);display:flex;align-items:center;justify-content:center;font-size:13px}
+.steph{display:flex;align-items:center;gap:12px}
+.steph-n{flex:none;width:28px;height:28px;border-radius:50%;background:var(--track);display:flex;align-items:center;justify-content:center;font-size:13px}
 .tcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px}
 .tcard{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:18px;border:1px solid var(--line);border-radius:var(--r-l);background:var(--bg);text-align:left;cursor:pointer;color:var(--ink)}
 .tcard:hover{border-color:var(--muted)}
