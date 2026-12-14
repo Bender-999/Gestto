@@ -214,8 +214,8 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px;margin:0;accent-co
 .ctl{display:grid;gap:10px;justify-items:center;padding:16px 28px 10px;margin-top:-8px;max-width:100%}
 .ctl .actions{padding-top:0}
 @media (hover:hover){
-  .ctl .actions{gap:14px}
-  .ctl .flex-acts{gap:18px}
+  .focus .ctl .actions{gap:16px}
+  .focus .ctl .flex-acts{gap:24px}
   .ctl>*{opacity:0;transform:translateY(40px);transition:opacity .28s ease,transform .28s cubic-bezier(.2,.7,.2,1)}
   .ctl>*{transition-delay:2.5s}
   .ctl:hover>*,.ctl:focus-within>*{opacity:1;transform:none;transition-delay:0s}

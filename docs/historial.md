@@ -1,5 +1,9 @@
 # Historial
 
+## 3.2.11 (14 de diciembre de 2026)
+
+- Sesión en el ordenador: más separación entre los botones (24 px en la fila pequeña), que se pegaban al crecer con el ratón.
+
 ## 3.2.10 (14 de diciembre de 2026)
 
 - Sesión en el ordenador: al quitar el ratón, los botones esperan 2,5 segundos antes de esconderse (y el cronómetro, antes de crecer).
