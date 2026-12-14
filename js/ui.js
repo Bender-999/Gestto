@@ -26,7 +26,7 @@ const hhT = x => hTxt(x);
 
 let S = L.newState(), view = 'config', scope = 'general', expanded = new Set(), undo = null, month = TODAY.slice(0, 7);
 let draft = {text: '', res: null, diffs: null}, confirmDel = false, props = null, parar = false, showExtra = false, planAdd = false, formErr = '', showArch = false, pEdit = null;
-let pick = null, pickMonth = null, menuOpen = null, swF = {sid: '', p: '', b: ''}, slotEdit = null, dayPop = null;
+let pick = null, pickMonth = null, menuOpen = null, swF = {sid: '', k: '', p: '', b: ''}, slotEdit = null, dayPop = null;
 /* Gráfico de días: preferencias de este dispositivo (cuántos días se ven). */
 const UIK = 'la-hoja-ui';
 const uiPref = (() => {try {return JSON.parse(localStorage.getItem(UIK) || '{}')} catch (e) {return {}}})();
@@ -455,18 +455,21 @@ function renderSimpleDay(al) {
    (o hito o entrega) y por bloque. Los filtros se recuerdan mientras la app está abierta. */
 function taskPicker(pend) {
   const open = menuOpen === 'switchTask|', all = pend.map(p => p.it), fs = L.switchFilters(S, all);
-  if (swF.sid && !fs.some(c => c.sid === swF.sid)) swF = {sid: '', p: '', b: ''};
+  if (swF.sid && !fs.some(c => c.sid === swF.sid)) swF = {sid: '', k: '', p: '', b: ''};
   const c = fs.find(x => x.sid === swF.sid);
+  if (c && swF.k && !c.kinds.some(x => x.id === swF.k && x.n)) swF.k = '';
   if (c && swF.p && !c.pruebas.some(x => x.id === swF.p)) swF.p = '';
-  if (c && swF.b && !c.bloques.some(x => x.id === swF.b)) swF.b = '';
+  if (c && swF.b && !c.bloques.some(x => x.id === swF.b && x.n)) swF.b = '';
   const btn = `<button type="button" class="mn-btn" data-mn="switchTask|" aria-expanded="${open}" aria-haspopup="listbox" aria-label="Cambiar de tarea">${c ? `<i class="dot" style="background:${colorOf(c.sid)}"></i>` : ''}<span>${c ? esc(c.name) : 'Elige otra tarea'}</span><svg aria-hidden="true" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8l5 5 5-5"/></svg></button>`;
   if (!open) return `<div class="mn">${btn}</div>`;
-  const chip = (k, v, label, on, sw) => `<button type="button" class="chipb" data-swf="${k}|${esc(v)}" aria-pressed="${on}">${sw ? `<i class="dot" style="background:${sw}"></i>` : ''}${esc(label)}</button>`;
+  const chip = (k, v, label, on, sw, off) => `<button type="button" class="chipb" data-swf="${k}|${esc(v)}" aria-pressed="${on}"${off ? ' disabled' : ''}>${sw ? `<i class="dot" style="background:${sw}"></i>` : ''}${esc(label)}</button>`;
   const row = (lbl, html) => `<div class="tp-r"><span>${lbl}</span><div class="chips">${html}</div></div>`;
   let f = '';
   if (fs.length > 1) f += row('Clase', chip('sid', '', 'Todas', !c) + fs.map(x => chip('sid', x.sid, x.name, c === x, colorOf(x.sid))).join(''));
-  if (c && c.pruebas.length > 1) f += row(c.tipo === 'proyecto' ? 'Hito' : 'Examen', chip('p', '', 'Todos', !swF.p) + c.pruebas.map(x => chip('p', x.id, x.name, swF.p === x.id)).join(''));
-  if (c && c.bloques.length > 1) f += row('Bloque', chip('b', '', 'Todos', !swF.b) + c.bloques.map(x => chip('b', x.id, x.name, swF.b === x.id)).join(''));
+  if (c && c.kinds.length > 1) f += row('Tipo', chip('k', '', 'Todos', !swF.k) + c.kinds.map(x => chip('k', x.id, x.name, swF.k === x.id, '', !x.n)).join(''));
+  const ps = c ? c.pruebas.filter(x => !swF.k || x.kind === swF.k) : [];
+  if (ps.length > 1) f += row(c.tipo === 'proyecto' ? 'Hito' : 'Prueba', chip('p', '', 'Todas', !swF.p) + ps.map(x => chip('p', x.id, x.name, swF.p === x.id)).join(''));
+  if (c && c.bloques.length > 1) f += row(c.bLabel, chip('b', '', 'Todos', !swF.b) + c.bloques.map(x => chip('b', x.id, x.name, swF.b === x.id, '', !x.n)).join(''));
   const list = L.filterSwitch(S, all, swF), shown = list.slice(0, 80);
   let last = null;
   const opts = shown.map(t => {
@@ -1410,7 +1413,7 @@ document.addEventListener('click', e => {
   if (d.set !== undefined) {applySet(d.set, d.id, d.val, b); return}
   if (d.dp !== undefined) {pick = pick === d.dp ? null : d.dp; pickMonth = null; render(); return}
   if (d.dpm) {const s = curSub(), m0 = pickMonth || (s && L.subEnd(S, s, TODAY) || TODAY).slice(0, 7), [y, m] = m0.split('-').map(Number); pickMonth = new Date(Date.UTC(y, m - 1 + +d.dpm, 1)).toISOString().slice(0, 7); render(); return}
-  if (d.swf) {const [k, v] = d.swf.split('|'); if (k === 'sid') swF = {sid: v, p: '', b: ''}; else swF[k] = v; render(); return}
+  if (d.swf) {const [k, v] = d.swf.split('|'); if (k === 'sid') swF = {sid: v, k: '', p: '', b: ''}; else {swF[k] = v; if (k === 'k') swF.p = ''} render(); return}
   if (d.mn !== undefined) {menuOpen = menuOpen === d.mn ? null : d.mn; render(); return}
   if (d.slotstep) {const cur = parseHM(slotEdit.txt), x = getSlots(slotEdit.sk)[slotEdit.j], base = cur === null ? studyHours(S.app, x.ini, x.fin) : cur; slotEdit.txt = hm(Math.max(.25, Math.round((base + +d.slotstep) * 4) / 4)); const i = $('slotEditTxt'); if (i) i.value = slotEdit.txt; const p = $('slotPrev'); if (p) p.textContent = slotPreview(); return}
   if (d.slot === 'apply') {applySlotEdit(); return}

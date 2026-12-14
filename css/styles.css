@@ -1169,3 +1169,4 @@ body.foc .snav{display:none}
 .tp .chipb[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .tp-l{overflow:auto;min-height:0;padding:6px}
 .tp-n{padding:10px;font-size:13px;color:var(--muted)}
+.tp .chipb:disabled{opacity:.4;cursor:default}

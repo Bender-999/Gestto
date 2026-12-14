@@ -642,17 +642,30 @@ test("Stress-O'meter: exámenes cercanos, el más justo manda y escala de 1 a 10
   assert.equal(L.stress(S, '2027-02-01'), null);
 });
 
-test('cambiar de tarea: filtros por clase, prueba y bloque', () => {
-  const S = model(), today = '2026-10-01', items = L.buildItems(S, today).filter(i => !i.lib && !i.repaso);
-  const it = k => items.find(i => i.key === 'estructuras/' + k);
+test('cambiar de tarea: filtros por clase, tipo, prueba y bloque', () => {
+  const S = model(), s = S.subs.estructuras, today = '2026-10-01';
+  s.hago.tiv1 = true;
+  s.grupos.push({id: 'pr', nombre: 'Prácticas', tipo: 'bloque', prueba: 'pei1', prio: 2, freq: '', tareas: [{id: 'x1', nombre: 'Informe', min: 60, dep: []}]});
+  const items = L.buildItems(S, today).filter(i => !i.lib && !i.repaso), it = k => items.find(i => i.key === 'estructuras/' + k);
   assert.equal(L.taskBlock(S, it('m1')), 'b1', 'por su tema');
   assert.equal(L.taskBlock(S, it('p1')), 'b2');
+  assert.equal(L.taskBlock(S, it('x1')), 'b1', 'sin tema: el bloque de su prueba');
+  assert.equal(L.taskKind(S, it('m1')), 'examen');
+  assert.equal(L.taskKind(S, it('v1')), 'trabajo');
   const [c] = L.switchFilters(S, items);
   assert.equal(c.sid, 'estructuras');
-  assert.deepEqual(c.pruebas.map(p => p.id), ['pei1', 'pei2'], 'en el orden de la asignatura');
-  assert.deepEqual(c.bloques.map(b => [b.id, b.name]), [['b1', 'Análisis'], ['b2', 'Resistencia']]);
-  assert.deepEqual(L.filterSwitch(S, items, {sid: 'estructuras', p: 'pei2', b: ''}).map(i => i.key), ['estructuras/p1']);
-  assert.deepEqual(L.filterSwitch(S, items, {sid: 'estructuras', p: '', b: 'b1'}).map(i => i.key), ['estructuras/m1']);
-  assert.equal(L.filterSwitch(S, items, {sid: 'otra', p: '', b: ''}).length, 0);
-  assert.equal(L.filterSwitch(S, items, {sid: '', p: '', b: ''}).length, items.length);
+  assert.deepEqual(c.kinds.map(k => [k.id, k.n]), [['examen', 3], ['trabajo', 1]]);
+  assert.deepEqual(c.pruebas.map(p => p.id), ['pei1', 'pei2', 'tiv1'], 'en el orden de la asignatura');
+  assert.deepEqual(c.bloques.map(b => [b.id, b.name, b.n]), [['b1', 'Análisis', 2], ['b2', 'Resistencia', 1], ['-', 'Sin bloque', 1]]);
+  const keys = f => L.filterSwitch(S, items, {sid: 'estructuras', k: '', p: '', b: '', ...f}).map(i => i.key).sort();
+  assert.deepEqual(keys({p: 'pei2'}), ['estructuras/p1']);
+  assert.deepEqual(keys({b: 'b1'}), ['estructuras/m1', 'estructuras/x1']);
+  assert.deepEqual(keys({k: 'trabajo'}), ['estructuras/v1']);
+  assert.equal(L.filterSwitch(S, items, {sid: 'otra'}).length, 0);
+  assert.equal(L.filterSwitch(S, items, {}).length, items.length);
+  /* Sin bloques en el temario: se filtra por grupo de tareas. */
+  s.bloques = [];
+  const [g] = L.switchFilters(S, items);
+  assert.equal(g.bLabel, 'Grupo');
+  assert.deepEqual(g.bloques.map(b => b.name), ['Monocasco', 'Pandeo', 'Trabajo', 'Prácticas']);
 });

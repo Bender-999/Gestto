@@ -987,34 +987,69 @@ function proposeStuck(S,today){
 }
 
 /* Sesión */
-/* Cambiar de tarea: a qué bloque va cada tarea (por su tema o bloque, de la tarea o de su grupo)
-   y los filtros de la lista: por clase y, dentro, por prueba (examen, hito o entrega) o por bloque. */
+/* Cambiar de tarea: de qué tipo es cada tarea (examen, práctica, trabajo…), a qué bloque va y
+   los filtros de la lista: por clase y, dentro, por tipo, por prueba y por bloque (o por grupo
+   de tareas si la asignatura no tiene bloques). */
+const KIND_OF={practicas:'practica',laboratorio:'practica',trabajo:'trabajo',entrega:'trabajo',hito:'hito'};
+const KINDS=[['examen','Examen'],['practica','Práctica'],['trabajo','Trabajo'],['hito','Hito'],['otra','Otras']];
+const kindOfP=p=>p?(EXAM_TIPOS.includes(p.tipo)?'examen':KIND_OF[p.tipo]||'otra'):'';
+function taskRef(S,it){
+  const s=S.subs[it.sid],g=s&&(s.grupos||[]).find(x=>x.id===it.gid);
+  if(!g)return {s,g:null,t:{}};
+  const tid=(it.taskKey||it.key).slice(it.sid.length+1).split('@')[0];
+  return {s,g,t:(g.tareas||[]).find(x=>x.id===tid)||{}};
+}
 function taskBlock(S,it){
-  const s=S.subs[it.sid];if(!s||!(s.bloques||[]).length)return '';
-  const g=(s.grupos||[]).find(x=>x.id===it.gid);if(!g)return '';
-  const tid=(it.taskKey||it.key).slice(it.sid.length+1).split('@')[0],t=(g.tareas||[]).find(x=>x.id===tid)||{};
+  const {s,g,t}=taskRef(S,it);if(!s||!(s.bloques||[]).length)return '';
+  if(!g){const p=it.pid&&(s.pruebas||[]).find(x=>x.id===it.pid);return p&&(p.bloques||[]).length===1?p.bloques[0]:''}
   const b=t.bloque||g.bloque,tema=t.tema||g.tema;
   if(b)return s.bloques.some(x=>x.id===b)?b:'';
-  const hit=tema&&s.bloques.find(x=>(x.temas||[]).some(y=>y.id===tema));return hit?hit.id:'';
+  const hit=tema&&s.bloques.find(x=>(x.temas||[]).some(y=>y.id===tema));if(hit)return hit.id;
+  /* Sin tema ni bloque: el de su prueba, si esa prueba es de un solo bloque. */
+  const pid=t.prueba||g.prueba||it.pid,p=pid&&(s.pruebas||[]).find(x=>x.id===pid);
+  return p&&(p.bloques||[]).length===1&&s.bloques.some(x=>x.id===p.bloques[0])?p.bloques[0]:'';
 }
+function taskKind(S,it){
+  const {s,g,t}=taskRef(S,it);if(!s)return 'otra';
+  const pid=t.prueba||(g&&g.prueba)||it.pid,p=pid&&(s.pruebas||[]).find(x=>x.id===pid);
+  if(p)return kindOfP(p);
+  return (g&&(g.tipo==='examen'||g.sim))||it.whole||it.repaso?'examen':'otra';
+}
+/* Bloque de la tarea para el filtro: el bloque, o el grupo si la asignatura no tiene bloques;
+   '-' si no tiene. */
+function blockKey(S,it){const s=S.subs[it.sid];if(s&&(s.bloques||[]).length)return taskBlock(S,it)||'-';return 'g:'+it.gid}
 function switchFilters(S,items){
-  const out=[],by={};
+  const out=[],by={},ix=(l,id)=>{const i=(l||[]).findIndex(x=>x.id===id);return i<0?1e9:i};
   for(const it of items){
     const s=S.subs[it.sid];if(!s)continue;
-    let c=by[it.sid];if(!c){c=by[it.sid]={sid:it.sid,name:it.subName,tipo:s.tipo||'asignatura',n:0,pruebas:[],bloques:[]};out.push(c)}
+    let c=by[it.sid];
+    if(!c){
+      const hasB=(s.bloques||[]).length>0;
+      c=by[it.sid]={sid:it.sid,name:it.subName,tipo:s.tipo||'asignatura',n:0,pruebas:[],bLabel:hasB?'Bloque':'Grupo',
+        kinds:KINDS.map(([id,name])=>({id,name,n:0})),bloques:hasB?s.bloques.map(b=>({id:b.id,name:b.nombre||b.id,n:0})):[]};
+      for(const p of s.pruebas||[]){const k=kindOfP(p);c.kinds.find(x=>x.id===k).seen=true}
+      out.push(c);
+    }
     c.n++;
-    if(it.pid){let p=c.pruebas.find(x=>x.id===it.pid);if(!p){const pr=(s.pruebas||[]).find(x=>x.id===it.pid);c.pruebas.push(p={id:it.pid,name:it.pName||(pr&&pr.nombre)||it.pid,n:0})}p.n++}
-    const b=taskBlock(S,it);
-    if(b){let x=c.bloques.find(y=>y.id===b);if(!x){const bl=s.bloques.find(y=>y.id===b);c.bloques.push(x={id:b,name:bl.nombre||b,n:0})}x.n++}
+    const k=c.kinds.find(x=>x.id===taskKind(S,it));k.n++;
+    if(it.pid){let p=c.pruebas.find(x=>x.id===it.pid);if(!p){const pr=(s.pruebas||[]).find(x=>x.id===it.pid);c.pruebas.push(p={id:it.pid,name:it.pName||(pr&&pr.nombre)||it.pid,kind:kindOfP(pr),n:0})}p.n++}
+    const bk=blockKey(S,it);let x=c.bloques.find(y=>y.id===bk);
+    if(!x)c.bloques.push(x={id:bk,name:bk==='-'?'Sin bloque':it.gName,n:0});
+    x.n++;
   }
-  /* Pruebas y bloques en el orden de la asignatura. */
-  for(const c of out){const s=S.subs[c.sid],ix=(l,id)=>{const i=(l||[]).findIndex(x=>x.id===id);return i<0?1e9:i};
-    c.pruebas.sort((a,b)=>ix(s.pruebas,a.id)-ix(s.pruebas,b.id));c.bloques.sort((a,b)=>ix(s.bloques,a.id)-ix(s.bloques,b.id))}
+  for(const c of out){
+    const s=S.subs[c.sid];
+    /* Tipos: los que tienen tareas o alguna prueba de la asignatura; «Otras» solo con tareas. */
+    c.kinds=c.kinds.filter(k=>k.n||(k.seen&&k.id!=='otra')).map(({id,name,n})=>({id,name,n}));
+    c.pruebas.sort((a,b)=>ix(s.pruebas,a.id)-ix(s.pruebas,b.id));
+    if(c.bLabel==='Bloque'){const sb=c.bloques.findIndex(x=>x.id==='-');if(sb>=0)c.bloques.push(...c.bloques.splice(sb,1))}
+    else c.bloques.sort((a,b)=>ix(s.grupos,a.id.slice(2))-ix(s.grupos,b.id.slice(2)));
+  }
   return out;
 }
-/* f = {sid, p, b}: clase, prueba y bloque; vacío = todas. */
+/* f = {sid, k, p, b}: clase, tipo, prueba y bloque; vacío = todos. */
 function filterSwitch(S,items,f){
-  return items.filter(it=>(!f.sid||it.sid===f.sid)&&(!f.p||it.pid===f.p)&&(!f.b||taskBlock(S,it)===f.b));
+  return items.filter(it=>(!f.sid||it.sid===f.sid)&&(!f.k||taskKind(S,it)===f.k)&&(!f.p||it.pid===f.p)&&(!f.b||blockKey(S,it)===f.b));
 }
 function findItem(S,key,today){return buildItems(S,today).find(i=>i.key===key)||null}
 function nextKey(S,today,prev,skip){
@@ -1257,4 +1292,4 @@ function nh(x){return x%1?dec(x,2).replace(/0$/,''):String(x)}
 function hh(x){return nh(x)+' h'}
 
 
-export {taskBlock,switchFilters,filterSwitch,extraPts,stress,STRESS_WIN,STRESS_DAYS,keepWorked,EXAM_TIPOS,isMateria,pendingFromCal,proposeStuck,missWith,REPASO_MIN,RESCATE,specialDays,classesOn,attended,askAsis,classMins,creditHours,subEnd,freqOf,FORMATO2,MARGEN,parseV2,normFicha,normCal,matchSub,applyFicha,applyTareas,applyCal,migrateSub,cuatOf,pDate,caminoOf,pathOf,passes,walk,resolver,pendingGrades,passed,finished,cutName,mergeProposal,mergeSubs,postpone,leaveTask,OVER_LEFT,times,rhythm,segsByKey,taskList,hourly,closeOpen,finishOpen,startOpen,alerts,BRK_EVERY,BRK_LEN,dayStats,pinTask,setDayOrder,DAY_START,DAY_END,FAR,FORMATO,LVIN,LV,MIN_CHUNK,addDays,addManual,allSegs,allocate,applySub,brkK,buildItems,carryOver,changes,cleanSlots,clock,clockAt,closeLibre,closeSeg,cmpItems,dayBlocks,dec,diffSub,discardRun,emptyProgress,emptySub,endDay,exportSub,findItem,finishTask,fmt,fmtClock,freeLog,goBreak,goPause,hh,isDate,ladder,makeDay,markDone,migrateApp,minDate,monday,newState,nextKey,nextStep,nh,normalize,objectives,okWith,parseText,proposeNew,proposeStretch,pushSeg,removeManual,resumeWork,schedSlots,slotsHours,slug,startDay,startExtra,stats,studyHours,subState,switchTask,targetRow,taskCount,taskIndex,toClock,toMin,toTime,trimRun,unmarkDone,unpause,weekIdx,weeksOf,withHours};
+export {taskBlock,taskKind,switchFilters,filterSwitch,extraPts,stress,STRESS_WIN,STRESS_DAYS,keepWorked,EXAM_TIPOS,isMateria,pendingFromCal,proposeStuck,missWith,REPASO_MIN,RESCATE,specialDays,classesOn,attended,askAsis,classMins,creditHours,subEnd,freqOf,FORMATO2,MARGEN,parseV2,normFicha,normCal,matchSub,applyFicha,applyTareas,applyCal,migrateSub,cuatOf,pDate,caminoOf,pathOf,passes,walk,resolver,pendingGrades,passed,finished,cutName,mergeProposal,mergeSubs,postpone,leaveTask,OVER_LEFT,times,rhythm,segsByKey,taskList,hourly,closeOpen,finishOpen,startOpen,alerts,BRK_EVERY,BRK_LEN,dayStats,pinTask,setDayOrder,DAY_START,DAY_END,FAR,FORMATO,LVIN,LV,MIN_CHUNK,addDays,addManual,allSegs,allocate,applySub,brkK,buildItems,carryOver,changes,cleanSlots,clock,clockAt,closeLibre,closeSeg,cmpItems,dayBlocks,dec,diffSub,discardRun,emptyProgress,emptySub,endDay,exportSub,findItem,finishTask,fmt,fmtClock,freeLog,goBreak,goPause,hh,isDate,ladder,makeDay,markDone,migrateApp,minDate,monday,newState,nextKey,nextStep,nh,normalize,objectives,okWith,parseText,proposeNew,proposeStretch,pushSeg,removeManual,resumeWork,schedSlots,slotsHours,slug,startDay,startExtra,stats,studyHours,subState,switchTask,targetRow,taskCount,taskIndex,toClock,toMin,toTime,trimRun,unmarkDone,unpause,weekIdx,weeksOf,withHours};
