@@ -1,5 +1,10 @@
 # Historial
 
+## 3.2.7 (14 de diciembre de 2026)
+
+- Sesión: fuera la barra de Estudio hoy, Descanso hoy, Esta tarea y Después cambias a.
+- Sesión: flechas para mirar las tareas anteriores y siguientes del día sin dar la actual por acabada. En el ordenador salen al pasar el ratón por los laterales del recuadro, con un degradado desde el borde; también van con ← y →. Sin ratón (iPhone) hay flechas finas siempre a la vista y se puede deslizar el dedo, también en la versión simplificada. Mientras miras otra, la tarea en curso queda arriba en pequeño con su reloj; tocarla te devuelve. Una pendiente se puede empezar con «Empezar esta» y una hecha, reabrir. Abajo, unos puntos marcan en qué tarea del día estás.
+
 ## 3.2.6 (14 de diciembre de 2026)
 
 - Cambiar de tarea: dentro de una clase salen siempre los filtros que tiene. Tipo (examen, práctica, trabajo), prueba y bloque del temario. Antes solo salían si las tareas iban a dos pruebas o dos bloques distintos. Una tarea sin tema toma el bloque de su prueba si esa prueba es de un solo bloque. Si la asignatura no tiene bloques, se filtra por grupo de tareas. Los bloques sin tareas pendientes salen apagados.
