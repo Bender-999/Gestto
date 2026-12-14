@@ -1157,3 +1157,15 @@ body.foc .snav{display:none}
 .stmh.none .stmh-bar i{background:var(--track)}
 .stmh-mk{position:absolute;top:-5px;bottom:-5px;width:4px;margin-left:-2px;border-radius:999px;background:var(--ink);box-shadow:0 0 0 2px var(--panel)}
 @media (max-width:640px){.dch-wrap{gap:6px}.stm{width:54px;padding-right:6px}.stm-h{font-size:10px;letter-spacing:.04em}}
+
+/* Cambiar de tarea: filtros arriba y lista con su propio scroll */
+.mn-pop.tp{display:flex;flex-direction:column;overflow:hidden;padding:0;max-height:min(480px,72vh)}
+.tp-f{display:grid;gap:8px;padding:10px 10px 10px;border-bottom:1px solid var(--line)}
+.tp-r{display:grid;gap:4px}
+.tp-r>span{font:500 11px/1.2 var(--f-data);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:0 2px}
+.tp .chips{flex-wrap:nowrap;overflow-x:auto;gap:6px;scrollbar-width:thin;padding-bottom:2px}
+.tp .chipb{width:auto;flex:none;align-items:center;min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:var(--bg);font:600 13px/1 var(--f-data);white-space:nowrap}
+.tp .chipb .dot{margin-top:0}
+.tp .chipb[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tp-l{overflow:auto;min-height:0;padding:6px}
+.tp-n{padding:10px;font-size:13px;color:var(--muted)}

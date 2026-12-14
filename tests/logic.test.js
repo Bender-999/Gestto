@@ -641,3 +641,18 @@ test("Stress-O'meter: exámenes cercanos, el más justo manda y escala de 1 a 10
   // Sin exámenes por delante.
   assert.equal(L.stress(S, '2027-02-01'), null);
 });
+
+test('cambiar de tarea: filtros por clase, prueba y bloque', () => {
+  const S = model(), today = '2026-10-01', items = L.buildItems(S, today).filter(i => !i.lib && !i.repaso);
+  const it = k => items.find(i => i.key === 'estructuras/' + k);
+  assert.equal(L.taskBlock(S, it('m1')), 'b1', 'por su tema');
+  assert.equal(L.taskBlock(S, it('p1')), 'b2');
+  const [c] = L.switchFilters(S, items);
+  assert.equal(c.sid, 'estructuras');
+  assert.deepEqual(c.pruebas.map(p => p.id), ['pei1', 'pei2'], 'en el orden de la asignatura');
+  assert.deepEqual(c.bloques.map(b => [b.id, b.name]), [['b1', 'Análisis'], ['b2', 'Resistencia']]);
+  assert.deepEqual(L.filterSwitch(S, items, {sid: 'estructuras', p: 'pei2', b: ''}).map(i => i.key), ['estructuras/p1']);
+  assert.deepEqual(L.filterSwitch(S, items, {sid: 'estructuras', p: '', b: 'b1'}).map(i => i.key), ['estructuras/m1']);
+  assert.equal(L.filterSwitch(S, items, {sid: 'otra', p: '', b: ''}).length, 0);
+  assert.equal(L.filterSwitch(S, items, {sid: '', p: '', b: ''}).length, items.length);
+});

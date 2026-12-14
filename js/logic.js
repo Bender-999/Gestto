@@ -987,6 +987,35 @@ function proposeStuck(S,today){
 }
 
 /* Sesión */
+/* Cambiar de tarea: a qué bloque va cada tarea (por su tema o bloque, de la tarea o de su grupo)
+   y los filtros de la lista: por clase y, dentro, por prueba (examen, hito o entrega) o por bloque. */
+function taskBlock(S,it){
+  const s=S.subs[it.sid];if(!s||!(s.bloques||[]).length)return '';
+  const g=(s.grupos||[]).find(x=>x.id===it.gid);if(!g)return '';
+  const tid=(it.taskKey||it.key).slice(it.sid.length+1).split('@')[0],t=(g.tareas||[]).find(x=>x.id===tid)||{};
+  const b=t.bloque||g.bloque,tema=t.tema||g.tema;
+  if(b)return s.bloques.some(x=>x.id===b)?b:'';
+  const hit=tema&&s.bloques.find(x=>(x.temas||[]).some(y=>y.id===tema));return hit?hit.id:'';
+}
+function switchFilters(S,items){
+  const out=[],by={};
+  for(const it of items){
+    const s=S.subs[it.sid];if(!s)continue;
+    let c=by[it.sid];if(!c){c=by[it.sid]={sid:it.sid,name:it.subName,tipo:s.tipo||'asignatura',n:0,pruebas:[],bloques:[]};out.push(c)}
+    c.n++;
+    if(it.pid){let p=c.pruebas.find(x=>x.id===it.pid);if(!p){const pr=(s.pruebas||[]).find(x=>x.id===it.pid);c.pruebas.push(p={id:it.pid,name:it.pName||(pr&&pr.nombre)||it.pid,n:0})}p.n++}
+    const b=taskBlock(S,it);
+    if(b){let x=c.bloques.find(y=>y.id===b);if(!x){const bl=s.bloques.find(y=>y.id===b);c.bloques.push(x={id:b,name:bl.nombre||b,n:0})}x.n++}
+  }
+  /* Pruebas y bloques en el orden de la asignatura. */
+  for(const c of out){const s=S.subs[c.sid],ix=(l,id)=>{const i=(l||[]).findIndex(x=>x.id===id);return i<0?1e9:i};
+    c.pruebas.sort((a,b)=>ix(s.pruebas,a.id)-ix(s.pruebas,b.id));c.bloques.sort((a,b)=>ix(s.bloques,a.id)-ix(s.bloques,b.id))}
+  return out;
+}
+/* f = {sid, p, b}: clase, prueba y bloque; vacío = todas. */
+function filterSwitch(S,items,f){
+  return items.filter(it=>(!f.sid||it.sid===f.sid)&&(!f.p||it.pid===f.p)&&(!f.b||taskBlock(S,it)===f.b));
+}
 function findItem(S,key,today){return buildItems(S,today).find(i=>i.key===key)||null}
 function nextKey(S,today,prev,skip){
   const al=allocate(S,today),rows=(al.plan[today]||[]).filter(r=>!r.done&&r.it.key!==skip),cur=prev&&rows.find(r=>r.it.sid===prev);
@@ -1228,4 +1257,4 @@ function nh(x){return x%1?dec(x,2).replace(/0$/,''):String(x)}
 function hh(x){return nh(x)+' h'}
 
 
-export {extraPts,stress,STRESS_WIN,STRESS_DAYS,keepWorked,EXAM_TIPOS,isMateria,pendingFromCal,proposeStuck,missWith,REPASO_MIN,RESCATE,specialDays,classesOn,attended,askAsis,classMins,creditHours,subEnd,freqOf,FORMATO2,MARGEN,parseV2,normFicha,normCal,matchSub,applyFicha,applyTareas,applyCal,migrateSub,cuatOf,pDate,caminoOf,pathOf,passes,walk,resolver,pendingGrades,passed,finished,cutName,mergeProposal,mergeSubs,postpone,leaveTask,OVER_LEFT,times,rhythm,segsByKey,taskList,hourly,closeOpen,finishOpen,startOpen,alerts,BRK_EVERY,BRK_LEN,dayStats,pinTask,setDayOrder,DAY_START,DAY_END,FAR,FORMATO,LVIN,LV,MIN_CHUNK,addDays,addManual,allSegs,allocate,applySub,brkK,buildItems,carryOver,changes,cleanSlots,clock,clockAt,closeLibre,closeSeg,cmpItems,dayBlocks,dec,diffSub,discardRun,emptyProgress,emptySub,endDay,exportSub,findItem,finishTask,fmt,fmtClock,freeLog,goBreak,goPause,hh,isDate,ladder,makeDay,markDone,migrateApp,minDate,monday,newState,nextKey,nextStep,nh,normalize,objectives,okWith,parseText,proposeNew,proposeStretch,pushSeg,removeManual,resumeWork,schedSlots,slotsHours,slug,startDay,startExtra,stats,studyHours,subState,switchTask,targetRow,taskCount,taskIndex,toClock,toMin,toTime,trimRun,unmarkDone,unpause,weekIdx,weeksOf,withHours};
+export {taskBlock,switchFilters,filterSwitch,extraPts,stress,STRESS_WIN,STRESS_DAYS,keepWorked,EXAM_TIPOS,isMateria,pendingFromCal,proposeStuck,missWith,REPASO_MIN,RESCATE,specialDays,classesOn,attended,askAsis,classMins,creditHours,subEnd,freqOf,FORMATO2,MARGEN,parseV2,normFicha,normCal,matchSub,applyFicha,applyTareas,applyCal,migrateSub,cuatOf,pDate,caminoOf,pathOf,passes,walk,resolver,pendingGrades,passed,finished,cutName,mergeProposal,mergeSubs,postpone,leaveTask,OVER_LEFT,times,rhythm,segsByKey,taskList,hourly,closeOpen,finishOpen,startOpen,alerts,BRK_EVERY,BRK_LEN,dayStats,pinTask,setDayOrder,DAY_START,DAY_END,FAR,FORMATO,LVIN,LV,MIN_CHUNK,addDays,addManual,allSegs,allocate,applySub,brkK,buildItems,carryOver,changes,cleanSlots,clock,clockAt,closeLibre,closeSeg,cmpItems,dayBlocks,dec,diffSub,discardRun,emptyProgress,emptySub,endDay,exportSub,findItem,finishTask,fmt,fmtClock,freeLog,goBreak,goPause,hh,isDate,ladder,makeDay,markDone,migrateApp,minDate,monday,newState,nextKey,nextStep,nh,normalize,objectives,okWith,parseText,proposeNew,proposeStretch,pushSeg,removeManual,resumeWork,schedSlots,slotsHours,slug,startDay,startExtra,stats,studyHours,subState,switchTask,targetRow,taskCount,taskIndex,toClock,toMin,toTime,trimRun,unmarkDone,unpause,weekIdx,weeksOf,withHours};
