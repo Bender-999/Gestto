@@ -1,5 +1,9 @@
 # Historial
 
+## 3.2.4 (14 de diciembre de 2026)
+
+- Cambiar de tarea en la sesión: el desplegable trae filtros arriba. Primero la clase (materia o proyecto) y, dentro, el examen (o hito) y el bloque. La lista de abajo solo enseña lo que encaja, sin el tope de 80 tareas de antes en la clase elegida.
+
 ## 3.2.3 (12 de diciembre de 2026)
 
 - Versión simplificada: el Stress-O'meter sale en la pantalla de hoy, debajo de la fecha, como barra horizontal (azul, naranja y rojo de izquierda a derecha) con la cifra, el nivel y el mismo icono de ayuda.

@@ -26,7 +26,7 @@ const hhT = x => hTxt(x);
 
 let S = L.newState(), view = 'config', scope = 'general', expanded = new Set(), undo = null, month = TODAY.slice(0, 7);
 let draft = {text: '', res: null, diffs: null}, confirmDel = false, props = null, parar = false, showExtra = false, planAdd = false, formErr = '', showArch = false, pEdit = null;
-let pick = null, pickMonth = null, menuOpen = null, slotEdit = null, dayPop = null;
+let pick = null, pickMonth = null, menuOpen = null, swF = {sid: '', p: '', b: ''}, slotEdit = null, dayPop = null;
 /* Gráfico de días: preferencias de este dispositivo (cuántos días se ven). */
 const UIK = 'la-hoja-ui';
 const uiPref = (() => {try {return JSON.parse(localStorage.getItem(UIK) || '{}')} catch (e) {return {}}})();
@@ -451,6 +451,32 @@ function renderSimpleDay(al) {
     ${cta}${classesBlock(d, isToday && p.closed && L.askAsis(S, d))}${list}${p.bar}</div>`;
   spAnim = '';
 }
+/* Cambiar de tarea: desplegable con filtros por clase y, dentro de una clase, por examen
+   (o hito o entrega) y por bloque. Los filtros se recuerdan mientras la app está abierta. */
+function taskPicker(pend) {
+  const open = menuOpen === 'switchTask|', all = pend.map(p => p.it), fs = L.switchFilters(S, all);
+  if (swF.sid && !fs.some(c => c.sid === swF.sid)) swF = {sid: '', p: '', b: ''};
+  const c = fs.find(x => x.sid === swF.sid);
+  if (c && swF.p && !c.pruebas.some(x => x.id === swF.p)) swF.p = '';
+  if (c && swF.b && !c.bloques.some(x => x.id === swF.b)) swF.b = '';
+  const btn = `<button type="button" class="mn-btn" data-mn="switchTask|" aria-expanded="${open}" aria-haspopup="listbox" aria-label="Cambiar de tarea">${c ? `<i class="dot" style="background:${colorOf(c.sid)}"></i>` : ''}<span>${c ? esc(c.name) : 'Elige otra tarea'}</span><svg aria-hidden="true" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8l5 5 5-5"/></svg></button>`;
+  if (!open) return `<div class="mn">${btn}</div>`;
+  const chip = (k, v, label, on, sw) => `<button type="button" class="chipb" data-swf="${k}|${esc(v)}" aria-pressed="${on}">${sw ? `<i class="dot" style="background:${sw}"></i>` : ''}${esc(label)}</button>`;
+  const row = (lbl, html) => `<div class="tp-r"><span>${lbl}</span><div class="chips">${html}</div></div>`;
+  let f = '';
+  if (fs.length > 1) f += row('Clase', chip('sid', '', 'Todas', !c) + fs.map(x => chip('sid', x.sid, x.name, c === x, colorOf(x.sid))).join(''));
+  if (c && c.pruebas.length > 1) f += row(c.tipo === 'proyecto' ? 'Hito' : 'Examen', chip('p', '', 'Todos', !swF.p) + c.pruebas.map(x => chip('p', x.id, x.name, swF.p === x.id)).join(''));
+  if (c && c.bloques.length > 1) f += row('Bloque', chip('b', '', 'Todos', !swF.b) + c.bloques.map(x => chip('b', x.id, x.name, swF.b === x.id)).join(''));
+  const list = L.filterSwitch(S, all, swF), shown = list.slice(0, 80);
+  let last = null;
+  const opts = shown.map(t => {
+    const g = !c && t.subName !== last ? `<div class="mn-g">${esc(t.subName)}</div>` : '';
+    last = t.subName;
+    return g + `<button type="button" role="option" aria-selected="false" data-set="switchTask" data-val="${esc(t.key)}"><i class="dot" style="background:${colorOf(t.sid)}"></i><span>${esc(t.name)}${t.det ? `<small>${esc(t.det)}</small>` : ''}</span></button>`;
+  }).join('');
+  const more = list.length > shown.length ? `<div class="tp-n">Y ${list.length - shown.length} más. Filtra para verlas.</div>` : '';
+  return `<div class="mn">${btn}<div class="mn-pop tp">${f ? `<div class="tp-f">${f}</div>` : ''}<div class="tp-l" role="listbox" aria-label="Tareas">${opts || '<div class="tp-n">No hay tareas con estos filtros.</div>'}${more}</div></div></div>`;
+}
 function renderSimpleSession(al) {
   const r = S.app.run, it = runItem(), ph = r.phase, brk = ph === 'break', pa = ph === 'pause', op = it && it.open;
   const B = (act, label, cls = '') => `<button type="button" class="sp-btn ${cls}" data-act="${act}">${label}</button>`;
@@ -461,11 +487,11 @@ function renderSimpleSession(al) {
   else if (brk) acts = B('resume', 'Reanudar', 'main') + B('parar', 'Parar', 'ghost');
   else if (op) acts = B('next', 'Por hoy', 'main') + B('finopen', 'Acabada', 'alt') + B('break', 'Descanso', 'alt') + B('parar', 'Parar', 'ghost');
   else acts = B('next', 'Tarea hecha', 'main') + B('break', 'Descanso', 'alt') + B('parar', 'Parar', 'ghost');
-  const pend = al.pend.filter(p => p.it.key !== r.key).slice(0, 80), nxt = L.nextKey(S, r.day, r.sid, r.key);
+  const pend = al.pend.filter(p => p.it.key !== r.key), nxt = L.nextKey(S, r.day, r.sid, r.key);
   const stale = r.day < TODAY ? `<div class="banner"><span>Esta sesión sigue abierta desde el ${dayLabel(r.day)}.</span><div class="row-btns"><button class="btn alt sm" data-act="carry">Seguir hoy</button><button class="btn alt sm" data-act="discard">Cerrarla sin contar el último tramo</button></div></div>` : '';
   const more = spMore ? `<div class="sp-more">
       ${it ? `<button type="button" class="btn ghost" data-showextra="1">Tarea fuera del plan</button><button type="button" class="btn ghost" data-act="minus5">Quitar 5 min a este tramo</button>` : ''}
-      ${it && pend.length ? `<div class="field wide"><span class="lbl">Cambiar de tarea</span>${menu({key: 'switchTask', value: '', open: menuOpen === 'switchTask|', placeholder: 'Elige otra tarea', label: 'Cambiar de tarea', options: pend.map(p => ({v: p.it.key, label: p.it.name, sub: p.it.det, sw: colorOf(p.it.sid), group: p.it.subName}))})}</div>` : ''}</div>` : '';
+      ${it && pend.length ? `<div class="field wide"><span class="lbl">Cambiar de tarea</span>${taskPicker(pend)}</div>` : ''}</div>` : '';
   $('main').innerHTML = stale + `<div class="sp-ses" data-phase="${ph === 'free' ? '' : ph}">
     <div class="sp-ses-top"><button type="button" class="btn ghost sm" data-sp="dia">‹ Día</button><span class="state"><i></i>${STATE[ph]}</span><button type="button" class="btn ghost sm" data-spmore="1" aria-expanded="${spMore}">Más</button></div>
     ${more}
@@ -1088,7 +1114,7 @@ function renderSession(al) {
     b += '<button class="btn ghost" data-act="parar">Parar</button>';
   }
   const stale = r.day < TODAY ? `<div class="banner"><span>Esta sesión sigue abierta desde el ${dayLabel(r.day)}.</span><div class="row-btns"><button class="btn alt" data-act="carry">Seguir hoy</button><button class="btn alt" data-act="discard">Cerrarla sin contar el último tramo</button></div></div>` : '';
-  const pend = al.pend.filter(p => p.it.key !== r.key).slice(0, 80);
+  const pend = al.pend.filter(p => p.it.key !== r.key);
   const changes = nxt && nxt.sid !== r.sid;
   v.innerHTML = stale + `<div class="focus" data-phase="${ph === 'free' ? '' : ph}"><div class="state"><i></i>${STATE[ph]}</div><div class="phase">${it ? esc(it.subName) : ''}${brk ? ' · parado en ' + PHASE[from].toLowerCase() : ''}${pa ? ' · parado en ' + PHASE[base === 'break' ? 'break' : base].toLowerCase() : ''}${it && it.extra ? ' · fuera del plan' : ''}${op ? ' · ' + fmt(it.m) + ' al día hasta que la acabes' : ''}</div>
     <h2>${it ? esc(it.name) : 'Has acabado lo previsto'}</h2>${it && it.det ? `<p>${esc(it.det)}</p>` : ''}${it ? '' : '<p>Si sigues estudiando, añade abajo lo que vas a hacer. Si no, pulsa Parar.</p>'}
@@ -1096,7 +1122,7 @@ function renderSession(al) {
    <div class="minis"><div><small>Estudio hoy</small><b id="miStudy"></b></div><div><small>Descanso hoy</small><b id="miBreak"></b></div><div><small>Esta tarea</small><b id="miTask"></b></div><div><small>${changes ? 'Después cambias a' : 'Después'}</small><span class="nx">${nxt ? esc(nxt.subName) + ' · ' + esc(nxt.name) : 'Nada más pendiente'}</span></div></div>
    <div class="row-btns">${it ? `<button class="btn ghost" data-showextra="1">Tarea fuera del plan</button><button class="btn ghost" data-act="minus5">Quitar 5 min a este tramo</button>` : ''}</div>
    ${showExtra || !it ? extraForm() : ''}
-   ${it && pend.length ? `<div class="aux"><div class="field wide"><span class="lbl">Cambiar de tarea</span>${menu({key: 'switchTask', value: '', open: menuOpen === 'switchTask|', placeholder: 'Elige otra tarea', label: 'Cambiar de tarea', options: pend.map(p => ({v: p.it.key, label: p.it.name, sub: p.it.det, sw: colorOf(p.it.sid), group: p.it.subName}))})}</div></div>` : ''}`;
+   ${it && pend.length ? `<div class="aux"><div class="field wide"><span class="lbl">Cambiar de tarea</span>${taskPicker(pend)}</div></div>` : ''}`;
 }
 function tick() {
   const r = S.app.run, now = Date.now(), b = $('startBtn');
@@ -1377,6 +1403,7 @@ document.addEventListener('click', e => {
   if (d.set !== undefined) {applySet(d.set, d.id, d.val, b); return}
   if (d.dp !== undefined) {pick = pick === d.dp ? null : d.dp; pickMonth = null; render(); return}
   if (d.dpm) {const s = curSub(), m0 = pickMonth || (s && L.subEnd(S, s, TODAY) || TODAY).slice(0, 7), [y, m] = m0.split('-').map(Number); pickMonth = new Date(Date.UTC(y, m - 1 + +d.dpm, 1)).toISOString().slice(0, 7); render(); return}
+  if (d.swf) {const [k, v] = d.swf.split('|'); if (k === 'sid') swF = {sid: v, p: '', b: ''}; else swF[k] = v; render(); return}
   if (d.mn !== undefined) {menuOpen = menuOpen === d.mn ? null : d.mn; render(); return}
   if (d.slotstep) {const cur = parseHM(slotEdit.txt), x = getSlots(slotEdit.sk)[slotEdit.j], base = cur === null ? studyHours(S.app, x.ini, x.fin) : cur; slotEdit.txt = hm(Math.max(.25, Math.round((base + +d.slotstep) * 4) / 4)); const i = $('slotEditTxt'); if (i) i.value = slotEdit.txt; const p = $('slotPrev'); if (p) p.textContent = slotPreview(); return}
   if (d.slot === 'apply') {applySlotEdit(); return}
