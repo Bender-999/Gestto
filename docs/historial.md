@@ -1,5 +1,9 @@
 # Historial
 
+## 3.2.8 (14 de diciembre de 2026)
+
+- Sesión en el ordenador: los botones de control (Tarea acabada, Descanso, Parar y la fila de Dejar a medias, Dar por hecha y Saltar por ahora) solo salen al pasar el ratón por su sitio. Suben desde abajo, primero la fila grande y luego la pequeña. La fila más cerca del ratón crece y la otra se hace más pequeña y transparente. Sin ratón (iPhone) se ven siempre.
+
 ## 3.2.7 (14 de diciembre de 2026)
 
 - Sesión: fuera la barra de Estudio hoy, Descanso hoy, Esta tarea y Después cambias a.

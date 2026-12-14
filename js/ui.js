@@ -1181,7 +1181,7 @@ function renderSession(al) {
   const pend = al.pend.filter(p => p.it.key !== r.key), n = navState(al);
   const body = n && n.browsing ? navBody(n, false) : `<div class="state"><i></i>${STATE[ph]}</div><div class="phase">${it ? esc(it.subName) : ''}${brk ? ' · parado en ' + PHASE[from].toLowerCase() : ''}${pa ? ' · parado en ' + PHASE[base === 'break' ? 'break' : base].toLowerCase() : ''}${it && it.extra ? ' · fuera del plan' : ''}${op ? ' · ' + fmt(it.m) + ' al día hasta que la acabes' : ''}</div>
     <h2>${it ? esc(it.name) : 'Has acabado lo previsto'}</h2>${it && it.det ? `<p>${esc(it.det)}</p>` : ''}${it ? '' : '<p>Si sigues estudiando, añade abajo lo que vas a hacer. Si no, pulsa Parar.</p>'}
-    <button type="button" class="big" id="bigT" data-fs="1" aria-label="Pantalla completa: activar o quitar"></button><div class="bigsub" id="bigS"></div><div class="actions">${b}</div>${pa || parar ? '' : flexActs(it, ph, 'btn ghost sm')}`;
+    <button type="button" class="big" id="bigT" data-fs="1" aria-label="Pantalla completa: activar o quitar"></button><div class="bigsub" id="bigS"></div><div class="ctl" data-ctl="1"><div class="actions">${b}</div>${pa || parar ? '' : flexActs(it, ph, 'btn ghost sm')}</div>`;
   v.innerHTML = stale + `<div class="focus${n ? ' has-nav' : ''}" data-phase="${ph === 'free' ? '' : ph}" data-sesswipe="1">${navZones(n)}${body}${navDots(n)}</div>
    <div class="row-btns">${it ? `<button class="btn ghost" data-showextra="1">Tarea fuera del plan</button><button class="btn ghost" data-act="minus5">Quitar 5 min a este tramo</button>` : ''}</div>
    ${showExtra || !it ? extraForm() : ''}
@@ -1761,6 +1761,19 @@ const dvEnd = e => {
 };
 document.addEventListener('pointerup', dvEnd);
 document.addEventListener('pointercancel', dvEnd);
+/* Sesión: los botones de control salen al pasar el ratón. La fila más cerca del ratón crece y
+   la otra se encoge y se aclara (variables --sa/--oa y --sb/--ob en .ctl). */
+document.addEventListener('mousemove', e => {
+  const c = e.target.closest && e.target.closest('[data-ctl]'); if (!c) return;
+  const a = c.querySelector('.actions'), b = c.querySelector('.flex-acts'); if (!a || !b) return;
+  const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect(), ca = ra.top + ra.height / 2, cb = rb.top + rb.height / 2;
+  const t = Math.min(1, Math.max(0, (e.clientY - ca) / (cb - ca))), set = (k, v) => c.style.setProperty(k, v.toFixed(3));
+  set('--sa', 1.06 - .18 * t); set('--oa', 1 - .5 * t); set('--sb', .88 + .22 * t); set('--ob', .5 + .5 * t);
+});
+document.addEventListener('mouseout', e => {
+  const c = e.target.closest && e.target.closest('[data-ctl]'); if (!c || c.contains(e.relatedTarget)) return;
+  ['--sa', '--oa', '--sb', '--ob'].forEach(k => c.style.removeProperty(k));
+});
 /* Versión simplificada: deslizar a izquierda o derecha cambia de día. En la sesión (las dos
    versiones), pasa a la tarea anterior o siguiente. */
 let swipe = null;
