@@ -1843,8 +1843,10 @@ document.addEventListener('pointerup', dvEnd);
 document.addEventListener('pointercancel', dvEnd);
 /* Sesión: los botones de control salen al pasar el ratón. La fila más cerca del ratón crece y
    la otra se encoge y se aclara (variables --sa/--oa y --sb/--ob en .ctl). */
+const ctlShown = c => [...c.children].every(x => +getComputedStyle(x).opacity > .99);
 document.addEventListener('mousemove', e => {
   const c = e.target.closest && e.target.closest('[data-ctl]'); if (!c) return;
+  if (c.ctlFull === undefined) c.ctlFull = ctlShown(c); // pintada de nuevo con el ratón encima
   const a = c.querySelector('.actions'), b = c.querySelector('.flex-acts'); if (!a || !b) return;
   const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect(), ca = ra.top + ra.height / 2, cb = rb.top + rb.height / 2;
   const t = Math.min(1, Math.max(0, (e.clientY - ca) / (cb - ca))), set = (k, v) => c.style.setProperty(k, v.toFixed(3));
@@ -1853,6 +1855,17 @@ document.addEventListener('mousemove', e => {
 document.addEventListener('mouseout', e => {
   const c = e.target.closest && e.target.closest('[data-ctl]'); if (!c || c.contains(e.relatedTarget)) return;
   ['--sa', '--oa', '--sb', '--ob'].forEach(k => c.style.removeProperty(k));
+  /* Si los botones no habían acabado de salir, se esconden ya, sin los 2,5 s de espera. Aquí no
+     se puede leer el estilo: forzaría a calcularlo sin :hover y la espera empezaría igual. */
+  c.classList.toggle('rapido', !c.ctlFull);
+});
+document.addEventListener('mouseover', e => {
+  const c = e.target.closest && e.target.closest('[data-ctl]'); if (!c || c.contains(e.relatedTarget)) return;
+  c.ctlFull = ctlShown(c); c.classList.remove('rapido');
+});
+document.addEventListener('transitionend', e => {
+  const c = e.target.parentElement; if (e.propertyName !== 'opacity' || !c || !c.matches('[data-ctl]')) return;
+  c.ctlFull = c.matches(':hover') && ctlShown(c);
 });
 /* Versión simplificada: deslizar a izquierda o derecha cambia de día. En la sesión (las dos
    versiones), pasa a la tarea anterior o siguiente. */
