@@ -227,6 +227,10 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px;margin:0;accent-co
   .focus:has(.ctl) .bigsub{transition:translate .28s cubic-bezier(.2,.7,.2,1);translate:0 calc(.285 * clamp(88px,20vw,200px))}
   .focus:has(.ctl) .big{transition-delay:2.5s,0s}
   .focus:has(.ctl) .bigsub{transition-delay:2.5s}
+  /* Si se va el ratón antes de que acaben de salir (.rapido, lo pone ui.js), se esconden sin esperar. */
+  .ctl.rapido>*{transition-delay:0s}
+  .focus:has(.ctl.rapido) .big{transition-delay:0s,0s}
+  .focus:has(.ctl.rapido) .bigsub{transition-delay:0s}
   .focus:has(.ctl:hover,.ctl:focus-within) .big{scale:1;transition-delay:0s}
   .focus:has(.ctl:hover,.ctl:focus-within) .bigsub{translate:none;transition-delay:0s}
   .ctl .actions .btn{scale:var(--sa,1);opacity:var(--oa,1);transition:scale .14s ease,opacity .14s ease}
